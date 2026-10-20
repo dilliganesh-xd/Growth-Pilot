@@ -1,0 +1,55 @@
+from django.contrib import admin, messages
+from modeltranslation.admin import TranslationAdmin
+
+from .models import Entitlement, Order, Plan, RefundRequest
+from .views import approve_refund
+
+
+@admin.register(Plan)
+class PlanAdmin(TranslationAdmin):
+    list_display = ("name", "code", "tier", "price_inr", "duration_days", "is_default", "show_to", "active", "order")
+    list_editable = ("price_inr", "is_default", "show_to", "active", "order")
+
+
+@admin.register(Order)
+class OrderAdmin(admin.ModelAdmin):
+    list_display = ("id", "user", "plan", "amount_inr", "status", "arm", "provider", "paid_at")
+    list_filter = ("status", "plan", "arm", "provider")
+    search_fields = ("user__phone", "provider_order_id", "provider_payment_id")
+    readonly_fields = [f.name for f in Order._meta.fields]
+
+
+@admin.register(Entitlement)
+class EntitlementAdmin(admin.ModelAdmin):
+    list_display = ("user", "plan", "tier", "starts_at", "ends_at", "revoked")
+    list_filter = ("tier", "revoked")
+    search_fields = ("user__phone",)
+
+
+@admin.register(RefundRequest)
+class RefundRequestAdmin(admin.ModelAdmin):
+    list_display = ("order", "user", "amount", "reason", "status", "created_at")
+    list_filter = ("status",)
+    readonly_fields = ("order", "user", "reason", "created_at", "decided_at", "decided_by")
+    actions = ["approve", "reject"]
+
+    @admin.display(description="Amount (Rs)")
+    def amount(self, obj):
+        return obj.order.amount_inr
+
+    @admin.action(description="Approve and refund selected")
+    def approve(self, request, queryset):
+        done = 0
+        for rr in queryset.filter(status="pending").select_related("order"):
+            try:
+                approve_refund(rr, request.user)
+                done += 1
+            except Exception as exc:  # noqa: BLE001
+                self.message_user(request, f"Refund for order {rr.order_id} failed: {exc}", messages.ERROR)
+        self.message_user(request, f"{done} refund(s) approved.")
+
+    @admin.action(description="Reject selected")
+    def reject(self, request, queryset):
+        from django.utils import timezone
+        n = queryset.filter(status="pending").update(status="rejected", decided_at=timezone.now(), decided_by=request.user)
+        self.message_user(request, f"{n} request(s) rejected.")

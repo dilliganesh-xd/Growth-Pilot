@@ -1,0 +1,116 @@
+import json
+import logging
+
+from django.http import JsonResponse, StreamingHttpResponse
+from django.middleware.csrf import CsrfViewMiddleware
+from django.views.decorators.http import require_POST
+from rest_framework.decorators import api_view
+from rest_framework.response import Response
+
+from apps.core.api import AppError
+from apps.core.models import track
+from apps.growth.views import require_interview
+
+from . import limits, llm
+from .models import Message
+from .tasks import refresh_memory
+
+log = logging.getLogger("ingage")
+MEMORY_EVERY = 4
+
+
+@api_view(["GET", "DELETE"])
+def coach(request):
+    require_interview(request.user)
+    if request.method == "DELETE":
+        request.user.coach_messages.all().delete()
+        return Response({"cleared": True})
+    msgs = list(request.user.coach_messages.order_by("-created_at")[:60])[::-1]
+    return Response({
+        "messages": [{"id": m.id, "role": m.role, "content": m.content, "created_at": m.created_at} for m in msgs],
+        "quota": limits.quota(request.user, "coach"),
+    })
+
+
+def _sse(event, data):
+    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+def _csrf_ok(request):
+    check = CsrfViewMiddleware(lambda r: None)
+    check.process_request(request)
+    return check.process_view(request, None, (), {}) is None
+
+
+@require_POST
+def send(request):
+    """Streams the coach reply as server-sent events: delta*, then done (or error)."""
+    user = request.user
+    if not user.is_authenticated:
+        return JsonResponse({"error": {"code": "not_authenticated", "message": "Please sign in."}}, status=403)
+    if not _csrf_ok(request):
+        return JsonResponse({"error": {"code": "csrf", "message": "Please refresh the page."}}, status=403)
+    try:
+        require_interview(user)
+        text = (json.loads(request.body or "{}").get("message") or "").strip()[:2000]
+    except AppError as exc:
+        return JsonResponse({"error": {"code": exc.code, "message": str(exc.detail)}}, status=exc.status_code)
+    except json.JSONDecodeError:
+        text = ""
+    if not text:
+        return JsonResponse({"error": {"code": "empty", "message": "Type a question first."}}, status=400)
+    q = limits.quota(user, "coach")
+    if q["left"] <= 0:
+        return JsonResponse({"error": {"code": "limit_reached", "message": "You have used today's coach messages.", "quota": q}}, status=429)
+
+    Message.objects.create(user=user, role="user", content=text)
+    history = [{"role": m.role, "content": m.content}
+               for m in user.coach_messages.order_by("-created_at")[: llm.HISTORY_TURNS]][::-1]
+    track("coach_message", user)
+
+    def stream():
+        parts = []
+        try:
+            for chunk in llm.coach_stream(user, history, user.language):
+                parts.append(chunk)
+                yield _sse("delta", {"text": chunk})
+        except Exception:  # noqa: BLE001 - show a friendly error, keep the owner's message
+            log.exception("coach stream failed")
+            yield _sse("error", {"code": "coach_unavailable", "message": "The coach is busy. Please try again in a minute."})
+            return
+        reply = "".join(parts).strip()
+        msg = Message.objects.create(user=user, role="assistant", content=reply)
+        if user.coach_messages.count() % MEMORY_EVERY == 0:
+            refresh_memory.delay(user.id)
+        yield _sse("done", {"id": msg.id, "quota": limits.quota(user, "coach")})
+
+    resp = StreamingHttpResponse(stream(), content_type="text/event-stream")
+    resp["Cache-Control"] = "no-cache"
+    resp["X-Accel-Buffering"] = "no"
+    return resp
+
+
+@api_view(["POST"])
+def generate(request):
+    user = request.user
+    require_interview(user)
+    kind = request.data.get("kind")
+    topic = (request.data.get("topic") or "").strip()[:200]
+    from .prompts import GENERATE_TASKS
+    if kind not in GENERATE_TASKS:
+        raise AppError("bad_kind", "Unknown tool.")
+    q = limits.quota(user, "generate")
+    if q["left"] <= 0:
+        raise AppError("limit_reached", "You have used today's AI drafts. They reset at midnight.", status_code=429, quota=q)
+    try:
+        items = llm.generate(user, kind, topic, request.data.get("language") or user.language)
+    except Exception as exc:  # noqa: BLE001
+        log.exception("generate failed")
+        raise AppError("ai_unavailable", "The AI helper is busy. Please try again.", status_code=503) from exc
+    track("ai_generate", user, kind=kind)
+    return Response({"items": items, "quota": limits.quota(user, "generate")})
+
+
+@api_view(["GET"])
+def quotas(request):
+    return Response({"coach": limits.quota(request.user, "coach"), "generate": limits.quota(request.user, "generate")})

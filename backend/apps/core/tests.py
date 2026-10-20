@@ -1,0 +1,147 @@
+"""End-to-end API journey: sign up, interview, score, pay, challenge, learn, coach, refund, delete."""
+from django.core.management import call_command
+from django.test import TestCase, override_settings
+
+from apps.accounts.models import User
+from apps.core.models import SiteConfig
+
+
+@override_settings(DEBUG=True, OTP_PROVIDER="console", LLM_PROVIDER="mock", RAZORPAY_KEY_ID="", RAZORPAY_KEY_SECRET="")
+class JourneyTest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed", verbosity=0)
+
+    def post(self, url, data=None):
+        return self.client.post(url, data or {}, content_type="application/json")
+
+    def signup(self, phone="9876543210", arm="paywall"):
+        cfg = SiteConfig.get()
+        cfg.experiment_mode = arm
+        cfg.challenge_daily_unlock = False
+        cfg.save()
+        r = self.post("/api/auth/otp/request", {"phone": phone})
+        self.assertEqual(r.status_code, 200, r.content)
+        code = r.json()["dev_code"]
+        r = self.post("/api/auth/otp/verify", {"phone": phone, "code": "000000" if code != "000000" else "111111"})
+        self.assertEqual(r.json()["error"]["code"], "name_required")
+        r = self.post("/api/auth/otp/verify", {"phone": phone, "code": code, "name": "Priya Kumar", "consent": True})
+        self.assertEqual(r.status_code, 200, r.content)
+        return r.json()["me"]
+
+    def interview(self):
+        data = self.client.get("/api/interview").json()
+        for q in data["questions"]:
+            if q["key"] == "segment":
+                val = ["boutique"]
+            elif q["kind"] == "multi":
+                val = ["instagram", "whatsapp"]
+            else:
+                val = [q["options"][1]["value"]] if q["key"] != "challenge" else ["enquire_no_buy"]
+            r = self.post("/api/interview/answer", {"key": q["key"], "values": val})
+            self.assertEqual(r.status_code, 200, (q["key"], r.content))
+        self.assertTrue(self.post("/api/interview/followup").json()["question"])
+        self.post("/api/interview/followup/answer", {"text": "Maybe 2 of 10"})
+        r = self.post("/api/interview/complete")
+        self.assertEqual(r.status_code, 200, r.content)
+        return r.json()
+
+    def test_paywall_journey(self):
+        me = self.signup()
+        self.assertEqual(me["arm"], "paywall")
+        self.assertEqual(self.client.get("/api/home").status_code, 409)  # interview first
+        res = self.interview()
+        self.assertTrue(0 < res["score"]["overall"] < 100)
+        self.assertEqual(len(res["focus"]), 3)
+        self.assertEqual(res["focus"][0]["key"], "whatsapp_better")  # matches the challenge
+        self.assertTrue(res["avoid_ads"])
+        self.assertFalse(res["challenge_unlocked"])
+
+        # Locked content before paying
+        self.assertEqual(self.post("/api/challenge/start").status_code, 402)
+        self.assertEqual(self.client.get("/api/learn/whatsapp-sell").status_code, 402)
+        self.assertEqual(self.client.get("/api/learn/instagram-content").status_code, 200)
+
+        plans = self.client.get("/api/plans").json()
+        self.assertEqual([p["code"] for p in plans["plans"]], ["sprint", "growth4", "growth12"])
+        self.assertEqual(plans["mode"], "mock")
+        order = self.post("/api/checkout", {"plan": "sprint"}).json()
+        r = self.post("/api/checkout/verify", {"order_id": order["order_id"]})
+        self.assertEqual(r.json()["tier"], "sprint")
+
+        # Challenge
+        ch = self.post("/api/challenge/start").json()
+        self.assertEqual(ch["current"]["day"], 1)
+        self.assertEqual(self.post("/api/challenge/3/done").status_code, 409)
+        for day in range(1, 8):
+            ch = self.post(f"/api/challenge/{day}/done", {"note": "done"}).json()
+        self.assertTrue(ch["completed"])
+
+        # Lessons now open up to sprint tier
+        self.assertEqual(self.client.get("/api/learn/whatsapp-sell").status_code, 200)
+        self.assertEqual(self.client.get("/api/learn/simple-reels").status_code, 402)
+        r = self.post("/api/learn/instagram-content/progress", {"step": 4, "complete": True})
+        self.assertTrue(r.json()["completed"])
+
+        # AI generate + save to content plan
+        gen = self.post("/api/ai/generate", {"kind": "posts", "topic": "Cotton kurti"}).json()
+        self.assertEqual(len(gen["items"]), 3)
+        saved = self.post("/api/content", {"kind": "posts", "items": gen["items"], "source": "lesson:instagram-content"})
+        self.assertEqual(saved.status_code, 201)
+        self.assertEqual(len(self.client.get("/api/content").json()["items"]), 3)
+
+        # Coach streaming
+        r = self.client.post("/api/coach/send", {"message": "Should I run ads now?"}, content_type="application/json")
+        body = b"".join(r.streaming_content).decode()
+        self.assertIn("event: delta", body)
+        self.assertIn("event: done", body)
+        self.assertEqual(len(self.client.get("/api/coach").json()["messages"]), 2)
+
+        # Home
+        home = self.client.get("/api/home").json()
+        self.assertEqual(home["tier"], "sprint")
+
+        # Refund within 7 days, then admin approval revokes access
+        billing = self.client.get("/api/billing").json()
+        oid = billing["orders"][0]["id"]
+        self.assertTrue(billing["orders"][0]["refund_eligible"])
+        self.assertEqual(self.post("/api/billing/refund", {"order_id": oid, "reason": "test"}).json()["status"], "pending")
+        from apps.billing.models import RefundRequest
+        from apps.billing.views import approve_refund
+        approve_refund(RefundRequest.objects.get(), None)
+        self.assertEqual(self.client.get("/api/me").json()["tier"], "free")
+
+        # Delete account keeps the order, unlinked
+        self.assertEqual(self.post("/api/me/delete", {"confirm": "DELETE"}).status_code, 200)
+        self.assertFalse(User.objects.filter(phone="9876543210").exists())
+        from apps.billing.models import Order
+        self.assertEqual(Order.objects.get().phone_last4, "3210")
+
+    def test_free_first_journey(self):
+        me = self.signup(phone="9123456780", arm="free_first")
+        self.assertEqual(me["arm"], "free_first")
+        res = self.interview()
+        self.assertTrue(res["challenge_unlocked"])
+        self.post("/api/challenge/start")
+        for day in range(1, 8):
+            self.post(f"/api/challenge/{day}/done")
+        self.assertTrue(self.client.get("/api/me").json()["paywall_due"])
+        codes = [p["code"] for p in self.client.get("/api/plans").json()["plans"]]
+        self.assertEqual(codes, ["growth4", "growth12"])
+
+    def test_limits_and_otp_guards(self):
+        self.signup(phone="9000000001")
+        self.interview()
+        self.assertEqual(self.post("/api/auth/otp/request", {"phone": "12345"}).status_code, 400)
+        for _ in range(5):
+            self.post("/api/ai/generate", {"kind": "offer", "topic": "saree"})
+        r = self.post("/api/ai/generate", {"kind": "offer", "topic": "saree"})
+        self.assertEqual(r.status_code, 429)
+        self.assertEqual(r.json()["error"]["code"], "limit_reached")
+
+    def test_checkin_rescore(self):
+        self.signup(phone="9000000002")
+        self.interview()
+        r = self.post("/api/checkin", {"answers": {"posting": ["daily"], "followup": ["always"]}})
+        self.assertEqual(r.status_code, 200)
+        self.assertGreater(r.json()["overall"], r.json()["previous"]["overall"])

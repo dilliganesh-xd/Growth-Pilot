@@ -1,0 +1,135 @@
+"""Template answers used when LLM_PROVIDER=mock (development and demos).
+
+They follow the same shape as real model output so every screen can be built
+and tested without an API key or any cost."""
+import re
+
+
+def _product(topic, user):
+    biz = getattr(user, "business", None)
+    return (topic or (biz.products.split(",")[0] if biz and biz.products else "") or "new collection").strip()
+
+
+T = {
+    "posts": {
+        "en": [("Show", "New arrival: {p} ✨ Soft, comfortable and made for everyday wear. Message us to order."),
+               ("Help", "3 ways to style your {p}: for office, for festivals and for weekend outings. Save this post!"),
+               ("Sell", "Limited pieces this week: {p}. Message us on WhatsApp today and we'll hold your size.")],
+        "ta": [("Show", "புதிய வரவு: {p} ✨ மென்மையானது, தினமும் அணிய ஏற்றது. ஆர்டர் செய்ய message செய்யுங்கள்."),
+               ("Help", "உங்கள் {p}-ஐ 3 விதமாக அணியலாம்: office-க்கு, விழாக்களுக்கு, வார இறுதிக்கு. இந்த post-ஐ save செய்யுங்கள்!"),
+               ("Sell", "இந்த வாரம் குறைந்த அளவே: {p}. இன்றே WhatsApp-ல் message செய்யுங்கள், உங்கள் size-ஐ எடுத்து வைக்கிறோம்.")],
+        "hi": [("Show", "नया आगमन: {p} ✨ मुलायम, आरामदायक और रोज़ पहनने के लिए। ऑर्डर के लिए message करें।"),
+               ("Help", "अपने {p} को 3 तरीकों से पहनें: office के लिए, त्योहारों के लिए और weekend के लिए। इस post को save करें!"),
+               ("Sell", "इस हफ्ते सीमित पीस: {p}. आज ही WhatsApp पर message करें, हम आपका size रख लेंगे।")],
+    },
+    "caption": {
+        "en": [("Short", "{p} that feels as good as it looks ✨ DM to order."),
+               ("Story", "Every {p} in our shop is picked by hand. This one is a customer favourite, and we can see why. Message us to see it on video."),
+               ("Offer", "This week only: a free gift with every {p}. Message us on WhatsApp to book yours.")],
+    },
+    "offer": {
+        "en": [("WhatsApp", "Hello! This week only: 10% off on {p} 🎉 Reply 'YES' and we'll send you the photos. Offer ends Sunday."),
+               ("Instagram", "Weekend offer on {p} ✨ 10% off till Sunday. Message us on WhatsApp to order. Limited pieces.")],
+        "ta": [("WhatsApp", "வணக்கம்! இந்த வாரம் மட்டும்: {p}-க்கு 10% offer 🎉 'YES' என reply செய்யுங்கள், photos அனுப்புகிறோம். ஞாயிறு வரை மட்டும்."),
+               ("Instagram", "வார இறுதி offer: {p} ✨ ஞாயிறு வரை 10% தள்ளுபடி. ஆர்டர் செய்ய WhatsApp-ல் message செய்யுங்கள்.")],
+        "hi": [("WhatsApp", "नमस्ते! सिर्फ इस हफ्ते: {p} पर 10% offer 🎉 'YES' reply करें, हम photos भेज देंगे। Offer रविवार तक।"),
+               ("Instagram", "Weekend offer: {p} ✨ रविवार तक 10% छूट। ऑर्डर के लिए WhatsApp पर message करें।")],
+    },
+    "followup": {
+        "en": [("After 1 day", "Hi! You asked about the {p} yesterday. It's still available in your size. Shall I keep one for you?"),
+               ("After 3 days", "Hello again! We just got a few more {p} in new colours. Would you like to see photos?"),
+               ("After they buy", "Thank you for shopping with us! 💛 Hope you love your {p}. Send us a photo when you wear it, we'd love to see it.")],
+        "ta": [("After 1 day", "வணக்கம்! நேற்று {p} பற்றி கேட்டீர்கள். உங்கள் size இன்னும் இருக்கிறது. ஒன்று எடுத்து வைக்கட்டுமா?"),
+               ("After 3 days", "மீண்டும் வணக்கம்! புதிய நிறங்களில் {p} வந்துள்ளது. photos பார்க்க விரும்புகிறீர்களா?"),
+               ("After they buy", "எங்களிடம் வாங்கியதற்கு நன்றி! 💛 உங்கள் {p} பிடித்திருக்கும் என நம்புகிறோம். அணிந்த photo அனுப்புங்கள்!")],
+        "hi": [("After 1 day", "नमस्ते! कल आपने {p} के बारे में पूछा था। आपका size अभी उपलब्ध है। क्या मैं एक रख दूँ?"),
+               ("After 3 days", "फिर से नमस्ते! नए रंगों में {p} आए हैं। क्या आप photos देखना चाहेंगे?"),
+               ("After they buy", "हमसे खरीदारी के लिए धन्यवाद! 💛 उम्मीद है आपको {p} पसंद आया। पहनकर photo ज़रूर भेजें!")],
+    },
+    "replies": {
+        "en": [("Price", "Thank you for asking! The price is Rs [price]. Shall I share more photos?"),
+               ("Size", "We have sizes [S to XXL]. Tell me your usual size and I'll check the fit for you."),
+               ("Stock", "Yes, it's in stock right now. Only a few pieces left, so I can hold one for you today."),
+               ("Delivery", "We deliver in [city] in [2-3] days. Cash on delivery and UPI both work.")],
+        "ta": [("Price", "கேட்டதற்கு நன்றி! விலை Rs [price]. மேலும் photos அனுப்பட்டுமா?"),
+               ("Size", "எங்களிடம் [S முதல் XXL] வரை size உள்ளது. உங்கள் size சொல்லுங்கள், சரிபார்க்கிறேன்."),
+               ("Stock", "ஆம், இப்போது stock உள்ளது. சில pieces மட்டுமே உள்ளன, இன்று ஒன்று எடுத்து வைக்கலாம்."),
+               ("Delivery", "[city]-ல் [2-3] நாளில் delivery. Cash on delivery, UPI இரண்டும் உண்டு.")],
+        "hi": [("Price", "पूछने के लिए धन्यवाद! कीमत Rs [price] है। क्या और photos भेजूँ?"),
+               ("Size", "हमारे पास [S से XXL] तक size हैं। अपना size बताइए, मैं fit check कर दूँगी।"),
+               ("Stock", "हाँ, अभी stock में है। कुछ ही पीस बचे हैं, आज एक रख सकती हूँ।"),
+               ("Delivery", "[city] में [2-3] दिन में delivery। Cash on delivery और UPI दोनों चलते हैं।")],
+    },
+    "reel": {
+        "en": [("Hook", "\"Stop scrolling if you love {p}!\" (hold the product close to the camera)"),
+               ("Shots", "1. Fold-open reveal of the {p}\n2. Close-up of the fabric and detail\n3. Customer or model wearing it\n4. Price tag and 'Message us' text on screen"),
+               ("Caption", "Which colour would you pick? Comment 1, 2 or 3 👇 Message us on WhatsApp to order.")],
+    },
+    "description": {
+        "en": [("Short", "{p}: soft, breathable fabric, easy to wear all day. Available in 3 colours."),
+               ("Detailed", "Meet our {p}. Made from soft, breathable fabric with neat finishing, it works for office days and family functions alike. Easy to wash, keeps its colour. Message us for sizes and colours.")],
+    },
+    "complaint": {
+        "en": [("Reply", "I'm really sorry about this. Thank you for telling us. Please send a photo, and we will replace it or refund you, whichever you prefer."),
+               ("What to do next", "1. Reply within 1 hour\n2. Offer a replacement or refund without arguing\n3. Check the rest of that batch before selling more")],
+    },
+    "profile": {
+        "en": [("Who we are", "A women's boutique in your city with handpicked {p} for everyday and festive wear. Order easily on WhatsApp."),
+               ("Our ideal customer", "Working women aged 25-40\nWant good quality without mall prices\nShop on Instagram and WhatsApp"),
+               ("What makes us different", "Handpicked pieces, not bulk stock\nPersonal size help on WhatsApp\nFast local delivery")],
+    },
+    "plan": {
+        "en": [("Week 1", "Fix your Instagram bio and Google profile\nSave 4 WhatsApp quick replies\nPost 3 times: show, help, sell"),
+               ("Week 2", "Post 3 times\nFollow up every enquiry within 24 hours\nCreate 1 Reel"),
+               ("Week 3", "Run one weekend offer\nMessage past buyers about new arrivals\nPost 3 times"),
+               ("Week 4", "Review: which posts brought enquiries?\nAsk 5 happy customers for reviews\nPlan next month's offer")],
+    },
+}
+
+FOLLOWUP_Q = {
+    "en": "You said people enquire but don't buy. Roughly how many enquiries last week turned into a sale?",
+    "ta": "விசாரிப்பவர்கள் வாங்குவதில்லை என்றீர்கள். கடந்த வாரம் எத்தனை விசாரணைகள் விற்பனையாக மாறின?",
+    "hi": "आपने कहा लोग पूछते हैं पर खरीदते नहीं। पिछले हफ्ते कितनी enquiries sale में बदलीं?",
+}
+FOLLOWUP_GENERIC = {
+    "en": "Tell me a little more. What have you already tried to fix this?",
+    "ta": "இன்னும் கொஞ்சம் சொல்லுங்கள். இதை சரிசெய்ய ஏற்கனவே என்ன முயற்சி செய்தீர்கள்?",
+    "hi": "थोड़ा और बताइए। इसे ठीक करने के लिए आपने पहले क्या कोशिश की है?",
+}
+
+COACH = {
+    "ads": {
+        "en": "Not yet. Ads bring more enquiries, but right now some enquiries are not turning into sales.\n\nFirst, for 2 weeks:\n1. Reply to every enquiry within 1 hour using quick replies.\n2. Follow up after 24 hours.\n3. Post 3 times a week.\n\nWhen most enquiries get a follow-up, try a small ad of about Rs 200 a day.",
+        "ta": "இப்போது வேண்டாம். Ads அதிக விசாரணைகளைத் தரும், ஆனால் இப்போது சில விசாரணைகள் விற்பனையாக மாறவில்லை.\n\nமுதலில் 2 வாரங்கள்:\n1. ஒவ்வொரு விசாரணைக்கும் 1 மணி நேரத்தில் quick reply.\n2. 24 மணி நேரம் கழித்து follow-up.\n3. வாரம் 3 post.\n\nபிறகு ஒரு நாளைக்கு சுமார் Rs 200 ad முயற்சிக்கலாம்.",
+        "hi": "अभी नहीं। Ads से enquiries बढ़ेंगी, पर अभी कुछ enquiries sale में नहीं बदल रहीं।\n\nपहले 2 हफ्ते:\n1. हर enquiry का 1 घंटे में quick reply से जवाब दें।\n2. 24 घंटे बाद follow-up करें।\n3. हफ्ते में 3 post करें।\n\nफिर रोज़ लगभग Rs 200 का छोटा ad आज़माएँ।",
+    },
+    "default": {
+        "en": "Good question, {name}. Here is what I would do this week:\n\n1. Pick your best-selling product and post it 3 ways: show it, help with styling, then a clear 'message us' post.\n2. Reply to every enquiry within an hour, and follow up after 24 hours.\n3. On Saturday, message 10 past buyers about new arrivals.\n\nWant me to write the posts or the messages?",
+        "ta": "நல்ல கேள்வி, {name}. இந்த வாரம் நான் செய்வது:\n\n1. அதிகம் விற்கும் product-ஐ 3 விதமாக post செய்யுங்கள்: காட்டுங்கள், styling tip, பிறகு 'message செய்யுங்கள்' post.\n2. ஒவ்வொரு விசாரணைக்கும் 1 மணி நேரத்தில் பதில், 24 மணி நேரத்தில் follow-up.\n3. சனிக்கிழமை பழைய 10 வாடிக்கையாளர்களுக்கு புதிய வரவு பற்றி message.\n\nPosts அல்லது messages எழுதித் தரட்டுமா?",
+        "hi": "अच्छा सवाल, {name}। इस हफ्ते मैं यह करूँगी:\n\n1. सबसे ज़्यादा बिकने वाले product को 3 तरह post करें: दिखाएँ, styling tip दें, फिर 'message करें' post।\n2. हर enquiry का 1 घंटे में जवाब और 24 घंटे में follow-up।\n3. शनिवार को 10 पुराने ग्राहकों को नए आगमन के बारे में message करें।\n\nक्या मैं posts या messages लिख दूँ?",
+    },
+}
+
+
+def generate(kind, topic, language, user):
+    p = _product(topic, user)
+    by_lang = T.get(kind, T["posts"])
+    rows = by_lang.get(language) or by_lang["en"]
+    return [{"label": label, "text": text.format(p=p)} for label, text in rows]
+
+
+def followup_question(user, language):
+    biz = getattr(user, "business", None)
+    challenge = ""
+    if biz is not None:
+        ans = biz.answers.filter(question__key="challenge").first()
+        challenge = (ans.values or [""])[0] if ans else ""
+    table = FOLLOWUP_Q if challenge == "enquire_no_buy" else FOLLOWUP_GENERIC
+    return table.get(language, table["en"])
+
+
+def coach_reply(user, message, language):
+    asks_ads = re.search(r"\bads?\b", message.lower()) or "விளம்பர" in message or "विज्ञापन" in message
+    key = "ads" if asks_ads else "default"
+    text = COACH[key].get(language) or COACH[key]["en"]
+    return "(Demo reply) " + text.format(name=user.first_name or "")

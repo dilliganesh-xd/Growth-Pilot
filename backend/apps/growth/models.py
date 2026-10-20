@@ -1,0 +1,161 @@
+from django.conf import settings
+from django.db import models
+
+AREAS = [
+    ("online_presence", "Online presence"),
+    ("social_media", "Social media"),
+    ("customer_followup", "Customer follow-up"),
+    ("offers_promotions", "Offers & promotions"),
+    ("repeat_business", "Repeat business"),
+    ("ai_usage", "AI usage"),
+]
+AREA_KEYS = [k for k, _ in AREAS]
+
+
+class Segment(models.Model):
+    """A business type. Only open segments can take the interview."""
+
+    slug = models.SlugField(unique=True)
+    name = models.CharField(max_length=80)
+    is_open = models.BooleanField(default=False)
+    order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["order"]
+
+    def __str__(self):
+        return self.name
+
+
+class Question(models.Model):
+    KIND_CHOICES = [("single", "Pick one"), ("multi", "Pick several"), ("text", "Free text")]
+
+    key = models.SlugField(unique=True, help_text="Stable id used by the scoring and profile code")
+    order = models.PositiveSmallIntegerField(default=0)
+    kind = models.CharField(max_length=10, choices=KIND_CHOICES, default="single")
+    text = models.CharField(max_length=300)
+    hint = models.CharField(max_length=200, blank=True)
+    is_scored = models.BooleanField(default=False, help_text="Answers feed the Growth Score")
+    in_checkin = models.BooleanField(default=False, help_text="Asked again in the weekly check-in")
+    allow_other_text = models.BooleanField(default=False)
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["order"]
+
+    def __str__(self):
+        return f"{self.order}. {self.key}"
+
+
+class Option(models.Model):
+    question = models.ForeignKey(Question, on_delete=models.CASCADE, related_name="options")
+    value = models.SlugField()
+    label = models.CharField(max_length=120)
+    reaction = models.CharField(max_length=200, blank=True, help_text="Optional coach reply after this answer")
+    points = models.JSONField(default=dict, blank=True, help_text='Score per area, 0-100, e.g. {"social_media": 60}')
+    order = models.PositiveSmallIntegerField(default=0)
+    is_open = models.BooleanField(default=True, help_text="Closed options show as 'Soon' (used for business types)")
+
+    class Meta:
+        ordering = ["order"]
+        unique_together = [("question", "value")]
+
+    def __str__(self):
+        return f"{self.question.key}: {self.value}"
+
+
+class Business(models.Model):
+    """What the coach remembers about one owner's business."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="business")
+    segment = models.ForeignKey(Segment, null=True, blank=True, on_delete=models.SET_NULL)
+    city = models.CharField(max_length=80, blank=True)
+    products = models.CharField(max_length=200, blank=True)
+    customers = models.CharField(max_length=200, blank=True)
+    channels = models.CharField(max_length=200, blank=True)
+    posting_frequency = models.CharField(max_length=80, blank=True)
+    price_range = models.CharField(max_length=120, blank=True)
+    best_sellers = models.CharField(max_length=200, blank=True)
+    slow_movers = models.CharField(max_length=200, blank=True)
+    brand_voice = models.CharField(max_length=200, blank=True)
+    goal = models.CharField(max_length=200, blank=True)
+    shop_name = models.CharField(max_length=120, blank=True)
+    notes = models.TextField(blank=True, help_text="What the owner told the coach in their own words")
+    memory_summary = models.TextField(blank=True, help_text="Short summary the coach keeps up to date")
+    followup_question = models.CharField(max_length=300, blank=True, help_text="The coach's follow-up question in the interview")
+    interview_completed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name_plural = "Businesses"
+
+    def __str__(self):
+        return f"{self.user} - {self.segment or 'no segment'}"
+
+    EDITABLE_FIELDS = [
+        "shop_name", "city", "products", "customers", "price_range", "best_sellers",
+        "slow_movers", "channels", "posting_frequency", "brand_voice", "goal", "notes",
+    ]
+
+
+class Answer(models.Model):
+    business = models.ForeignKey(Business, on_delete=models.CASCADE, related_name="answers")
+    question = models.ForeignKey(Question, on_delete=models.CASCADE)
+    values = models.JSONField(default=list, blank=True)
+    text = models.CharField(max_length=500, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = [("business", "question")]
+
+
+class ScoreSnapshot(models.Model):
+    SOURCE_CHOICES = [("interview", "Interview"), ("checkin", "Weekly check-in")]
+
+    business = models.ForeignKey(Business, on_delete=models.CASCADE, related_name="scores")
+    overall = models.PositiveSmallIntegerField()
+    areas = models.JSONField(default=dict)
+    source = models.CharField(max_length=20, choices=SOURCE_CHOICES, default="interview")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class FocusItem(models.Model):
+    """A recommendation rule: shown when its area is weak, ranked higher when it matches the owner's challenge."""
+
+    key = models.SlugField(unique=True)
+    area = models.CharField(max_length=30, choices=AREAS)
+    threshold = models.PositiveSmallIntegerField(default=65, help_text="Recommend when the area score is below this")
+    challenges = models.CharField(max_length=200, blank=True, help_text="Comma-separated challenge values that boost this item")
+    title = models.CharField(max_length=120)
+    body = models.CharField(max_length=400)
+    priority = models.PositiveSmallIntegerField(default=0, help_text="Tie breaker, higher first")
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["-priority"]
+
+    def __str__(self):
+        return self.key
+
+
+class Tool(models.Model):
+    """A third-party tool recommended to a segment."""
+
+    segment = models.ForeignKey(Segment, on_delete=models.CASCADE, related_name="tools")
+    name = models.CharField(max_length=80)
+    best_for = models.CharField(max_length=160)
+    description = models.CharField(max_length=300)
+    url = models.URLField(blank=True)
+    icon = models.CharField(max_length=40, blank=True, help_text="Icon key used by the app")
+    is_later = models.BooleanField(default=False, help_text="Shown as 'Later' until the basics are in place")
+    order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["order"]
+
+    def __str__(self):
+        return self.name

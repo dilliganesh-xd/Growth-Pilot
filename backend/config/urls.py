@@ -1,0 +1,68 @@
+from django.conf import settings
+from django.contrib import admin
+from django.urls import include, path, re_path
+
+from apps.accounts import views as accounts
+from apps.billing import views as billing
+from apps.coach import views as coach
+from apps.core import views as core
+from apps.growth import views as growth
+from apps.learning import views as learning
+
+admin.site.site_header = "InGage AI admin"
+admin.site.site_title = "InGage AI"
+admin.site.index_title = "Pilot operations"
+
+api = [
+    path("health", core.health),
+    path("auth/csrf", accounts.csrf),
+    path("auth/otp/request", accounts.request_otp),
+    path("auth/otp/verify", accounts.verify_otp),
+    path("auth/logout", accounts.logout_view),
+    path("me", accounts.me),
+    path("me/delete", accounts.delete_account),
+    path("events", core.client_event),
+
+    path("interview", growth.interview),
+    path("interview/answer", growth.save_answer),
+    path("interview/followup", growth.followup),
+    path("interview/followup/answer", growth.followup_answer),
+    path("interview/complete", growth.complete),
+    path("results", growth.results),
+    path("checkin", growth.checkin),
+    path("business", growth.business),
+
+    path("home", learning.home),
+    path("learn", learning.learn),
+    path("learn/<slug:slug>", learning.lesson_detail),
+    path("learn/<slug:slug>/progress", learning.lesson_progress),
+    path("challenge", learning.challenge),
+    path("challenge/start", learning.challenge_start),
+    path("challenge/<int:day>", learning.challenge_day),
+    path("challenge/<int:day>/done", learning.challenge_day_done),
+    path("content", learning.content),
+    path("content/<int:pk>", learning.content_item),
+
+    path("plans", billing.plans),
+    path("checkout", billing.checkout),
+    path("checkout/verify", billing.verify),
+    path("checkout/failed", billing.payment_failed),
+    path("billing", billing.billing),
+    path("billing/refund", billing.request_refund),
+    path("webhooks/razorpay", billing.webhook),
+
+    path("coach", coach.coach),
+    path("coach/send", coach.send),
+    path("ai/generate", coach.generate),
+    path("ai/quota", coach.quotas),
+]
+
+urlpatterns = [
+    path("admin/metrics/", core.metrics, name="metrics"),
+    path("admin/", admin.site.urls),
+    path("api/", include(api)),
+]
+
+# In production Django also serves the built React app (one origin, cookie auth).
+if settings.FRONTEND_DIST.exists():
+    urlpatterns += [re_path(r"^(?!api/|admin/|static/).*$", core.spa)]

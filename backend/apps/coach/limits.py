@@ -1,0 +1,42 @@
+"""Daily limits per plan keep LLM cost inside the cap (about 12% of plan price)."""
+from decimal import Decimal
+
+from django.conf import settings
+from django.utils import timezone
+
+from apps.billing.access import tier
+
+from .models import LLMUsage
+
+DAILY_LIMITS = {
+    # feature: {tier: calls per day}
+    "coach": {"free": 3, "sprint": 15, "growth": 30},
+    "generate": {"free": 5, "sprint": 25, "growth": 50},
+}
+
+# USD per million tokens (input, output). Update when provider prices change.
+PRICES = {
+    "claude-haiku-5-5": (0.10, 0.50),
+    "claude-sonnet-5-5": (2.00, 10.00),
+    "claude-opus-5-5": (4.00, 20.00),
+    "mock": (0, 0),
+}
+
+
+def used_today(user, feature):
+    start = timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0)
+    return LLMUsage.objects.filter(user=user, feature=feature, created_at__gte=start).count()
+
+
+def quota(user, feature):
+    limit = DAILY_LIMITS[feature][tier(user)]
+    used = used_today(user, feature)
+    return {"limit": limit, "used": used, "left": max(0, limit - used)}
+
+
+def record(user, feature, model, input_tokens, output_tokens):
+    pin, pout = PRICES.get(model, (0, 0))
+    usd = (input_tokens * pin + output_tokens * pout) / 1_000_000
+    LLMUsage.objects.create(
+        user=user, feature=feature, model=model, input_tokens=input_tokens, output_tokens=output_tokens,
+        cost_inr=Decimal(str(round(usd * settings.USD_TO_INR, 4))))

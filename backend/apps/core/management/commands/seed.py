@@ -1,0 +1,90 @@
+"""Loads or refreshes the pilot content. Safe to run again: rows are matched by key.
+
+    python manage.py seed
+"""
+from django.core.management.base import BaseCommand
+from django.db import transaction
+
+from apps.billing.models import Plan
+from apps.core.models import SiteConfig
+from apps.core.seed import interview as I
+from apps.core.seed import learning as LS
+from apps.growth.models import FocusItem, Option, Question, Segment, Tool
+from apps.learning.models import ChallengeDay, Lesson, LessonExample, QuizItem, Week
+
+
+def tr_fields(field, values):
+    return {f"{field}_{lang}": text for lang, text in values.items()}
+
+
+class Command(BaseCommand):
+    help = "Load interview, scoring rules, lessons, challenge and plans"
+
+    @transaction.atomic
+    def handle(self, *args, **opts):
+        SiteConfig.get()
+        segs = {}
+        for i, (slug, names, is_open) in enumerate(I.SEGMENTS):
+            seg, _ = Segment.objects.update_or_create(slug=slug, defaults={"is_open": is_open, "order": i, **tr_fields("name", names)})
+            segs[slug] = seg
+
+        for order, (key, kind, scored, checkin, other, text, options) in enumerate(I.QUESTIONS, start=1):
+            q, _ = Question.objects.update_or_create(key=key, defaults={
+                "order": order, "kind": kind, "is_scored": scored, "in_checkin": checkin,
+                "allow_other_text": other, "active": True, **tr_fields("text", text)})
+            if options == "SEGMENTS":
+                options = [(slug, names, {}, None) for slug, names, _ in I.SEGMENTS]
+            keep = []
+            for o_order, (value, label, points, reaction) in enumerate(options):
+                is_open = segs[value].is_open if key == "segment" else True
+                defaults = {"order": o_order, "points": points, "is_open": is_open, **tr_fields("label", label)}
+                defaults.update(tr_fields("reaction", reaction or {"en": "", "ta": "", "hi": ""}))
+                Option.objects.update_or_create(question=q, value=value, defaults=defaults)
+                keep.append(value)
+            q.options.exclude(value__in=keep).delete()
+
+        for key, area, threshold, challenges, priority, title, body in I.FOCUS_ITEMS:
+            FocusItem.objects.update_or_create(key=key, defaults={
+                "area": area, "threshold": threshold, "challenges": challenges, "priority": priority,
+                **tr_fields("title", title), **tr_fields("body", body)})
+
+        boutique = segs["boutique"]
+        for order, (name, icon, url, later, best_for, desc) in enumerate(I.TOOLS):
+            Tool.objects.update_or_create(segment=boutique, name=name, defaults={
+                "icon": icon, "url": url, "is_later": later, "order": order,
+                **tr_fields("best_for", best_for), **tr_fields("description", desc)})
+
+        weeks = {}
+        for number, title, goal in LS.WEEKS:
+            weeks[number], _ = Week.objects.update_or_create(segment=boutique, number=number, defaults={
+                **tr_fields("title", title), **tr_fields("goal", goal)})
+
+        for d in LS.LESSONS:
+            fields = {"week": weeks[d["week"]], "order": d["order"], "minutes": d["minutes"],
+                      "min_tier": d["tier"], "ai_kind": d["ai_kind"], "published": True}
+            for f in ("title", "summary", "why", "idea", "points", "try_prompt", "try_choices",
+                      "use_prompt", "use_input_label", "use_input_placeholder", "save_text"):
+                fields.update(tr_fields(f, d[f]))
+            les, _ = Lesson.objects.update_or_create(segment=boutique, slug=d["slug"], defaults=fields)
+            les.examples.all().delete()
+            for i, (tag, text) in enumerate(d["examples"]):
+                LessonExample.objects.create(lesson=les, order=i, **tr_fields("tag", tag), **tr_fields("text", text))
+            les.quiz.all().delete()
+            for i, (text, correct) in enumerate(d["quiz"]):
+                QuizItem.objects.create(lesson=les, order=i, correct=correct, **tr_fields("text", text))
+
+        for day, minutes, ai_kind, title, why, steps, ai_label, result in LS.CHALLENGE:
+            ChallengeDay.objects.update_or_create(segment=boutique, day=day, defaults={
+                "minutes": minutes, "ai_kind": ai_kind, **tr_fields("title", title), **tr_fields("why", why),
+                **tr_fields("steps", steps), **tr_fields("ai_label", ai_label), **tr_fields("result", result)})
+
+        for p in LS.PLANS:
+            Plan.objects.update_or_create(code=p["code"], defaults={
+                "tier": p["tier"], "price_inr": p["price"], "duration_days": p["days"], "is_default": p["default"],
+                "show_to": p["show_to"], "order": p["order"], "active": True,
+                **tr_fields("name", p["name"]), **tr_fields("tagline", p["tagline"]),
+                **tr_fields("badge", p["badge"]), **tr_fields("features", p["features"])})
+
+        self.stdout.write(self.style.SUCCESS(
+            f"Seeded {Question.objects.count()} questions, {Lesson.objects.count()} lessons, "
+            f"{ChallengeDay.objects.count()} challenge days, {Plan.objects.count()} plans."))

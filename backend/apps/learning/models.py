@@ -1,0 +1,159 @@
+from django.conf import settings
+from django.db import models
+
+from apps.growth.models import Segment
+
+TIER_CHOICES = [("free", "Free"), ("sprint", "1-week Sprint"), ("growth", "Growth plan")]
+TIER_RANK = {"free": 0, "sprint": 1, "growth": 2}
+
+AI_KIND_CHOICES = [
+    ("", "None"),
+    ("posts", "3 posts: show, help, sell"),
+    ("caption", "Post caption"),
+    ("offer", "Offer message"),
+    ("followup", "Follow-up messages"),
+    ("replies", "WhatsApp quick replies"),
+    ("reel", "Reel script"),
+    ("description", "Product description"),
+    ("complaint", "Reply to a complaint"),
+    ("profile", "Business profile & audience"),
+    ("plan", "Monthly marketing plan"),
+]
+
+
+class Week(models.Model):
+    segment = models.ForeignKey(Segment, on_delete=models.CASCADE, related_name="weeks")
+    number = models.PositiveSmallIntegerField()
+    title = models.CharField(max_length=120)
+    goal = models.CharField(max_length=240, blank=True)
+
+    class Meta:
+        ordering = ["number"]
+        unique_together = [("segment", "number")]
+
+    def __str__(self):
+        return f"Week {self.number}: {self.title}"
+
+
+class Lesson(models.Model):
+    """Short lesson: Learn, See, Try, Use it for your business, Save."""
+
+    segment = models.ForeignKey(Segment, on_delete=models.CASCADE, related_name="lessons")
+    week = models.ForeignKey(Week, null=True, blank=True, on_delete=models.SET_NULL, related_name="lessons")
+    slug = models.SlugField()
+    order = models.PositiveSmallIntegerField(default=0)
+    minutes = models.PositiveSmallIntegerField(default=6)
+    min_tier = models.CharField(max_length=10, choices=TIER_CHOICES, default="growth")
+    published = models.BooleanField(default=True)
+
+    title = models.CharField(max_length=140)
+    summary = models.CharField(max_length=240, blank=True)
+    # Learn
+    why = models.CharField(max_length=300, help_text="Why it matters, one or two sentences")
+    idea = models.CharField(max_length=300, help_text="The one idea of this lesson")
+    points = models.TextField(help_text="Key points, one per line")
+    # See: LessonExample rows
+    # Try
+    try_prompt = models.CharField(max_length=200, blank=True)
+    try_choices = models.CharField(max_length=200, blank=True, help_text="Answer choices, comma separated")
+    # Use it
+    ai_kind = models.CharField(max_length=20, choices=AI_KIND_CHOICES, blank=True)
+    use_prompt = models.CharField(max_length=300, blank=True)
+    use_input_label = models.CharField(max_length=80, blank=True)
+    use_input_placeholder = models.CharField(max_length=120, blank=True)
+    # Save
+    save_text = models.CharField(max_length=240, blank=True)
+
+    class Meta:
+        ordering = ["order"]
+        unique_together = [("segment", "slug")]
+
+    def __str__(self):
+        return f"{self.order}. {self.title}"
+
+
+class LessonExample(models.Model):
+    lesson = models.ForeignKey(Lesson, on_delete=models.CASCADE, related_name="examples")
+    tag = models.CharField(max_length=40)
+    text = models.CharField(max_length=300)
+    order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["order"]
+
+
+class QuizItem(models.Model):
+    lesson = models.ForeignKey(Lesson, on_delete=models.CASCADE, related_name="quiz")
+    text = models.CharField(max_length=240)
+    correct = models.PositiveSmallIntegerField(help_text="0-based index into the lesson's answer choices")
+    explanation = models.CharField(max_length=240, blank=True)
+    order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["order"]
+
+
+class ChallengeDay(models.Model):
+    segment = models.ForeignKey(Segment, on_delete=models.CASCADE, related_name="challenge_days")
+    day = models.PositiveSmallIntegerField()
+    minutes = models.PositiveSmallIntegerField(default=10)
+    title = models.CharField(max_length=120)
+    why = models.CharField(max_length=300)
+    steps = models.TextField(help_text="One step per line")
+    ai_kind = models.CharField(max_length=20, choices=AI_KIND_CHOICES, blank=True)
+    ai_label = models.CharField(max_length=80, blank=True, help_text="Button text for the AI helper")
+    result = models.CharField(max_length=200, blank=True, help_text="What the owner will have at the end of the day")
+
+    class Meta:
+        ordering = ["day"]
+        unique_together = [("segment", "day")]
+
+    def __str__(self):
+        return f"Day {self.day}: {self.title}"
+
+
+class LessonProgress(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="lesson_progress")
+    lesson = models.ForeignKey(Lesson, on_delete=models.CASCADE)
+    step = models.PositiveSmallIntegerField(default=0)
+    quiz_correct = models.PositiveSmallIntegerField(default=0)
+    started_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        unique_together = [("user", "lesson")]
+
+
+class ChallengeRun(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="challenge")
+    started_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+
+class ChallengeDayDone(models.Model):
+    run = models.ForeignKey(ChallengeRun, on_delete=models.CASCADE, related_name="days_done")
+    day = models.PositiveSmallIntegerField()
+    note = models.CharField(max_length=300, blank=True)
+    done_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [("run", "day")]
+        ordering = ["day"]
+
+
+class ContentItem(models.Model):
+    """Something the owner saved to post or send: their content plan."""
+
+    KIND_CHOICES = [(k, v) for k, v in AI_KIND_CHOICES if k]
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="content_items")
+    kind = models.CharField(max_length=20, choices=KIND_CHOICES)
+    label = models.CharField(max_length=60, blank=True)
+    text = models.TextField()
+    source = models.CharField(max_length=60, blank=True, help_text="lesson:<slug>, challenge:<day> or studio")
+    planned_for = models.DateField(null=True, blank=True)
+    done = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["done", "planned_for", "-created_at"]

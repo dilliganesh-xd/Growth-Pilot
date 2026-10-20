@@ -1,0 +1,7 @@
+{% extends "admin/index.html" %}
+{% block content %}
+<div style="margin-bottom:16px;padding:14px 18px;border:1px solid var(--hairline-color);border-radius:10px;">
+  <strong>Pilot dashboard:</strong> <a href="{% url 'metrics' %}">Funnel, conversion, revenue and LLM cost by arm &rarr;</a>
+</div>
+{{ block.super }}
+{% endblock %}
