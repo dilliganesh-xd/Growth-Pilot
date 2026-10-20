@@ -23,7 +23,9 @@ api = [
     path("me/delete", accounts.delete_account),
     path("events", core.client_event),
 
+    path("onboarding/questions", growth.onboarding_questions),
     path("interview", growth.interview),
+    path("interview/bulk", growth.bulk_answers),
     path("interview/answer", growth.save_answer),
     path("interview/followup", growth.followup),
     path("interview/followup/answer", growth.followup_answer),
@@ -33,6 +35,7 @@ api = [
     path("business", growth.business),
 
     path("home", learning.home),
+    path("reports/weekly", learning.weekly_report),
     path("learn", learning.learn),
     path("learn/<slug:slug>", learning.lesson_detail),
     path("learn/<slug:slug>/progress", learning.lesson_progress),

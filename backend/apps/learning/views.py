@@ -11,6 +11,7 @@ from apps.core.models import SiteConfig, track
 from apps.growth import scoring
 from apps.growth.views import checkin_due, lesson_rows, require_interview, score_payload
 
+from . import activity
 from .models import ChallengeDay, ChallengeDayDone, ChallengeRun, ContentItem, Lesson, LessonProgress, Week
 
 
@@ -239,6 +240,8 @@ def home(request):
 
     pending_content = user.content_items.filter(done=False).count()
     return Response({
+        "streak": activity.streak(user),
+        "weeks_available": activity.weeks_available(user),
         "name": user.first_name,
         "tier": tier(user),
         "arm": user.arm,
@@ -252,3 +255,16 @@ def home(request):
         "focus": focus[0] if focus else None,
         "pending_content": pending_content,
     })
+
+
+@api_view(["GET"])
+def weekly_report(request):
+    require_interview(request.user)
+    available = activity.weeks_available(request.user)
+    try:
+        number = int(request.GET.get("week") or available)
+    except ValueError:
+        number = available
+    number = max(1, min(number, available))
+    track("weekly_report_viewed", request.user, week=number)
+    return Response(activity.weekly_report(request.user, number))

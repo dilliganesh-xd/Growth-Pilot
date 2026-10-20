@@ -1,6 +1,7 @@
 from django.db import transaction
 from django.utils import timezone
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from apps.billing.access import challenge_unlocked, has_tier
@@ -10,7 +11,7 @@ from apps.core.i18n import pick, tr
 from apps.core.models import track
 from apps.learning.models import ChallengeDay, Lesson, Week
 
-from . import scoring
+from . import report, scoring
 from .models import AREA_KEYS, Answer, Business, Option, Question, Segment
 
 CHECKIN_EVERY_DAYS = 7
@@ -54,39 +55,72 @@ def interview(request):
     })
 
 
-@api_view(["POST"])
-def save_answer(request):
-    biz = get_business(request.user)
-    key = request.data.get("key")
-    q = Question.objects.filter(key=key, active=True).prefetch_related("options").first()
-    if q is None:
-        raise AppError("unknown_question", "Unknown question.")
-    values = request.data.get("values") or []
+def _save_answer(user, biz, q, values, text):
+    """Validates and stores one answer. Returns the reaction for the first chosen option, if any."""
     if not isinstance(values, list):
         values = [values]
-    text = (request.data.get("text") or "").strip()[:500]
+    text = (text or "").strip()[:500]
     valid = {o.value: o for o in q.options.all()}
     if q.kind != "text":
         values = [v for v in values if v in valid and valid[v].is_open]
         if not values and not text:
-            raise AppError("answer_required", "Please pick an answer.")
+            raise AppError("answer_required", "Please pick an answer.", question=q.key)
         if q.kind == "single":
             values = values[:1]
     elif not text:
-        raise AppError("answer_required", "Please type an answer.")
-
+        raise AppError("answer_required", "Please type an answer.", question=q.key)
+    if "other" not in values and q.kind != "text":
+        text = ""
     Answer.objects.update_or_create(business=biz, question=q, defaults={"values": values, "text": text})
     if q.key == "segment" and values:
         biz.segment = Segment.objects.filter(slug=values[0]).first()
         biz.save(update_fields=["segment"])
-    if q.order == 1 and not biz.interview_completed_at:
-        track("interview_started", request.user)
-    reaction = None
     for v in values:
         if valid[v].reaction_en:
-            reaction = tr(valid[v], "reaction")
-            break
+            return tr(valid[v], "reaction")
+    return None
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def onboarding_questions(request):
+    """Public: onboarding runs before sign-up, so the questions load without an account."""
+    questions = Question.objects.filter(active=True).prefetch_related("options")
+    return Response({"questions": [_question_payload(q) for q in questions]})
+
+
+@api_view(["POST"])
+def save_answer(request):
+    biz = get_business(request.user)
+    q = Question.objects.filter(key=request.data.get("key"), active=True).prefetch_related("options").first()
+    if q is None:
+        raise AppError("unknown_question", "Unknown question.")
+    reaction = _save_answer(request.user, biz, q, request.data.get("values") or [], request.data.get("text"))
+    if q.order == 1 and not biz.interview_completed_at:
+        track("interview_started", request.user)
     return Response({"saved": True, "reaction": reaction})
+
+
+@api_view(["POST"])
+def bulk_answers(request):
+    """Saves all onboarding answers at once, right after sign-up."""
+    biz = get_business(request.user)
+    data = request.data.get("answers") or {}
+    if not isinstance(data, dict):
+        raise AppError("bad_answers", "Answers must be an object.")
+    questions = {q.key: q for q in Question.objects.filter(active=True).prefetch_related("options")}
+    with transaction.atomic():
+        # Segment first so the rest of the profile attaches to it.
+        for key in sorted(data, key=lambda k: 0 if k == "segment" else 1):
+            q = questions.get(key)
+            item = data[key] or {}
+            if q is None or not isinstance(item, dict):
+                continue
+            _save_answer(request.user, biz, q, item.get("values") or [], item.get("text"))
+    if not biz.interview_completed_at:
+        track("interview_started", request.user, source="onboarding")
+    missing = [k for k, q in questions.items() if q.kind != "text" and not biz.answers.filter(question=q).exists()]
+    return Response({"saved": True, "missing": missing})
 
 
 @api_view(["POST"])
@@ -206,6 +240,11 @@ def results_payload(user):
         "challenge_days": [{"day": d.day, "title": tr(d, "title")} for d in ChallengeDay.objects.filter(segment=seg)] if seg else [],
         "arm": user.arm,
         "challenge_unlocked": challenge_unlocked(user),
+        "benchmark": report.benchmark(biz),
+        "projection": report.projection(areas, {f["area"] for f in focus}),
+        "tiles": report.tiles(biz),
+        "generated_at": timezone.now(),
+        "phone_last4": user.phone[-4:],
     }
 
 

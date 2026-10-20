@@ -150,6 +150,36 @@ class JourneyTest(TestCase):
         self.assertContains(r, "Finished interview")
         self.assertEqual(self.client.get("/admin/").status_code, 200)
 
+    def test_onboarding_first_flow_and_report(self):
+        # Questions are public so onboarding works before sign-up.
+        qs = self.client.get("/api/onboarding/questions").json()["questions"]
+        self.assertTrue(any(q["key"] == "daily_time" for q in qs))
+        answers = {}
+        for q in qs:
+            if q["key"] == "segment":
+                answers[q["key"]] = {"values": ["boutique"]}
+            elif q["kind"] == "multi":
+                answers[q["key"]] = {"values": ["instagram"]}
+            elif q["key"] == "city":
+                answers[q["key"]] = {"values": ["other"], "text": "Erode"}
+            else:
+                answers[q["key"]] = {"values": [q["options"][0]["value"]]}
+        self.signup(phone="9000000004")
+        r = self.post("/api/interview/bulk", {"answers": answers})
+        self.assertEqual(r.json()["missing"], [])
+        res = self.post("/api/interview/complete").json()
+        self.assertEqual(res["profile"]["city"], "Erode")
+        self.assertEqual(res["benchmark"]["source"], "estimate")
+        pts = res["projection"]["points"]
+        self.assertEqual(len(pts), 5)
+        self.assertGreaterEqual(pts[-1]["overall"], pts[0]["overall"])
+        self.assertTrue(res["tiles"])
+        home = self.client.get("/api/home").json()
+        self.assertEqual(home["streak"]["count"], 1)
+        week = self.client.get("/api/reports/weekly").json()
+        self.assertEqual(week["number"], 1)
+        self.assertEqual(week["active_days"], 1)
+
     def test_checkin_rescore(self):
         self.signup(phone="9000000002")
         self.interview()
