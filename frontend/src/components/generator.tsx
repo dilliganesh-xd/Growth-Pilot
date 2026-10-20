@@ -1,0 +1,154 @@
+import { useMutation } from '@tanstack/react-query'
+import { Bookmark, Check, Copy, MessageCircle, RefreshCw, Sparkles } from 'lucide-react'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { toast } from 'sonner'
+import { useT } from '@/i18n'
+import { api, ApiError } from '@/lib/api'
+import { queryClient } from '@/lib/queries'
+import type { AiKind, GenItem, Quota } from '@/lib/types'
+import { cn, copyText, shareOnWhatsApp } from '@/lib/utils'
+import { Button } from './ui/button'
+import { Badge, Field, Input, Skeleton } from './ui/primitives'
+
+export function useErrorText() {
+  const { t } = useT()
+  return (e: unknown) => {
+    if (e instanceof ApiError) {
+      const known = t(`errors.${e.code}`, { defaultValue: '' })
+      return known || e.message || t('errors.generic')
+    }
+    return t('errors.generic')
+  }
+}
+
+export function DraftCard({ item, onCopy }: { item: GenItem; onCopy?: () => void }) {
+  const { t } = useT()
+  const [copied, setCopied] = useState(false)
+  return (
+    <div className="animate-fade-up rounded-2xl border border-line bg-canvas/60 p-4">
+      {item.label && <Badge tone="brand" className="mb-2">{item.label}</Badge>}
+      <p className="whitespace-pre-line text-[15px] leading-relaxed text-ink">{item.text}</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={async () => {
+            if (await copyText(item.text)) {
+              setCopied(true)
+              onCopy?.()
+              setTimeout(() => setCopied(false), 1600)
+            }
+          }}
+        >
+          {copied ? <Check className="h-4 w-4 text-leaf-600" /> : <Copy className="h-4 w-4" />}
+          {copied ? t('common.copied') : t('studio.copy')}
+        </Button>
+        <Button size="sm" variant="secondary" onClick={() => shareOnWhatsApp(item.text)}>
+          <MessageCircle className="h-4 w-4 text-[#1F9D55]" />
+          {t('studio.shareWa')}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+interface Props {
+  kind: AiKind
+  label?: string
+  placeholder?: string
+  buttonLabel?: string
+  source: string
+  optional?: boolean
+  onSaved?: () => void
+  onGenerated?: (items: GenItem[]) => void
+  className?: string
+  showSave?: boolean
+}
+
+export function Generator({ kind, label, placeholder, buttonLabel, source, optional, onSaved, onGenerated, className, showSave = true }: Props) {
+  const { t, lang } = useT()
+  const errText = useErrorText()
+  const [topic, setTopic] = useState('')
+  const [items, setItems] = useState<GenItem[]>([])
+  const [quota, setQuota] = useState<Quota | null>(null)
+  const [saved, setSaved] = useState(false)
+  const inputId = `gen-${kind}-${source}`
+
+  const gen = useMutation({
+    mutationFn: () => api.post<{ items: GenItem[]; quota: Quota }>('ai/generate', { kind, topic, language: lang }),
+    onSuccess: (data) => {
+      setItems(data.items)
+      setQuota(data.quota)
+      setSaved(false)
+      onGenerated?.(data.items)
+      queryClient.invalidateQueries({ queryKey: ['quota'] })
+    },
+  })
+
+  const save = useMutation({
+    mutationFn: () => api.post('content', { kind, items, source }),
+    onSuccess: () => {
+      setSaved(true)
+      toast.success(t('studio.savedPlan'))
+      queryClient.invalidateQueries({ queryKey: ['content'] })
+      queryClient.invalidateQueries({ queryKey: ['home'] })
+      onSaved?.()
+    },
+    onError: (e) => toast.error(errText(e)),
+  })
+
+  const limitHit = gen.error instanceof ApiError && gen.error.code === 'limit_reached'
+  const needsTopic = !optional && !topic.trim()
+  const hasBrackets = items.some((i) => /\[.+?\]/.test(i.text))
+
+  return (
+    <div className={cn('space-y-4', className)}>
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (!needsTopic) gen.mutate()
+        }}
+      >
+        <Field label={label || t('studio.inputLabel')} htmlFor={inputId}>
+          <Input id={inputId} value={topic} onChange={(e) => setTopic(e.target.value)} placeholder={placeholder} maxLength={200} enterKeyHint="go" />
+        </Field>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="submit" variant="success" loading={gen.isPending} disabled={needsTopic}>
+            {items.length ? <RefreshCw className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}
+            {gen.isPending ? t('studio.creating') : items.length ? t('learn.createAgain') : buttonLabel || t('studio.create')}
+          </Button>
+          {quota && <span className="text-sm text-muted">{t('studio.left', { left: quota.left })}</span>}
+        </div>
+      </form>
+
+      {gen.isError && (
+        <div className="rounded-2xl border border-sun-100 bg-sun-50 p-4 text-sm text-sun-700" role="alert">
+          {errText(gen.error)}{' '}
+          {limitHit && <Link to="/plans" className="font-bold underline">{t('coach.upgrade')}</Link>}
+        </div>
+      )}
+
+      {gen.isPending && !items.length && (
+        <div className="space-y-3" aria-live="polite">
+          <Skeleton className="h-24" />
+          <Skeleton className="h-24" />
+        </div>
+      )}
+
+      {items.length > 0 && (
+        <div className="space-y-3" aria-live="polite">
+          {items.map((it, i) => <DraftCard key={`${i}-${it.label}`} item={it} />)}
+          {hasBrackets && <p className="text-sm text-muted">{t('studio.editHint')}</p>}
+          {showSave && (
+            <Button block variant={saved ? 'soft' : 'outline'} loading={save.isPending} disabled={saved} onClick={() => save.mutate()}>
+              {saved ? <Check className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
+              {saved ? t('studio.savedPlan') : t('studio.savePlan')}
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

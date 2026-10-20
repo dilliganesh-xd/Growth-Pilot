@@ -1,0 +1,55 @@
+import { lazy, Suspense } from 'react'
+import { Route, Routes } from 'react-router-dom'
+import { AppLayout, PageLoader, RequireAuth, ScrollToTop } from './components/layout'
+import Landing from './pages/Landing'
+import Start from './pages/Start'
+
+const Interview = lazy(() => import('./pages/Interview'))
+const Results = lazy(() => import('./pages/Results'))
+const Plans = lazy(() => import('./pages/Plans'))
+const Welcome = lazy(() => import('./pages/Welcome'))
+const Home = lazy(() => import('./pages/app/Home'))
+const Challenge = lazy(() => import('./pages/app/Challenge'))
+const ChallengeDay = lazy(() => import('./pages/app/ChallengeDay'))
+const Learn = lazy(() => import('./pages/app/Learn'))
+const Lesson = lazy(() => import('./pages/app/Lesson'))
+const Coach = lazy(() => import('./pages/app/Coach'))
+const Studio = lazy(() => import('./pages/app/Studio'))
+const ContentPlan = lazy(() => import('./pages/app/ContentPlan'))
+const MyBusiness = lazy(() => import('./pages/app/MyBusiness'))
+const Checkin = lazy(() => import('./pages/app/Checkin'))
+const Legal = lazy(() => import('./pages/Legal'))
+const NotFound = lazy(() => import('./pages/NotFound'))
+
+export default function App() {
+  return (
+    <>
+      <ScrollToTop />
+      <Suspense fallback={<PageLoader />}>
+        <Routes>
+          <Route path="/" element={<Landing />} />
+          <Route path="/start" element={<Start />} />
+          <Route path="/interview" element={<RequireAuth needInterview={false}><Interview /></RequireAuth>} />
+          <Route path="/results" element={<RequireAuth><Results /></RequireAuth>} />
+          <Route path="/plans" element={<RequireAuth><Plans /></RequireAuth>} />
+          <Route path="/welcome" element={<RequireAuth><Welcome /></RequireAuth>} />
+          <Route path="/app" element={<RequireAuth><AppLayout /></RequireAuth>}>
+            <Route index element={<Home />} />
+            <Route path="challenge" element={<Challenge />} />
+            <Route path="challenge/:day" element={<ChallengeDay />} />
+            <Route path="learn" element={<Learn />} />
+            <Route path="learn/:slug" element={<Lesson />} />
+            <Route path="coach" element={<Coach />} />
+            <Route path="studio" element={<Studio />} />
+            <Route path="content" element={<ContentPlan />} />
+            <Route path="me" element={<MyBusiness />} />
+            <Route path="checkin" element={<Checkin />} />
+          </Route>
+          <Route path="/terms" element={<Legal doc="terms" />} />
+          <Route path="/privacy" element={<Legal doc="privacy" />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </Suspense>
+    </>
+  )
+}

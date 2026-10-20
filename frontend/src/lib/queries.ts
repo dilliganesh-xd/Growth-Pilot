@@ -1,0 +1,99 @@
+import { QueryClient, useQuery } from '@tanstack/react-query'
+import { api, ApiError } from './api'
+import type { ChallengeState, ContentItem, LessonRow, Me, Plan, Quota, Results, Score, Tier, Tr, TrList, WeekRow } from './types'
+
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      retry: (count, err) => !(err instanceof ApiError && err.status >= 400 && err.status < 500) && count < 2,
+      refetchOnWindowFocus: false,
+    },
+  },
+})
+
+export function useMe() {
+  return useQuery({
+    queryKey: ['me'],
+    queryFn: async () => {
+      try {
+        return await api.get<Me>('me')
+      } catch (e) {
+        if (e instanceof ApiError && (e.status === 401 || e.status === 403)) return null
+        throw e
+      }
+    },
+    staleTime: 60_000,
+  })
+}
+
+export const useResults = () => useQuery({ queryKey: ['results'], queryFn: () => api.get<Results>('results') })
+
+export interface HomeData {
+  name: string
+  tier: Tier
+  arm: string
+  today: { kind: 'start_challenge' | 'challenge_day' | 'lesson' | 'focus'; day?: number; title?: Tr; slug?: string; minutes?: number; focus?: Results['focus'][number] | null }
+  challenge: ChallengeState
+  next_lesson: LessonRow | null
+  lessons_done: number
+  lessons_total: number
+  score: Score | null
+  checkin_due: boolean
+  focus: Results['focus'][number] | null
+  pending_content: number
+}
+export const useHome = () => useQuery({ queryKey: ['home'], queryFn: () => api.get<HomeData>('home') })
+export const useChallenge = () => useQuery({ queryKey: ['challenge'], queryFn: () => api.get<ChallengeState>('challenge') })
+
+export interface ChallengeDayData {
+  day: number; minutes: number; title: Tr; why: Tr; steps: TrList; ai_kind: string; ai_label: Tr; result: Tr
+  status: ChallengeState['days'][number]['status']; note: string; unlocked: boolean; total: number
+}
+export const useChallengeDay = (day: number) =>
+  useQuery({ queryKey: ['challenge', day], queryFn: () => api.get<ChallengeDayData>(`challenge/${day}`) })
+
+export const useLearn = () =>
+  useQuery({ queryKey: ['learn'], queryFn: () => api.get<{ weeks: WeekRow[]; lessons: LessonRow[]; tier: Tier }>('learn') })
+
+export interface LessonData {
+  slug: string; order: number; minutes: number; title: Tr; why: Tr; idea: Tr; points: TrList
+  examples: { tag: Tr; text: Tr }[]; try_prompt: Tr; try_choices: TrList
+  quiz: { text: Tr; correct: number; explanation: Tr }[]
+  ai_kind: string; use_prompt: Tr; use_input_label: Tr; use_input_placeholder: Tr; save_text: Tr
+  progress: { step: number; completed: boolean }; next_slug: string | null
+}
+export const useLesson = (slug: string) => useQuery({ queryKey: ['lesson', slug], queryFn: () => api.get<LessonData>(`learn/${slug}`) })
+
+export interface PlansData { plans: Plan[]; name: string; score: number | null; tier: Tier; mode: 'mock' | 'razorpay'; refund_days: number }
+export const usePlans = () => useQuery({ queryKey: ['plans'], queryFn: () => api.get<PlansData>('plans'), staleTime: 0 })
+
+export interface BillingData {
+  tier: Tier
+  current: { plan: Tr; tier: Tier; ends_at: string } | null
+  orders: { id: number; plan: Tr; amount_inr: number; status: string; paid_at: string | null; refund_status: string | null; refund_eligible: boolean }[]
+  refund_days: number
+  paywall_due: boolean
+}
+export const useBilling = () => useQuery({ queryKey: ['billing'], queryFn: () => api.get<BillingData>('billing') })
+
+export interface BusinessData { fields: Record<string, string>; segment: Tr | null; memory_summary: string; score: Score | null; checkin_due: boolean }
+export const useBusiness = () => useQuery({ queryKey: ['business'], queryFn: () => api.get<BusinessData>('business') })
+
+export const useContent = () => useQuery({ queryKey: ['content'], queryFn: () => api.get<{ items: ContentItem[] }>('content') })
+
+export interface CoachMessage { id: number | string; role: 'user' | 'assistant'; content: string; created_at?: string }
+export const useCoach = () =>
+  useQuery({ queryKey: ['coach'], queryFn: () => api.get<{ messages: CoachMessage[]; quota: Quota }>('coach') })
+
+export const useQuota = () =>
+  useQuery({ queryKey: ['quota'], queryFn: () => api.get<{ coach: Quota; generate: Quota }>('ai/quota'), staleTime: 0 })
+
+export function track(name: string, props: Record<string, string | number> = {}) {
+  api.post('events', { name, props }).catch(() => undefined)
+}
+
+/** After anything that changes access or progress. */
+export function refreshAll() {
+  return queryClient.invalidateQueries()
+}

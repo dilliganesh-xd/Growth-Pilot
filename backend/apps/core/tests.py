@@ -139,6 +139,17 @@ class JourneyTest(TestCase):
         self.assertEqual(r.status_code, 429)
         self.assertEqual(r.json()["error"]["code"], "limit_reached")
 
+    def test_admin_metrics_dashboard(self):
+        self.signup(phone="9000000003")
+        self.interview()
+        staff = User.objects.create_superuser(phone="9999900000", password="x-test-only")
+        self.client.force_login(staff)
+        r = self.client.get("/admin/metrics/")
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Paywall after score")
+        self.assertContains(r, "Finished interview")
+        self.assertEqual(self.client.get("/admin/").status_code, 200)
+
     def test_checkin_rescore(self):
         self.signup(phone="9000000002")
         self.interview()

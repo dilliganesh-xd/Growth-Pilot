@@ -1,0 +1,113 @@
+/** Thin fetch wrapper: session cookie + CSRF header, one error shape. */
+
+export class ApiError extends Error {
+  status: number
+  code: string
+  data: Record<string, unknown>
+  constructor(status: number, code: string, message: string, data: Record<string, unknown> = {}) {
+    super(message)
+    this.status = status
+    this.code = code
+    this.data = data
+  }
+}
+
+function getCookie(name: string) {
+  return document.cookie
+    .split('; ')
+    .find((c) => c.startsWith(`${name}=`))
+    ?.split('=')[1]
+}
+
+let csrfReady: Promise<void> | null = null
+export function ensureCsrf() {
+  if (!csrfReady) {
+    csrfReady = fetch('/api/auth/csrf', { credentials: 'include' }).then(() => undefined).catch(() => {
+      csrfReady = null
+    })
+  }
+  return csrfReady
+}
+
+export async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+  if (method !== 'GET') await ensureCsrf()
+  let res: Response
+  try {
+    res = await fetch(`/api/${url}`, {
+      method,
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(method !== 'GET' ? { 'X-CSRFToken': getCookie('csrftoken') ?? '' } : {}),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  } catch {
+    throw new ApiError(0, 'network', 'No internet connection. Please check and try again.')
+  }
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    const err = (data as { error?: { code?: string; message?: string } }).error ?? {}
+    throw new ApiError(res.status, err.code ?? 'error', err.message ?? 'Something went wrong.', err as Record<string, unknown>)
+  }
+  return data as T
+}
+
+export const api = {
+  get: <T>(url: string) => request<T>('GET', url),
+  post: <T>(url: string, body: unknown = {}) => request<T>('POST', url, body),
+  patch: <T>(url: string, body: unknown) => request<T>('PATCH', url, body),
+  del: <T>(url: string) => request<T>('DELETE', url),
+}
+
+/** POSTs and reads a server-sent event stream (used by the coach chat). */
+export async function streamPost(
+  url: string,
+  body: unknown,
+  onEvent: (event: string, data: Record<string, unknown>) => void,
+  signal?: AbortSignal,
+) {
+  await ensureCsrf()
+  let res: Response
+  try {
+    res = await fetch(`/api/${url}`, {
+      method: 'POST',
+      credentials: 'include',
+      signal,
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') ?? '' },
+      body: JSON.stringify(body),
+    })
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') return
+    throw new ApiError(0, 'network', 'No internet connection. Please check and try again.')
+  }
+  if (!res.ok || !res.body) {
+    const data = await res.json().catch(() => ({}))
+    const err = (data as { error?: { code?: string; message?: string } }).error ?? {}
+    throw new ApiError(res.status, err.code ?? 'error', err.message ?? 'Something went wrong.', err as Record<string, unknown>)
+  }
+  const reader = res.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  for (;;) {
+    const { value, done } = await reader.read()
+    if (done) break
+    buffer += decoder.decode(value, { stream: true })
+    let idx
+    while ((idx = buffer.indexOf('\n\n')) >= 0) {
+      const chunk = buffer.slice(0, idx)
+      buffer = buffer.slice(idx + 2)
+      let event = 'message'
+      let data = ''
+      for (const line of chunk.split('\n')) {
+        if (line.startsWith('event: ')) event = line.slice(7)
+        else if (line.startsWith('data: ')) data += line.slice(6)
+      }
+      try {
+        onEvent(event, JSON.parse(data || '{}'))
+      } catch {
+        /* ignore malformed chunk */
+      }
+    }
+  }
+}

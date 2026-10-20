@@ -1,0 +1,282 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+  Brain, ChevronRight, ClipboardList, CreditCard, FileText, Globe, LifeBuoy, LogOut, Mail, MessageCircle, Pencil, Trash2, TrendingUp,
+} from 'lucide-react'
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { toast } from 'sonner'
+import { changeLanguage } from '@/components/brand'
+import { useErrorText } from '@/components/generator'
+import { ErrorState, PageHeader } from '@/components/layout'
+import { AreaBars, ScoreLabel, ScoreRing, Sparkline } from '@/components/score'
+import { ShareScoreButton } from '@/components/share-score'
+import { Button, ButtonLink } from '@/components/ui/button'
+import { Badge, Card, Field, Input, Skeleton, Textarea } from '@/components/ui/primitives'
+import { Sheet } from '@/components/ui/sheet'
+import { LANGS, useT } from '@/i18n'
+import { api } from '@/lib/api'
+import { useBilling, useBusiness, useMe } from '@/lib/queries'
+import { cn } from '@/lib/utils'
+
+const FIELDS = ['shop_name', 'city', 'products', 'customers', 'price_range', 'best_sellers', 'slow_movers', 'channels', 'posting_frequency', 'brand_voice', 'goal', 'notes'] as const
+
+function MemoryCard() {
+  const { t, pick } = useT()
+  const qc = useQueryClient()
+  const errText = useErrorText()
+  const { data } = useBusiness()
+  const [editing, setEditing] = useState(false)
+  const [form, setForm] = useState<Record<string, string>>({})
+
+  const save = useMutation({
+    mutationFn: () => api.patch('business', form),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['business'] })
+      setEditing(false)
+      toast.success(t('common.saved'))
+    },
+    onError: (e) => toast.error(errText(e)),
+  })
+  if (!data) return <Skeleton className="h-96" />
+
+  return (
+    <Card className="p-5 sm:p-6">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="flex items-center gap-2 text-lg font-bold"><Brain className="h-5 w-5 text-brand-600" />{t('me.memoryTitle')}</h2>
+          <p className="mt-1 text-sm text-muted">{t('me.memorySub')}</p>
+        </div>
+        {!editing && (
+          <Button size="sm" variant="soft" onClick={() => { setForm(data.fields); setEditing(true) }}>
+            <Pencil className="h-4 w-4" /> {t('common.edit')}
+          </Button>
+        )}
+      </div>
+
+      {editing ? (
+        <form className="mt-5 space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
+          {FIELDS.map((f) => (
+            <Field key={f} label={t(`me.fields.${f}`)} htmlFor={`f-${f}`}>
+              {f === 'notes' ? (
+                <Textarea id={`f-${f}`} rows={3} value={form[f] ?? ''} onChange={(e) => setForm((s) => ({ ...s, [f]: e.target.value }))} maxLength={1000} />
+              ) : (
+                <Input id={`f-${f}`} value={form[f] ?? ''} onChange={(e) => setForm((s) => ({ ...s, [f]: e.target.value }))} maxLength={200} />
+              )}
+            </Field>
+          ))}
+          <div className="sticky bottom-20 flex gap-2 bg-white py-2 md:bottom-0">
+            <Button variant="secondary" block onClick={() => setEditing(false)}>{t('common.cancel')}</Button>
+            <Button type="submit" block loading={save.isPending}>{t('common.save')}</Button>
+          </div>
+        </form>
+      ) : (
+        <dl className="mt-4 divide-y divide-line">
+          <div className="grid grid-cols-[minmax(120px,40%)_1fr] gap-3 py-3">
+            <dt className="text-sm font-semibold text-muted">{t('results.fields.business')}</dt>
+            <dd className="font-semibold text-ink">{pick(data.segment)}</dd>
+          </div>
+          {FIELDS.map((f) => (
+            <div key={f} className="grid grid-cols-[minmax(120px,40%)_1fr] gap-3 py-3">
+              <dt className="text-sm font-semibold text-muted">{t(`me.fields.${f}`)}</dt>
+              <dd className={cn('whitespace-pre-line', data.fields[f] ? 'font-semibold text-ink' : 'text-subtle')}>{data.fields[f] || t('me.notAdded')}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {data.memory_summary && !editing && (
+        <div className="mt-4 rounded-2xl bg-canvas p-4">
+          <p className="text-xs font-bold uppercase tracking-wide text-muted">{t('me.coachNotes')}</p>
+          <p className="mt-1 whitespace-pre-line text-sm text-body">{data.memory_summary}</p>
+        </div>
+      )}
+    </Card>
+  )
+}
+
+function PlanCard() {
+  const { t, pick, lang } = useT()
+  const qc = useQueryClient()
+  const errText = useErrorText()
+  const { data } = useBilling()
+  const [refundFor, setRefundFor] = useState<number | null>(null)
+  const [reason, setReason] = useState('')
+  const refund = useMutation({
+    mutationFn: () => api.post('billing/refund', { order_id: refundFor, reason }),
+    onSuccess: () => {
+      toast.success(t('me.refundSent'))
+      setRefundFor(null)
+      setReason('')
+      qc.invalidateQueries({ queryKey: ['billing'] })
+    },
+    onError: (e) => toast.error(errText(e)),
+  })
+  if (!data) return <Skeleton className="h-40" />
+  const fmt = (d: string) => new Date(d).toLocaleDateString(lang === 'en' ? 'en-IN' : `${lang}-IN`, { day: 'numeric', month: 'short', year: 'numeric' })
+
+  return (
+    <Card className="p-5 sm:p-6">
+      <h2 className="flex items-center gap-2 text-lg font-bold"><CreditCard className="h-5 w-5 text-brand-600" />{t('me.planTitle')}</h2>
+      <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-canvas p-4">
+        <div>
+          <p className="font-bold text-ink">{data.current ? pick(data.current.plan) : t('me.freePlan')}</p>
+          {data.current && <p className="text-sm text-muted">{t('me.endsOn', { date: fmt(data.current.ends_at) })}</p>}
+        </div>
+        {data.tier !== 'growth' && <ButtonLink to="/plans" size="sm">{t('me.upgrade')}</ButtonLink>}
+      </div>
+      {data.orders.length > 0 && (
+        <>
+          <h3 className="mt-5 text-sm font-bold uppercase tracking-wide text-muted">{t('me.payments')}</h3>
+          <ul className="mt-2 divide-y divide-line">
+            {data.orders.map((o) => (
+              <li key={o.id} className="flex items-center justify-between gap-3 py-3">
+                <div>
+                  <p className="font-semibold text-ink">{pick(o.plan)} · ₹{o.amount_inr}</p>
+                  <p className="text-sm text-muted">{o.paid_at ? fmt(o.paid_at) : ''}</p>
+                </div>
+                {o.refund_status ? (
+                  <Badge tone={o.refund_status === 'approved' ? 'leaf' : o.refund_status === 'pending' ? 'sun' : 'rose'}>{t(`me.refundStatus.${o.refund_status}`)}</Badge>
+                ) : o.refund_eligible ? (
+                  <Button size="sm" variant="secondary" onClick={() => setRefundFor(o.id)}>{t('me.refund')}</Button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p className="mt-3 text-xs text-muted">{t('plans.noAutoRenew')} {t('me.refundWindow', { n: data.refund_days })}</p>
+      <Sheet open={refundFor !== null} onOpenChange={(o) => !o && setRefundFor(null)} title={t('me.refund')} description={t('plans.moneyBackBody')}>
+        <div className="space-y-3">
+          <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('me.refundReason')} aria-label={t('me.refundReason')} maxLength={300} />
+          <Button block loading={refund.isPending} onClick={() => refund.mutate()}>{t('me.refundSend')}</Button>
+        </div>
+      </Sheet>
+    </Card>
+  )
+}
+
+export default function MyBusiness() {
+  const { t, lang } = useT()
+  const nav = useNavigate()
+  const qc = useQueryClient()
+  const errText = useErrorText()
+  const { data: me } = useMe()
+  const { data: biz, isLoading, isError, refetch } = useBusiness()
+  const [deleting, setDeleting] = useState(false)
+  const [confirm, setConfirm] = useState('')
+
+  const logout = useMutation({
+    mutationFn: () => api.post('auth/logout'),
+    onSuccess: () => {
+      qc.clear()
+      nav('/', { replace: true })
+    },
+  })
+  const del = useMutation({
+    mutationFn: () => api.post('me/delete', { confirm }),
+    onSuccess: () => {
+      qc.clear()
+      toast.success(t('me.deleted'))
+      nav('/', { replace: true })
+    },
+    onError: (e) => toast.error(errText(e)),
+  })
+
+  if (isLoading) return <div className="space-y-3"><Skeleton className="h-10 w-1/2" /><Skeleton className="h-72" /></div>
+  if (isError || !biz) return <ErrorState onRetry={() => refetch()} />
+  const score = biz.score
+
+  return (
+    <div className="space-y-5">
+      <PageHeader title={t('me.title')} />
+
+      {score && (
+        <Card className="p-5 sm:p-6">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+            <ScoreRing value={score.overall} size={128} stroke={12} label={t('results.outOf')} className="mx-auto sm:mx-0" />
+            <div className="flex-1">
+              <h2 className="text-lg font-bold">{t('me.scoreTitle')}</h2>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <ScoreLabel label={score.label} />
+                {score.previous && score.overall !== score.previous.overall && (
+                  <Badge tone={score.overall > score.previous.overall ? 'leaf' : 'rose'}>
+                    <TrendingUp className="h-3 w-3" /> {score.overall > score.previous.overall ? '+' : ''}{score.overall - score.previous.overall}
+                  </Badge>
+                )}
+              </div>
+              {score.history.length > 1 && (
+                <div className="mt-3">
+                  <p className="text-xs font-semibold text-muted">{t('me.history')}</p>
+                  <Sparkline points={score.history.map((h) => h.overall)} />
+                </div>
+              )}
+              <div className="mt-3 flex flex-wrap gap-2">
+                {biz.checkin_due ? (
+                  <ButtonLink to="/app/checkin" size="sm">{t('me.checkin')}</ButtonLink>
+                ) : null}
+                <ShareScoreButton score={score} name={me?.first_name ?? ''} />
+              </div>
+              {!biz.checkin_due && <p className="mt-2 text-xs text-muted">{t('me.checkinNotDue')}</p>}
+            </div>
+          </div>
+          <AreaBars areas={score.areas} previous={score.previous?.areas} className="mt-6" />
+        </Card>
+      )}
+
+      <MemoryCard />
+      <PlanCard />
+
+      <Card className="divide-y divide-line">
+        <div className="p-5">
+          <h2 className="flex items-center gap-2 font-bold"><Globe className="h-5 w-5 text-brand-600" />{t('lang.label')}</h2>
+          <div className="mt-3 grid grid-cols-3 gap-2" role="radiogroup">
+            {LANGS.map((l) => (
+              <button
+                key={l.code}
+                role="radio"
+                aria-checked={lang === l.code}
+                onClick={() => changeLanguage(l.code, true)}
+                className={cn('h-12 rounded-2xl border-2 text-[15px] font-bold', lang === l.code ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-line text-ink hover:bg-canvas')}
+              >
+                {l.native}
+              </button>
+            ))}
+          </div>
+        </div>
+        <Link to="/app/content" className="flex min-h-14 items-center gap-3 px-5 py-3 hover:bg-canvas">
+          <ClipboardList className="h-5 w-5 text-brand-600" /><span className="flex-1 font-semibold text-ink">{t('me.contentLink')}</span><ChevronRight className="h-5 w-5 text-muted" />
+        </Link>
+        {me?.support.whatsapp && (
+          <a href={`https://wa.me/${me.support.whatsapp}`} target="_blank" rel="noopener noreferrer" className="flex min-h-14 items-center gap-3 px-5 py-3 hover:bg-canvas">
+            <MessageCircle className="h-5 w-5 text-[#1F9D55]" /><span className="flex-1 font-semibold text-ink">{t('me.supportWa')}</span><ChevronRight className="h-5 w-5 text-muted" />
+          </a>
+        )}
+        {me?.support.email && (
+          <a href={`mailto:${me.support.email}`} className="flex min-h-14 items-center gap-3 px-5 py-3 hover:bg-canvas">
+            <Mail className="h-5 w-5 text-brand-600" /><span className="flex-1 font-semibold text-ink">{t('me.supportEmail')}</span><ChevronRight className="h-5 w-5 text-muted" />
+          </a>
+        )}
+        {!me?.support.whatsapp && !me?.support.email && (
+          <div className="flex min-h-14 items-center gap-3 px-5 py-3 text-muted"><LifeBuoy className="h-5 w-5" />{t('me.support')}</div>
+        )}
+        <Link to="/privacy" className="flex min-h-14 items-center gap-3 px-5 py-3 hover:bg-canvas">
+          <FileText className="h-5 w-5 text-brand-600" /><span className="flex-1 font-semibold text-ink">{t('me.legal')}</span><ChevronRight className="h-5 w-5 text-muted" />
+        </Link>
+        <button onClick={() => logout.mutate()} className="flex min-h-14 w-full items-center gap-3 px-5 py-3 text-left hover:bg-canvas">
+          <LogOut className="h-5 w-5 text-muted" /><span className="flex-1 font-semibold text-ink">{t('me.logout')}</span>
+        </button>
+        <button onClick={() => setDeleting(true)} className="flex min-h-14 w-full items-center gap-3 px-5 py-3 text-left text-rose-700 hover:bg-rose-50">
+          <Trash2 className="h-5 w-5" /><span className="flex-1 font-semibold">{t('me.deleteTitle')}</span>
+        </button>
+      </Card>
+
+      <Sheet open={deleting} onOpenChange={setDeleting} title={t('me.deleteTitle')} description={t('me.deleteBody')}>
+        <div className="space-y-3">
+          <Field label={t('me.deleteLabel')} htmlFor="del-confirm">
+            <Input id="del-confirm" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" />
+          </Field>
+          <Button variant="danger" block disabled={confirm !== 'DELETE'} loading={del.isPending} onClick={() => del.mutate()}>{t('me.deleteBtn')}</Button>
+        </div>
+      </Sheet>
+    </div>
+  )
+}
