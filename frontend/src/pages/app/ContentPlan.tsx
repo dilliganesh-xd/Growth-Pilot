@@ -1,10 +1,11 @@
+import { Sparkle as PSparkle } from '@phosphor-icons/react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, CalendarDays, Check, CheckCircle2, Copy, MessageCircle, Sparkles, Trash2, Undo2 } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Check, CheckCircle2, Copy, MessageCircle, Trash2, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ErrorState, PageHeader } from '@/components/layout'
 import { ButtonLink } from '@/components/ui/button'
-import { Badge, Card, Skeleton } from '@/components/ui/primitives'
+import { Badge, Card, IconTile, Skeleton } from '@/components/ui/primitives'
 import { useT } from '@/i18n'
 import { api } from '@/lib/api'
 import { useContent } from '@/lib/queries'
@@ -38,9 +39,9 @@ function Item({ item }: { item: ContentItem }) {
         {date && <span className="flex items-center gap-1 text-xs font-semibold text-muted"><CalendarDays className="h-3.5 w-3.5" />{date}</span>}
         {item.done && <Badge tone="leaf"><Check className="h-3 w-3" />{t('studio.used')}</Badge>}
       </div>
-      <p className={cn('mt-3 whitespace-pre-line text-[15px] text-ink', !open && long && 'line-clamp-4')}>{item.text}</p>
+      <p className={cn('mt-3 whitespace-pre-line text-[15px] text-fg', !open && long && 'line-clamp-4')}>{item.text}</p>
       {long && (
-        <button onClick={() => setOpen((o) => !o)} className="mt-1 text-sm font-semibold text-brand-700">{open ? t('common.showLess') : t('common.showMore')}</button>
+        <button onClick={() => setOpen((o) => !o)} className="mt-1 text-sm font-semibold text-primary">{open ? t('common.showLess') : t('common.showMore')}</button>
       )}
       <div className="mt-3 flex flex-wrap gap-1.5">
         <button
@@ -50,20 +51,20 @@ function Item({ item }: { item: ContentItem }) {
               setTimeout(() => setCopied(false), 1500)
             }
           }}
-          className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-sm font-semibold text-ink hover:bg-canvas"
+          className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-sm font-semibold text-fg hover:bg-surface-2"
         >
-          {copied ? <Check className="h-4 w-4 text-leaf-600" /> : <Copy className="h-4 w-4" />} {copied ? t('common.copied') : t('common.copy')}
+          {copied ? <Check className="h-4 w-4 text-success" /> : <Copy className="h-4 w-4" />} {copied ? t('common.copied') : t('common.copy')}
         </button>
-        <button onClick={() => shareOnWhatsApp(item.text)} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-sm font-semibold text-ink hover:bg-canvas">
+        <button onClick={() => shareOnWhatsApp(item.text)} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-sm font-semibold text-fg hover:bg-surface-2">
           <MessageCircle className="h-4 w-4 text-[#1F9D55]" /> {t('common.whatsapp')}
         </button>
         <button
           onClick={() => update.mutate({ done: !item.done })}
-          className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-sm font-semibold text-ink hover:bg-canvas"
+          className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-sm font-semibold text-fg hover:bg-surface-2"
         >
-          {item.done ? <Undo2 className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4 text-leaf-600" />} {item.done ? t('common.cancel') : t('studio.markUsed')}
+          {item.done ? <Undo2 className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4 text-success" />} {item.done ? t('common.cancel') : t('studio.markUsed')}
         </button>
-        <button onClick={() => remove.mutate()} className="ml-auto grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-rose-50 hover:text-rose-700" aria-label={t('studio.remove')}>
+        <button onClick={() => remove.mutate()} className="ml-auto grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-danger-soft hover:text-danger" aria-label={t('studio.remove')}>
           <Trash2 className="h-4 w-4" />
         </button>
       </div>
@@ -81,13 +82,13 @@ export default function ContentPlan() {
 
   return (
     <div>
-      <Link to="/app/studio" className="-ml-2 mb-2 inline-flex h-10 items-center gap-1.5 rounded-full px-2 text-sm font-semibold text-brand-700 hover:bg-brand-50">
+      <Link to="/app/studio" className="-ml-2 mb-2 inline-flex h-10 items-center gap-1.5 rounded-full px-2 text-sm font-semibold text-primary hover:bg-primary-soft">
         <ArrowLeft className="h-4 w-4" /> {t('studio.title')}
       </Link>
       <PageHeader title={t('studio.contentTitle')} sub={t('studio.contentSub')} />
       {data.items.length === 0 ? (
         <Card className="p-8 text-center">
-          <Sparkles className="mx-auto h-10 w-10 text-brand-300" />
+          <IconTile icon={PSparkle} tone="brand" size="xl" className="mx-auto" />
           <p className="mt-3 text-muted">{t('studio.contentEmpty')}</p>
           <ButtonLink to="/app/studio" className="mt-5">{t('studio.create')}</ButtonLink>
         </Card>

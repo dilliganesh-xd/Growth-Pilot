@@ -1,29 +1,28 @@
-import {
-  CalendarRange, ChevronRight, ClipboardList, Clapperboard, FileText, Heart, IdCard, MessageCircleHeart, MessageSquareReply,
-  PenLine, Tag, Type,
-} from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { Link } from 'react-router-dom'
 import { Generator } from '@/components/generator'
 import { PageHeader } from '@/components/layout'
-import { Card, Skeleton } from '@/components/ui/primitives'
+import { Card, Skeleton, IconTile } from '@/components/ui/primitives'
 import { useT } from '@/i18n'
+import { AI_KIND_META } from '@/lib/icons'
 import { useQuota, useResults } from '@/lib/queries'
 import type { AiKind } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { ToolsList } from '../Results'
+import { ClipboardText as PClipboardText } from '@phosphor-icons/react'
 
-const KINDS: { kind: AiKind; icon: typeof PenLine; optional?: boolean }[] = [
-  { kind: 'posts', icon: PenLine },
-  { kind: 'replies', icon: MessageSquareReply, optional: true },
-  { kind: 'offer', icon: Tag },
-  { kind: 'followup', icon: MessageCircleHeart },
-  { kind: 'caption', icon: Type },
-  { kind: 'reel', icon: Clapperboard },
-  { kind: 'description', icon: FileText },
-  { kind: 'complaint', icon: Heart },
-  { kind: 'profile', icon: IdCard, optional: true },
-  { kind: 'plan', icon: CalendarRange, optional: true },
+const KINDS: { kind: AiKind; optional?: boolean }[] = [
+  { kind: 'posts' },
+  { kind: 'replies', optional: true },
+  { kind: 'offer' },
+  { kind: 'followup' },
+  { kind: 'caption' },
+  { kind: 'reel' },
+  { kind: 'description' },
+  { kind: 'complaint' },
+  { kind: 'profile', optional: true },
+  { kind: 'plan', optional: true },
 ]
 
 export default function Studio() {
@@ -39,13 +38,13 @@ export default function Studio() {
       <PageHeader
         title={t('studio.title')}
         sub={t('studio.sub')}
-        action={quota.data && <span className="mt-1 shrink-0 rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700">{t('studio.left', { left: quota.data.generate.left })}</span>}
+        action={quota.data && <span className="mt-1 shrink-0 rounded-full bg-primary-soft px-3 py-1 text-xs font-semibold text-primary">{t('studio.left', { left: quota.data.generate.left })}</span>}
       />
 
       <section>
         <h2 className="mb-3 font-bold">{t('studio.pick')}</h2>
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5" role="radiogroup">
-          {KINDS.map(({ kind, icon: Icon }) => {
+          {KINDS.map(({ kind }) => {
             const on = kind === selected
             return (
               <button
@@ -54,12 +53,12 @@ export default function Studio() {
                 aria-checked={on}
                 onClick={() => setParams({ kind }, { replace: true })}
                 className={cn(
-                  'flex flex-col items-start rounded-2xl border-2 p-3.5 text-left transition-colors',
-                  on ? 'border-brand-600 bg-brand-50' : 'border-line bg-white hover:border-brand-200',
+                  'flex flex-col items-start rounded-tile border bg-surface p-3.5 text-left transition-[border-color,box-shadow] duration-200',
+                  on ? 'border-fg shadow-[0_0_0_1px_var(--fg)]' : 'border-line hover:border-line-strong',
                 )}
               >
-                <Icon className={cn('h-5 w-5', on ? 'text-brand-600' : 'text-muted')} />
-                <span className="mt-2 text-sm font-bold leading-tight text-ink">{t(`studio.kinds.${kind}.t`)}</span>
+                <IconTile icon={AI_KIND_META[kind].icon} color={AI_KIND_META[kind].color} size="md" />
+                <span className="mt-3 text-sm font-semibold leading-tight text-fg">{t(`studio.kinds.${kind}.t`)}</span>
                 <span className="mt-0.5 text-xs text-muted">{t(`studio.kinds.${kind}.d`)}</span>
               </button>
             )
@@ -68,14 +67,14 @@ export default function Studio() {
       </section>
 
       <Card className="p-5 sm:p-6">
-        <h2 className="mb-4 flex items-center gap-2 text-lg font-bold"><current.icon className="h-5 w-5 text-brand-600" />{t(`studio.kinds.${selected}.t`)}</h2>
+        <h2 className="mb-4 flex items-center gap-3 text-lg"><IconTile icon={AI_KIND_META[selected].icon} color={AI_KIND_META[selected].color} size="sm" />{t(`studio.kinds.${selected}.t`)}</h2>
         <Generator key={selected} kind={selected} source="studio" placeholder={t(`studio.kinds.${selected}.p`)} optional={current.optional} />
       </Card>
 
-      <Link to="/app/content" className="flex items-center gap-3 rounded-card border border-line bg-white p-4 shadow-card hover:border-brand-200">
-        <span className="grid h-11 w-11 place-items-center rounded-2xl bg-leaf-50 text-leaf-600"><ClipboardList className="h-5 w-5" /></span>
+      <Link to="/app/content" className="flex items-center gap-3 rounded-card border border-line bg-surface p-4 shadow-card hover:border-primary/30">
+        <IconTile icon={PClipboardText} tone="leaf" size="md" />
         <div className="flex-1">
-          <p className="font-bold text-ink">{t('studio.contentTitle')}</p>
+          <p className="font-bold text-fg">{t('studio.contentTitle')}</p>
           <p className="text-sm text-muted">{t('studio.contentSub')}</p>
         </div>
         <ChevronRight className="h-5 w-5 text-muted" />

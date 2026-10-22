@@ -1,7 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import {
-  Brain, ChevronRight, ClipboardList, CreditCard, FileText, Globe, LifeBuoy, LogOut, Mail, MessageCircle, Pencil, Trash2, TrendingUp,
-} from 'lucide-react'
+import { ChevronRight, LifeBuoy, Pencil, Trash2, TrendingUp } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -11,12 +9,16 @@ import { ErrorState, PageHeader } from '@/components/layout'
 import { AreaBars, ScoreLabel, ScoreRing, Sparkline } from '@/components/score'
 import { ShareScoreButton } from '@/components/share-score'
 import { Button, ButtonLink } from '@/components/ui/button'
-import { Badge, Card, Field, Input, Skeleton, Textarea } from '@/components/ui/primitives'
+import { Badge, Card, Field, Input, Skeleton, Textarea, IconTile } from '@/components/ui/primitives'
 import { Sheet } from '@/components/ui/sheet'
 import { LANGS, useT } from '@/i18n'
 import { api } from '@/lib/api'
 import { useBilling, useBusiness, useMe } from '@/lib/queries'
 import { cn } from '@/lib/utils'
+import {
+  Brain as PBrain, ClipboardText as PClipboardText, CreditCard as PCreditCard, Envelope as PEnvelope,
+  FileText as PFileText, Globe as PGlobe, SignOut as PSignOut, WhatsappLogo as PWhatsappLogo,
+} from '@phosphor-icons/react'
 
 const FIELDS = ['shop_name', 'city', 'products', 'customers', 'price_range', 'best_sellers', 'slow_movers', 'channels', 'posting_frequency', 'brand_voice', 'goal', 'notes'] as const
 
@@ -43,7 +45,7 @@ function MemoryCard() {
     <Card className="p-5 sm:p-6">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-lg font-bold"><Brain className="h-5 w-5 text-brand-600" />{t('me.memoryTitle')}</h2>
+          <h2 className="flex items-center gap-3 text-lg font-bold"><IconTile icon={PBrain} tone="brand" size="sm" />{t('me.memoryTitle')}</h2>
           <p className="mt-1 text-sm text-muted">{t('me.memorySub')}</p>
         </div>
         {!editing && (
@@ -64,7 +66,7 @@ function MemoryCard() {
               )}
             </Field>
           ))}
-          <div className="sticky bottom-20 flex gap-2 bg-white py-2 md:bottom-0">
+          <div className="sticky bottom-20 flex gap-2 bg-surface py-2 md:bottom-0">
             <Button variant="secondary" block onClick={() => setEditing(false)}>{t('common.cancel')}</Button>
             <Button type="submit" block loading={save.isPending}>{t('common.save')}</Button>
           </div>
@@ -73,20 +75,20 @@ function MemoryCard() {
         <dl className="mt-4 divide-y divide-line">
           <div className="grid grid-cols-[minmax(120px,40%)_1fr] gap-3 py-3">
             <dt className="text-sm font-semibold text-muted">{t('results.fields.business')}</dt>
-            <dd className="font-semibold text-ink">{pick(data.segment)}</dd>
+            <dd className="font-semibold text-fg">{pick(data.segment)}</dd>
           </div>
           {FIELDS.map((f) => (
             <div key={f} className="grid grid-cols-[minmax(120px,40%)_1fr] gap-3 py-3">
               <dt className="text-sm font-semibold text-muted">{t(`me.fields.${f}`)}</dt>
-              <dd className={cn('whitespace-pre-line', data.fields[f] ? 'font-semibold text-ink' : 'text-subtle')}>{data.fields[f] || t('me.notAdded')}</dd>
+              <dd className={cn('whitespace-pre-line', data.fields[f] ? 'font-semibold text-fg' : 'text-subtle')}>{data.fields[f] || t('me.notAdded')}</dd>
             </div>
           ))}
         </dl>
       )}
       {data.memory_summary && !editing && (
-        <div className="mt-4 rounded-2xl bg-canvas p-4">
+        <div className="mt-4 rounded-2xl bg-surface-2 p-4">
           <p className="text-xs font-bold uppercase tracking-wide text-muted">{t('me.coachNotes')}</p>
-          <p className="mt-1 whitespace-pre-line text-sm text-body">{data.memory_summary}</p>
+          <p className="mt-1 whitespace-pre-line text-sm text-fg/85">{data.memory_summary}</p>
         </div>
       )}
     </Card>
@@ -115,10 +117,10 @@ function PlanCard() {
 
   return (
     <Card className="p-5 sm:p-6">
-      <h2 className="flex items-center gap-2 text-lg font-bold"><CreditCard className="h-5 w-5 text-brand-600" />{t('me.planTitle')}</h2>
-      <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-canvas p-4">
+      <h2 className="flex items-center gap-3 text-lg font-bold"><IconTile icon={PCreditCard} tone="brand" size="sm" />{t('me.planTitle')}</h2>
+      <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-surface-2 p-4">
         <div>
-          <p className="font-bold text-ink">{data.current ? pick(data.current.plan) : t('me.freePlan')}</p>
+          <p className="font-bold text-fg">{data.current ? pick(data.current.plan) : t('me.freePlan')}</p>
           {data.current && <p className="text-sm text-muted">{t('me.endsOn', { date: fmt(data.current.ends_at) })}</p>}
         </div>
         {data.tier !== 'growth' && <ButtonLink to="/plans" size="sm">{t('me.upgrade')}</ButtonLink>}
@@ -130,7 +132,7 @@ function PlanCard() {
             {data.orders.map((o) => (
               <li key={o.id} className="flex items-center justify-between gap-3 py-3">
                 <div>
-                  <p className="font-semibold text-ink">{pick(o.plan)} · ₹{o.amount_inr}</p>
+                  <p className="font-semibold text-fg">{pick(o.plan)} · ₹{o.amount_inr}</p>
                   <p className="text-sm text-muted">{o.paid_at ? fmt(o.paid_at) : ''}</p>
                 </div>
                 {o.refund_status ? (
@@ -227,7 +229,7 @@ export default function MyBusiness() {
 
       <Card className="divide-y divide-line">
         <div className="p-5">
-          <h2 className="flex items-center gap-2 font-bold"><Globe className="h-5 w-5 text-brand-600" />{t('lang.label')}</h2>
+          <h2 className="flex items-center gap-3 font-bold"><IconTile icon={PGlobe} tone="brand" size="sm" />{t('lang.label')}</h2>
           <div className="mt-3 grid grid-cols-3 gap-2" role="radiogroup">
             {LANGS.map((l) => (
               <button
@@ -235,36 +237,36 @@ export default function MyBusiness() {
                 role="radio"
                 aria-checked={lang === l.code}
                 onClick={() => changeLanguage(l.code, true)}
-                className={cn('h-12 rounded-2xl border-2 text-[15px] font-bold', lang === l.code ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-line text-ink hover:bg-canvas')}
+                className={cn('h-12 rounded-2xl border-2 text-[15px] font-bold', lang === l.code ? 'border-primary bg-primary-soft text-primary' : 'border-line text-fg hover:bg-surface-2')}
               >
                 {l.native}
               </button>
             ))}
           </div>
         </div>
-        <Link to="/app/content" className="flex min-h-14 items-center gap-3 px-5 py-3 hover:bg-canvas">
-          <ClipboardList className="h-5 w-5 text-brand-600" /><span className="flex-1 font-semibold text-ink">{t('me.contentLink')}</span><ChevronRight className="h-5 w-5 text-muted" />
+        <Link to="/app/content" className="flex min-h-14 items-center gap-3 px-5 py-3 hover:bg-surface-2">
+          <IconTile icon={PClipboardText} tone="brand" size="sm" /><span className="flex-1 font-semibold text-fg">{t('me.contentLink')}</span><ChevronRight className="h-5 w-5 text-muted" />
         </Link>
         {me?.support.whatsapp && (
-          <a href={`https://wa.me/${me.support.whatsapp}`} target="_blank" rel="noopener noreferrer" className="flex min-h-14 items-center gap-3 px-5 py-3 hover:bg-canvas">
-            <MessageCircle className="h-5 w-5 text-[#1F9D55]" /><span className="flex-1 font-semibold text-ink">{t('me.supportWa')}</span><ChevronRight className="h-5 w-5 text-muted" />
+          <a href={`https://wa.me/${me.support.whatsapp}`} target="_blank" rel="noopener noreferrer" className="flex min-h-14 items-center gap-3 px-5 py-3 hover:bg-surface-2">
+            <IconTile icon={PWhatsappLogo} color="#1F9D55" size="sm" /><span className="flex-1 font-semibold text-fg">{t('me.supportWa')}</span><ChevronRight className="h-5 w-5 text-muted" />
           </a>
         )}
         {me?.support.email && (
-          <a href={`mailto:${me.support.email}`} className="flex min-h-14 items-center gap-3 px-5 py-3 hover:bg-canvas">
-            <Mail className="h-5 w-5 text-brand-600" /><span className="flex-1 font-semibold text-ink">{t('me.supportEmail')}</span><ChevronRight className="h-5 w-5 text-muted" />
+          <a href={`mailto:${me.support.email}`} className="flex min-h-14 items-center gap-3 px-5 py-3 hover:bg-surface-2">
+            <IconTile icon={PEnvelope} tone="brand" size="sm" /><span className="flex-1 font-semibold text-fg">{t('me.supportEmail')}</span><ChevronRight className="h-5 w-5 text-muted" />
           </a>
         )}
         {!me?.support.whatsapp && !me?.support.email && (
           <div className="flex min-h-14 items-center gap-3 px-5 py-3 text-muted"><LifeBuoy className="h-5 w-5" />{t('me.support')}</div>
         )}
-        <Link to="/privacy" className="flex min-h-14 items-center gap-3 px-5 py-3 hover:bg-canvas">
-          <FileText className="h-5 w-5 text-brand-600" /><span className="flex-1 font-semibold text-ink">{t('me.legal')}</span><ChevronRight className="h-5 w-5 text-muted" />
+        <Link to="/privacy" className="flex min-h-14 items-center gap-3 px-5 py-3 hover:bg-surface-2">
+          <IconTile icon={PFileText} tone="brand" size="sm" /><span className="flex-1 font-semibold text-fg">{t('me.legal')}</span><ChevronRight className="h-5 w-5 text-muted" />
         </Link>
-        <button onClick={() => logout.mutate()} className="flex min-h-14 w-full items-center gap-3 px-5 py-3 text-left hover:bg-canvas">
-          <LogOut className="h-5 w-5 text-muted" /><span className="flex-1 font-semibold text-ink">{t('me.logout')}</span>
+        <button onClick={() => logout.mutate()} className="flex min-h-14 w-full items-center gap-3 px-5 py-3 text-left hover:bg-surface-2">
+          <IconTile icon={PSignOut} tone="muted" size="sm" /><span className="flex-1 font-semibold text-fg">{t('me.logout')}</span>
         </button>
-        <button onClick={() => setDeleting(true)} className="flex min-h-14 w-full items-center gap-3 px-5 py-3 text-left text-rose-700 hover:bg-rose-50">
+        <button onClick={() => setDeleting(true)} className="flex min-h-14 w-full items-center gap-3 px-5 py-3 text-left text-danger hover:bg-danger-soft">
           <Trash2 className="h-5 w-5" /><span className="flex-1 font-semibold">{t('me.deleteTitle')}</span>
         </button>
       </Card>

@@ -1,12 +1,14 @@
 import { useMutation } from '@tanstack/react-query'
-import { ArrowLeft, Lock, Phone } from 'lucide-react'
+import { ArrowLeft, Lock } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useErrorText } from '@/components/generator'
-import { FlowLayout, PageLoader } from '@/components/layout'
+import { FlowLayout, PageEnter, PageLoader } from '@/components/layout'
+import { LogoMark } from '@/components/brand'
+import { GlowRing } from '@/components/visual'
 import { OtpInput } from '@/components/otp-input'
 import { Button } from '@/components/ui/button'
-import { Card, Field, Input } from '@/components/ui/primitives'
+import { Field, Input } from '@/components/ui/primitives'
 import { useT } from '@/i18n'
 import { api, ApiError } from '@/lib/api'
 import { queryClient, useMe } from '@/lib/queries'
@@ -71,10 +73,12 @@ export default function Start() {
     <FlowLayout>
       <div className="mx-auto max-w-md">
         {step === 'phone' ? (
-          <Card className="animate-fade-up p-6 sm:p-8">
-            <span className="grid h-12 w-12 place-items-center rounded-2xl bg-brand-50 text-brand-600"><Phone className="h-6 w-6" /></span>
-            <h1 className="mt-5 text-2xl font-extrabold">{t('start.phoneTitle')}</h1>
-            <p className="mt-2 text-muted">{t('start.phoneSub')}</p>
+          <PageEnter k="phone">
+            <GlowRing size={128} className="mx-auto mt-2">
+              <LogoMark className="h-12 w-12" />
+            </GlowRing>
+            <h1 className="mt-7 text-center text-[32px]">{t('start.phoneTitle')}</h1>
+            <p className="mx-auto mt-2 max-w-sm text-center text-muted">{t('start.phoneSub')}</p>
             <form
               className="mt-6 space-y-5"
               onSubmit={(e) => {
@@ -84,7 +88,7 @@ export default function Start() {
             >
               <Field label={t('start.phoneLabel')} htmlFor="phone" error={send.isError ? errText(send.error) : undefined}>
                 <div className="flex gap-2">
-                  <span className="grid h-13 shrink-0 place-items-center rounded-2xl border-2 border-line bg-canvas px-4 text-base font-bold text-ink">+91</span>
+                  <span className="grid h-13 shrink-0 place-items-center rounded-2xl border border-line bg-surface-2 px-4 font-display text-base font-bold text-fg">+91</span>
                   <Input
                     id="phone"
                     type="tel"
@@ -98,25 +102,25 @@ export default function Start() {
                   />
                 </div>
               </Field>
-              <Button type="submit" size="lg" block disabled={!phoneValid} loading={send.isPending}>
+              <Button type="submit" size="xl" block disabled={!phoneValid} loading={send.isPending}>
                 {send.isPending ? t('start.sending') : t('start.sendCode')}
               </Button>
             </form>
-            <p className="mt-5 flex items-center gap-2 text-sm text-muted"><Lock className="h-4 w-4 shrink-0" />{t('start.secure')}</p>
-          </Card>
+            <p className="mt-5 flex items-center justify-center gap-2 text-sm text-muted"><Lock className="h-4 w-4 shrink-0" />{t('start.secure')}</p>
+          </PageEnter>
         ) : (
-          <Card className="animate-fade-up p-6 sm:p-8">
-            <button onClick={() => setStep('phone')} className="-ml-2 inline-flex h-10 items-center gap-1.5 rounded-full px-2 text-sm font-semibold text-brand-700 hover:bg-brand-50">
+          <PageEnter k="code">
+            <button onClick={() => setStep('phone')} className="-ml-2 inline-flex h-10 items-center gap-1.5 rounded-full px-2 text-sm font-semibold text-primary hover:bg-primary-soft">
               <ArrowLeft className="h-4 w-4" /> {t('start.changeNumber')}
             </button>
-            <h1 className="mt-3 text-2xl font-extrabold">{t('start.codeTitle')}</h1>
+            <h1 className="mt-4 text-[32px]">{t('start.codeTitle')}</h1>
             <p className="mt-1 text-muted">{t('start.codeSub', { phone: `${phone.slice(0, 5)} ${phone.slice(5)}` })}</p>
 
             {devCode && (
               <button
                 type="button"
                 onClick={() => setCode(devCode)}
-                className="mt-4 w-full rounded-2xl border border-dashed border-sun-500/50 bg-sun-50 px-4 py-2.5 text-left text-sm font-semibold text-sun-700"
+                className="mt-4 w-full rounded-2xl border border-dashed border-warning/50 bg-warning-soft px-4 py-2.5 text-left text-sm font-semibold text-warning"
               >
                 {t('start.devCode', { code: devCode })}
               </button>
@@ -131,33 +135,33 @@ export default function Start() {
             >
               <OtpInput value={code} onChange={setCode} invalid={verify.isError && (verify.error as ApiError).code?.startsWith('otp')} autoFocus />
               {verify.isError && !(verify.error instanceof ApiError && ['name_required', 'consent_required'].includes(verify.error.code)) && (
-                <p className="text-sm font-medium text-rose-700" role="alert">{errText(verify.error)}</p>
+                <p className="text-sm font-medium text-danger" role="alert">{errText(verify.error)}</p>
               )}
 
               {isNew && (
-                <div className="animate-fade-up space-y-4 rounded-2xl bg-canvas p-4">
-                  <p className="font-semibold text-ink">{t('start.newHere')}</p>
+                <div className="animate-fade-up space-y-4 rounded-tile border border-line bg-surface p-4">
+                  <p className="font-semibold text-fg">{t('start.newHere')}</p>
                   <Field label={t('start.nameLabel')} htmlFor="name">
                     <Input id="name" autoComplete="given-name" placeholder={t('start.namePlaceholder')} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
                   </Field>
-                  <label className="flex cursor-pointer items-start gap-3 text-sm text-body">
+                  <label className="flex cursor-pointer items-start gap-3 text-sm text-fg/85">
                     <input
                       type="checkbox"
                       checked={consent}
                       onChange={(e) => setConsent(e.target.checked)}
-                      className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer rounded accent-brand-600"
+                      className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer rounded accent-primary"
                     />
                     <span>
                       {t('start.consentPre')}{' '}
-                      <Link to="/terms" target="_blank" className="font-semibold text-brand-700 underline">{t('start.terms')}</Link>{' '}
+                      <Link to="/terms" target="_blank" className="font-semibold text-primary underline">{t('start.terms')}</Link>{' '}
                       {t('start.and')}{' '}
-                      <Link to="/privacy" target="_blank" className="font-semibold text-brand-700 underline">{t('start.privacy')}</Link>
+                      <Link to="/privacy" target="_blank" className="font-semibold text-primary underline">{t('start.privacy')}</Link>
                     </span>
                   </label>
                 </div>
               )}
 
-              <Button type="submit" size="lg" block disabled={!canVerify} loading={verify.isPending}>
+              <Button type="submit" size="xl" block disabled={!canVerify} loading={verify.isPending}>
                 {verify.isPending ? t('start.verifying') : t('start.verify')}
               </Button>
               <div className="text-center">
@@ -165,13 +169,13 @@ export default function Start() {
                   type="button"
                   disabled={cooldown > 0 || send.isPending}
                   onClick={() => send.mutate()}
-                  className={cn('h-10 rounded-full px-3 text-sm font-semibold', cooldown > 0 ? 'text-subtle' : 'text-brand-700 hover:bg-brand-50')}
+                  className={cn('h-10 rounded-full px-3 text-sm font-semibold', cooldown > 0 ? 'text-subtle' : 'text-primary hover:bg-primary-soft')}
                 >
                   {cooldown > 0 ? t('start.resendIn', { s: cooldown }) : t('start.resend')}
                 </button>
               </div>
             </form>
-          </Card>
+          </PageEnter>
         )}
       </div>
     </FlowLayout>

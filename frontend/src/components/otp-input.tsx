@@ -28,8 +28,8 @@ export function OtpInput({ value, onChange, invalid, autoFocus }: { value: strin
           aria-invalid={invalid || undefined}
           maxLength={i === 0 ? 6 : 1}
           className={cn(
-            'h-14 w-full min-w-0 rounded-2xl border-2 bg-white text-center text-2xl font-bold text-ink transition-colors focus:outline-none focus:ring-4',
-            invalid ? 'border-rose-500 focus:ring-rose-50' : 'border-line focus:border-brand-500 focus:ring-brand-100',
+            'h-15 w-full min-w-0 rounded-2xl border bg-surface-2 text-center font-display text-2xl font-bold text-fg transition-[border-color,box-shadow,background-color] focus:bg-surface focus:outline-none focus:ring-4',
+            invalid ? 'border-danger focus:ring-danger/20' : 'border-line focus:border-primary focus:ring-primary/20',
           )}
           onFocus={(e) => e.target.select()}
           onChange={(e) => {

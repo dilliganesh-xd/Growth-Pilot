@@ -42,7 +42,7 @@ export default function Legal({ doc }: { doc: keyof typeof DOCS }) {
           {d.sections.map(([h, b]) => (
             <section key={h}>
               <h2 className="text-lg font-bold">{h}</h2>
-              <p className="mt-1.5 text-body">{b}</p>
+              <p className="mt-1.5 text-fg/85">{b}</p>
             </section>
           ))}
         </div>

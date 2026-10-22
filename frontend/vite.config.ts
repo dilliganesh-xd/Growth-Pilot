@@ -17,8 +17,8 @@ export default defineConfig({
         name: 'InGage AI - Growth Coach',
         short_name: 'InGage AI',
         description: 'Your AI business growth coach, in your language.',
-        theme_color: '#23408E',
-        background_color: '#F4F6FA',
+        theme_color: '#16163F',
+        background_color: '#F7F5FA',
         display: 'standalone',
         start_url: '/app',
         scope: '/',
@@ -33,6 +33,8 @@ export default defineConfig({
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//, /^\/admin\//, /^\/static\//],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // PDF export libraries load only when someone downloads a report; don't make every visitor cache them.
+        globIgnores: ['**/jspdf*.js', '**/html2canvas*.js', '**/purify*.js', '**/index.es-*.js' /* jsPDF's polyfill chunk */],
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.origin === 'https://fonts.googleapis.com' || url.origin === 'https://fonts.gstatic.com',

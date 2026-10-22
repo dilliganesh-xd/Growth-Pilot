@@ -1,6 +1,7 @@
+import { Confetti as PConfetti } from '@phosphor-icons/react'
 import { useMutation } from '@tanstack/react-query'
 import { motion } from 'motion/react'
-import { ArrowRight, PartyPopper } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { FlowLayout } from '@/components/layout'
 import { Button, ButtonLink } from '@/components/ui/button'
@@ -33,9 +34,9 @@ export default function Welcome() {
             initial={{ scale: 0.6, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={{ type: 'spring', stiffness: 260, damping: 18 }}
-            className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-leaf-50 text-leaf-600"
+            className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-success-soft text-success"
           >
-            <PartyPopper className="h-10 w-10" />
+            <PConfetti weight="fill" className="h-10 w-10" />
           </motion.div>
           <h1 className="mt-6 text-3xl font-extrabold">{t('welcome.title', { name: me?.first_name ?? '' })}</h1>
           <p className="mt-2 text-lg text-muted">{t(`welcome.${tier}`)}</p>
@@ -43,7 +44,7 @@ export default function Welcome() {
             {t('welcome.cta')} <ArrowRight className="h-5 w-5" />
           </Button>
           <ButtonLink to="/app" variant="ghost" block className="mt-2">{t('welcome.home')}</ButtonLink>
-          <p className="mt-6 rounded-2xl bg-canvas p-3 text-sm text-muted">{t('welcome.install')}</p>
+          <p className="mt-6 rounded-2xl bg-surface-2 p-3 text-sm text-muted">{t('welcome.install')}</p>
         </Card>
       </div>
     </FlowLayout>

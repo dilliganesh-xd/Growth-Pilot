@@ -1,18 +1,20 @@
+import { Confetti as PConfetti } from '@phosphor-icons/react'
 import { useMutation } from '@tanstack/react-query'
 import { motion } from 'motion/react'
-import { ArrowLeft, ArrowRight, Bookmark, Check, CheckCircle2, Clock, Lightbulb, Lock, PartyPopper, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Bookmark, Check, CheckCircle2, Clock, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Generator, useErrorText } from '@/components/generator'
 import { ErrorState } from '@/components/layout'
 import { Button, ButtonLink } from '@/components/ui/button'
-import { Badge, Card, Chip, Skeleton } from '@/components/ui/primitives'
+import { Badge, Card, Chip, Skeleton, IconTile } from '@/components/ui/primitives'
 import { useT } from '@/i18n'
 import { api, ApiError } from '@/lib/api'
 import { queryClient, track, useLesson } from '@/lib/queries'
 import type { AiKind, GenItem } from '@/lib/types'
 import { cn } from '@/lib/utils'
+import { BookmarkSimple as PBookmarkSimple, Lightbulb as PLightbulb, Lock as PLock } from '@phosphor-icons/react'
 
 const STEPS = ['learn', 'see', 'try', 'use', 'save'] as const
 const OPTIONAL_TOPIC: AiKind[] = ['profile', 'plan', 'replies']
@@ -21,7 +23,7 @@ function UpgradeCard({ tier }: { tier: string }) {
   const { t } = useT()
   return (
     <Card className="p-8 text-center">
-      <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-brand-50 text-brand-600"><Lock className="h-6 w-6" /></span>
+      <IconTile icon={PLock} tone="brand" size="xl" className="mx-auto" />
       <h1 className="mt-4 text-xl font-extrabold">{t('learn.upgradeTitle', { tier: t(`tiers.${tier}`) })}</h1>
       <p className="mt-1 text-muted">{t('learn.upgradeBody')}</p>
       <ButtonLink to="/plans" size="lg" className="mt-5">{t('learn.upgradeCta')} <ArrowRight className="h-5 w-5" /></ButtonLink>
@@ -84,8 +86,8 @@ export default function Lesson() {
     return (
       <Card className="mx-auto max-w-md p-8 text-center">
         <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 18 }}
-          className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-leaf-50 text-leaf-600">
-          <PartyPopper className="h-10 w-10" />
+          className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-success-soft text-success">
+          <PConfetti weight="fill" className="h-10 w-10" />
         </motion.div>
         <h1 className="mt-5 text-2xl font-extrabold">{t('learn.finishedTitle')}</h1>
         <p className="mt-1 text-muted">{t('learn.finishedBody')}</p>
@@ -99,10 +101,10 @@ export default function Lesson() {
 
   return (
     <div className="pb-44 md:pb-28">
-      <Link to="/app/learn" className="-ml-2 inline-flex h-10 items-center gap-1.5 rounded-full px-2 text-sm font-semibold text-brand-700 hover:bg-brand-50">
+      <Link to="/app/learn" className="-ml-2 inline-flex h-10 items-center gap-1.5 rounded-full px-2 text-sm font-semibold text-primary hover:bg-primary-soft">
         <ArrowLeft className="h-4 w-4" /> {t('learn.backToPlan')}
       </Link>
-      <p className="mt-2 flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-leaf-600">
+      <p className="mt-2 flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-success">
         #{data.order} <span className="inline-flex items-center gap-1 text-muted"><Clock className="h-3.5 w-3.5" />{t('common.min', { n: data.minutes })}</span>
         {data.progress.completed && <Badge tone="leaf">{t('learn.completed')}</Badge>}
       </p>
@@ -117,7 +119,7 @@ export default function Lesson() {
             aria-current={i === step ? 'step' : undefined}
             className={cn(
               'flex h-10 items-center justify-center gap-1 rounded-full text-[13px] font-semibold transition-colors sm:text-sm',
-              i === step ? 'bg-brand-600 text-white' : i < step ? 'bg-leaf-50 text-leaf-700' : 'bg-white text-subtle',
+              i === step ? 'bg-primary text-white' : i < step ? 'bg-success-soft text-success' : 'bg-surface text-subtle',
             )}
           >
             {i < step && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
@@ -130,16 +132,16 @@ export default function Lesson() {
         {step === 0 && (
           <>
             <Card className="p-6">
-              <p className="text-xs font-bold uppercase tracking-wide text-leaf-600">{t('learn.why')}</p>
-              <p className="mt-2 text-xl font-bold leading-snug text-ink">{pick(data.why)}</p>
-              <p className="mt-5 text-xs font-bold uppercase tracking-wide text-leaf-600">{t('learn.idea')}</p>
-              <p className="mt-2 text-[17px] text-body">{pick(data.idea)}</p>
+              <p className="text-xs font-bold uppercase tracking-wide text-success">{t('learn.why')}</p>
+              <p className="mt-2 text-xl font-bold leading-snug text-fg">{pick(data.why)}</p>
+              <p className="mt-5 text-xs font-bold uppercase tracking-wide text-success">{t('learn.idea')}</p>
+              <p className="mt-2 text-[17px] text-fg/85">{pick(data.idea)}</p>
             </Card>
             <Card className="p-6">
-              <p className="flex items-center gap-2 font-bold"><Lightbulb className="h-5 w-5 text-sun-500" />{t('learn.points')}</p>
+              <p className="flex items-center gap-3 font-bold"><IconTile icon={PLightbulb} tone="sun" size="sm" />{t('learn.points')}</p>
               <ul className="mt-3 space-y-2.5">
                 {pickList(data.points).map((p) => (
-                  <li key={p} className="flex items-start gap-3 text-[16px] text-ink"><span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-leaf-500" />{p}</li>
+                  <li key={p} className="flex items-start gap-3 text-[16px] text-fg"><span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-success" />{p}</li>
                 ))}
               </ul>
             </Card>
@@ -148,12 +150,12 @@ export default function Lesson() {
 
         {step === 1 && (
           <Card className="p-6">
-            <p className="text-xs font-bold uppercase tracking-wide text-leaf-600">{t('learn.examples')}</p>
+            <p className="text-xs font-bold uppercase tracking-wide text-success">{t('learn.examples')}</p>
             <ul className="mt-4 space-y-3">
               {data.examples.map((ex, i) => (
                 <li key={i} className="flex items-start gap-3 rounded-2xl border border-line p-4">
                   <Badge tone="brand" className="mt-0.5 shrink-0">{pick(ex.tag)}</Badge>
-                  <span className="text-[16px] font-medium text-ink">{pick(ex.text)}</span>
+                  <span className="text-[16px] font-medium text-fg">{pick(ex.text)}</span>
                 </li>
               ))}
             </ul>
@@ -162,7 +164,7 @@ export default function Lesson() {
 
         {step === 2 && (
           <Card className="p-6">
-            <p className="text-xs font-bold uppercase tracking-wide text-leaf-600">{pick(data.try_prompt)}</p>
+            <p className="text-xs font-bold uppercase tracking-wide text-success">{pick(data.try_prompt)}</p>
             <ul className="mt-4 space-y-5">
               {data.quiz.map((q, i) => {
                 const picked = answers[i]
@@ -170,7 +172,7 @@ export default function Lesson() {
                 const right = answered && picked === q.correct
                 return (
                   <li key={i} className="border-b border-line pb-5 last:border-0 last:pb-0">
-                    <p className="text-[16px] font-semibold text-ink">{pick(q.text)}</p>
+                    <p className="text-[16px] font-semibold text-fg">{pick(q.text)}</p>
                     <div className="mt-3 flex flex-wrap gap-2">
                       {choices.map((c, ci) => (
                         <Chip
@@ -178,14 +180,14 @@ export default function Lesson() {
                           selected={picked === ci}
                           disabled={answered && picked !== ci}
                           onClick={() => !answered && setAnswers((a) => ({ ...a, [i]: ci }))}
-                          className={cn(answered && ci === q.correct && picked !== ci && 'border-leaf-500 text-leaf-700', answered && picked === ci && !right && 'border-rose-500 bg-rose-500')}
+                          className={cn(answered && ci === q.correct && picked !== ci && 'border-success text-success', answered && picked === ci && !right && 'border-danger bg-danger')}
                         >
                           {c}
                         </Chip>
                       ))}
                     </div>
                     {answered && (
-                      <p className={cn('mt-2 flex items-center gap-1.5 text-sm font-bold', right ? 'text-leaf-700' : 'text-rose-700')} role="status">
+                      <p className={cn('mt-2 flex items-center gap-1.5 text-sm font-bold', right ? 'text-success' : 'text-danger')} role="status">
                         {right ? <CheckCircle2 className="h-4 w-4" /> : <X className="h-4 w-4" />}
                         {right ? t('learn.right') : t('learn.wrong', { answer: choices[q.correct] })}
                       </p>
@@ -194,14 +196,14 @@ export default function Lesson() {
                 )
               })}
             </ul>
-            {quizDone && <p className="mt-5 rounded-2xl bg-leaf-50 p-3 text-center font-semibold text-leaf-700">{t('learn.tryDone')} {correctCount}/{data.quiz.length}</p>}
+            {quizDone && <p className="mt-5 rounded-2xl bg-success-soft p-3 text-center font-semibold text-success">{t('learn.tryDone')} {correctCount}/{data.quiz.length}</p>}
           </Card>
         )}
 
         {step === 3 && (
           <Card className="p-6">
-            <p className="text-xs font-bold uppercase tracking-wide text-leaf-600">{t('learn.useTitle')}</p>
-            <p className="mb-4 mt-2 text-[16px] text-body">{pick(data.use_prompt)}</p>
+            <p className="text-xs font-bold uppercase tracking-wide text-success">{t('learn.useTitle')}</p>
+            <p className="mb-4 mt-2 text-[16px] text-fg/85">{pick(data.use_prompt)}</p>
             {kind ? (
               <Generator
                 kind={kind}
@@ -218,13 +220,13 @@ export default function Lesson() {
 
         {step === 4 && (
           <Card className="p-6">
-            <p className="flex items-center gap-2 text-lg font-bold"><Bookmark className="h-5 w-5 text-brand-600" />{t('learn.saveTitle')}</p>
+            <p className="flex items-center gap-3 text-lg font-bold"><IconTile icon={PBookmarkSimple} tone="brand" size="sm" />{t('learn.saveTitle')}</p>
             <p className="mt-2 text-muted">{pick(data.save_text)}</p>
             {items.length > 0 && (
               <ul className="mt-4 space-y-2">
                 {items.map((it, i) => (
-                  <li key={i} className="rounded-2xl bg-canvas p-3 text-sm text-ink">
-                    {it.label && <span className="mr-2 font-bold text-brand-700">{it.label}:</span>}
+                  <li key={i} className="rounded-2xl bg-surface-2 p-3 text-sm text-fg">
+                    {it.label && <span className="mr-2 font-bold text-primary">{it.label}:</span>}
                     {it.text.length > 140 ? `${it.text.slice(0, 140)}…` : it.text}
                   </li>
                 ))}
@@ -234,7 +236,7 @@ export default function Lesson() {
         )}
       </div>
 
-      <div className="fixed inset-x-0 bottom-16 z-20 border-t border-line/70 bg-white/95 backdrop-blur md:bottom-0">
+      <div className="fixed inset-x-0 bottom-16 z-20 border-t border-line/70 bg-surface/95 backdrop-blur md:bottom-0">
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
           {step > 0 && (
             <Button variant="secondary" size="lg" className="shrink-0" onClick={() => goto(step - 1)} aria-label={t('common.back')}>

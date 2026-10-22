@@ -1,15 +1,16 @@
-import {
-  ArrowRight, BookOpen, CalendarCheck2, ChevronRight, ClipboardList, Lock, MessageCircleHeart, MessageSquareReply, PartyPopper,
-  PenLine, Sparkles, Tag, Target, TrendingUp,
-} from 'lucide-react'
+import { CalendarCheck as PCalendarCheck, ChatsCircle as PChatsCircle, Target as PTarget } from '@phosphor-icons/react'
+import { ArrowRight, ChevronRight, PartyPopper } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { ErrorState } from '@/components/layout'
 import { ScoreRing, Sparkline } from '@/components/score'
 import { ButtonLink } from '@/components/ui/button'
-import { Badge, Card, Skeleton } from '@/components/ui/primitives'
+import { AccentText, Badge, Card, Skeleton, IconTile, type AppIcon } from '@/components/ui/primitives'
 import { useT } from '@/i18n'
+import { AI_KIND_META } from '@/lib/icons'
+import type { AiKind } from '@/lib/types'
 import { useHome, type HomeData } from '@/lib/queries'
 import { cn } from '@/lib/utils'
+import { BookOpenText as PBookOpenText, ClipboardText as PClipboardText, Lock as PLock, TrendUp as PTrendUp } from '@phosphor-icons/react'
 
 function greetingKey() {
   const h = new Date().getHours()
@@ -22,34 +23,34 @@ function TodayCard({ data }: { data: HomeData }) {
   let title = ''
   let body = ''
   let cta = { to: '/app/coach', label: t('home.focusCta') }
-  let Icon = Target
+  let Icon: AppIcon = PTarget
 
   if (today.kind === 'start_challenge') {
     title = t('home.startTitle')
     body = t('home.startBody')
     cta = { to: '/app/challenge', label: t('home.startCta') }
-    Icon = CalendarCheck2
+    Icon = PCalendarCheck
   } else if (today.kind === 'challenge_day') {
     title = t('home.dayTitle', { day: today.day, title: pick(today.title) })
     body = t('home.dayBody', { n: data.challenge.current?.minutes ?? 10 })
     cta = { to: `/app/challenge/${today.day}`, label: t('home.dayCta', { day: today.day }) }
-    Icon = CalendarCheck2
+    Icon = PCalendarCheck
   } else if (today.kind === 'lesson') {
     title = pick(today.title)
     body = ''
     cta = { to: `/app/learn/${today.slug}`, label: t('home.lessonCta', { n: today.minutes }) }
-    Icon = BookOpen
+    Icon = PBookOpenText
   } else if (today.focus) {
     title = pick(today.focus.title)
     body = pick(today.focus.body)
   }
 
   return (
-    <Card className="relative overflow-hidden border-leaf-200 bg-gradient-to-br from-leaf-50 via-white to-white p-6">
-      <div className="absolute -right-8 -top-8 h-32 w-32 rounded-full bg-leaf-100/60" aria-hidden />
-      <p className="relative text-xs font-bold uppercase tracking-[0.08em] text-leaf-600">{t('home.todayLabel')}</p>
+    <Card className="relative overflow-hidden border-success/30 bg-gradient-to-br from-success-soft via-surface to-surface p-6">
+      <div className="absolute -right-8 -top-8 hidden h-32 w-32 rounded-full bg-success-soft/60 dark:block" aria-hidden />
+      <p className="relative text-xs font-bold uppercase tracking-[0.08em] text-success">{t('home.todayLabel')}</p>
       <div className="relative mt-3 flex items-start gap-3">
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-leaf-600 text-white"><Icon className="h-5.5 w-5.5" /></span>
+        <IconTile icon={Icon} tone="leaf" size="lg" />
         <div>
           <h2 className="text-xl font-extrabold leading-snug">{title}</h2>
           {body && <p className="mt-1 text-muted">{body}</p>}
@@ -66,7 +67,7 @@ function ChallengeCard({ data }: { data: HomeData }) {
   if (!ch.unlocked) {
     return (
       <Card className="flex items-center gap-4 p-5">
-        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-600"><Lock className="h-5 w-5" /></span>
+        <IconTile icon={PLock} tone="brand" size="lg" />
         <div className="flex-1">
           <h3 className="font-bold">{t('home.lockedTitle')}</h3>
           <p className="text-sm text-muted">{t('home.lockedBody')}</p>
@@ -84,30 +85,25 @@ function ChallengeCard({ data }: { data: HomeData }) {
       </div>
       <div className="mt-3 flex gap-1.5" aria-hidden>
         {ch.days.map((d) => (
-          <span key={d.day} className={cn('h-2.5 flex-1 rounded-full', d.status === 'done' ? 'bg-leaf-500' : d.status === 'open' ? 'bg-brand-300' : 'bg-brand-50')} />
+          <span key={d.day} className={cn('h-2.5 flex-1 rounded-full', d.status === 'done' ? 'bg-success' : d.status === 'open' ? 'bg-primary/50' : 'bg-primary-soft')} />
         ))}
       </div>
       {ch.completed ? (
-        <p className="mt-3 flex items-center gap-2 font-semibold text-leaf-700"><PartyPopper className="h-5 w-5" />{t('home.challengeDone')}</p>
+        <p className="mt-3 flex items-center gap-2 font-semibold text-success"><PartyPopper className="h-5 w-5" />{t('home.challengeDone')}</p>
       ) : tomorrowDay ? (
-        <p className="mt-3 text-sm font-medium text-leaf-700">{t('home.tomorrow', { day: tomorrowDay })}</p>
+        <p className="mt-3 text-sm font-medium text-success">{t('home.tomorrow', { day: tomorrowDay })}</p>
       ) : null}
-      <Link to="/app/challenge" className="mt-3 inline-flex h-9 items-center gap-1 text-sm font-semibold text-brand-700 hover:underline">
+      <Link to="/app/challenge" className="mt-3 inline-flex h-9 items-center gap-1 text-sm font-semibold text-primary hover:underline">
         {t('home.seeDays')} <ChevronRight className="h-4 w-4" />
       </Link>
     </Card>
   )
 }
 
-const QUICK = [
-  { kind: 'posts', icon: PenLine },
-  { kind: 'replies', icon: MessageSquareReply },
-  { kind: 'offer', icon: Tag },
-  { kind: 'followup', icon: MessageCircleHeart },
-] as const
+const QUICK: AiKind[] = ['posts', 'replies', 'offer', 'followup']
 
 export default function Home() {
-  const { t, pick } = useT()
+  const { t, pick, lang } = useT()
   const { data, isLoading, isError, refetch } = useHome()
 
   if (isLoading) {
@@ -125,13 +121,16 @@ export default function Home() {
   const score = data.score
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-extrabold sm:text-3xl">{t(greetingKey(), { name: data.name })}</h1>
-        <Badge tone={data.tier === 'free' ? 'muted' : 'leaf'} className="shrink-0">{t(`tiers.${data.tier}`)}</Badge>
+      <div className="flex items-end justify-between gap-3 pt-1">
+        <div>
+          <p className="label-mono text-subtle">{new Date().toLocaleDateString(`${lang}-IN`, { weekday: 'long', day: 'numeric', month: 'short' })}</p>
+          <h1 className="mt-1.5 text-[30px] leading-[1.05] tracking-[-0.04em] sm:text-[40px]"><AccentText text={t(greetingKey(), { name: data.name })} /></h1>
+        </div>
+        <Badge tone={data.tier === 'free' ? 'muted' : 'leaf'} className="mb-1.5 shrink-0">{t(`tiers.${data.tier}`)}</Badge>
       </div>
 
       {data.challenge.paywall_due && (
-        <Card className="flex items-center gap-4 border-brand-200 bg-brand-50 p-5">
+        <Card className="flex items-center gap-4 border-primary/30 bg-primary-soft p-5">
           <div className="flex-1">
             <h3 className="font-bold">{t('home.paywallTitle')}</h3>
             <p className="text-sm text-muted">{t('home.paywallBody')}</p>
@@ -144,7 +143,7 @@ export default function Home() {
 
       {data.checkin_due && (
         <Card className="flex items-center gap-4 p-5">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-sun-50 text-sun-700"><TrendingUp className="h-5 w-5" /></span>
+          <IconTile icon={PTrendUp} tone="sun" size="lg" />
           <div className="flex-1">
             <h3 className="font-bold">{t('home.checkinTitle')}</h3>
             <p className="text-sm text-muted">{t('home.checkinBody')}</p>
@@ -163,7 +162,7 @@ export default function Home() {
                 <h3 className="font-bold">{t('home.scoreCard')}</h3>
                 <p className="text-sm text-muted">{t(`scoreLabel.${score.label}`)}</p>
                 {score.history.length > 1 && <Sparkline points={score.history.map((h) => h.overall)} className="mt-1 h-8" />}
-                <span className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-brand-700">{t('home.viewDetails')}<ChevronRight className="h-4 w-4" /></span>
+                <span className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-primary">{t('home.viewDetails')}<ChevronRight className="h-4 w-4" /></span>
               </div>
             </Card>
           </Link>
@@ -172,9 +171,9 @@ export default function Home() {
 
       {data.next_lesson && data.today.kind !== 'lesson' && (
         <Card className="flex items-center gap-4 p-5">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-600"><BookOpen className="h-5 w-5" /></span>
+          <IconTile icon={PBookOpenText} tone="brand" size="lg" />
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-bold uppercase tracking-wide text-leaf-600">{t('home.learnNext')}</p>
+            <p className="text-xs font-bold uppercase tracking-wide text-success">{t('home.learnNext')}</p>
             <h3 className="truncate font-bold">{pick(data.next_lesson.title)}</h3>
             <p className="text-sm text-muted">{t('home.lessonsDone', { n: data.lessons_done, total: data.lessons_total })}</p>
           </div>
@@ -185,11 +184,11 @@ export default function Home() {
       <section>
         <h2 className="mb-3 text-lg font-bold">{t('home.quickTitle')}</h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {QUICK.map(({ kind, icon: Icon }) => (
+          {QUICK.map((kind) => (
             <Link key={kind} to={`/app/studio?kind=${kind}`} className="group">
-              <Card className="h-full p-4 transition-[box-shadow,border-color] group-hover:border-brand-200 group-hover:shadow-pop">
-                <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-50 text-brand-600"><Icon className="h-5 w-5" /></span>
-                <p className="mt-3 font-bold leading-snug text-ink">{t(`studio.kinds.${kind}.t`)}</p>
+              <Card className="h-full p-4 transition-[box-shadow,border-color] group-hover:border-primary/30 group-hover:shadow-pop">
+                <IconTile icon={AI_KIND_META[kind].icon} color={AI_KIND_META[kind].color} size="md" />
+                <p className="mt-3 font-bold leading-snug text-fg">{t(`studio.kinds.${kind}.t`)}</p>
                 <p className="text-xs text-muted">{t(`studio.kinds.${kind}.d`)}</p>
               </Card>
             </Link>
@@ -198,18 +197,18 @@ export default function Home() {
       </section>
 
       {data.pending_content > 0 && (
-        <Link to="/app/content" className="flex items-center gap-3 rounded-card border border-line bg-white p-4 shadow-card hover:border-brand-200">
-          <ClipboardList className="h-5 w-5 text-brand-600" />
-          <span className="flex-1 font-semibold text-ink">{t('home.contentPending', { n: data.pending_content })}</span>
+        <Link to="/app/content" className="flex items-center gap-3 rounded-card border border-line bg-surface p-4 shadow-card hover:border-primary/30">
+          <IconTile icon={PClipboardText} tone="leaf" size="sm" />
+          <span className="flex-1 font-semibold text-fg">{t('home.contentPending', { n: data.pending_content })}</span>
           <ChevronRight className="h-5 w-5 text-muted" />
         </Link>
       )}
 
-      <Link to="/app/coach" className="flex items-center gap-4 rounded-card bg-brand-700 p-5 text-white shadow-raised">
-        <Sparkles className="h-6 w-6 text-leaf-200" />
+      <Link to="/app/coach" className="flex items-center gap-4 rounded-card bg-contrast p-5 text-contrast-fg shadow-pop transition-opacity hover:opacity-95">
+        <IconTile icon={PChatsCircle} tone="brand" size="lg" />
         <div className="flex-1">
-          <p className="font-bold">{t('coach.title')}</p>
-          <p className="text-sm text-brand-100">{t('coach.remember')}</p>
+          <p className="font-semibold">{t('coach.title')}</p>
+          <p className="text-sm opacity-70">{t('coach.remember')}</p>
         </div>
         <ChevronRight className="h-5 w-5" />
       </Link>

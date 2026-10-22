@@ -45,7 +45,7 @@ export default function Checkin() {
     return (
       <Card className="p-6 text-center sm:p-8">
         <ScoreRing value={result.overall} size={140} stroke={13} className="mx-auto" label={t('results.outOf')} />
-        <p className={`mt-4 flex items-center justify-center gap-2 text-lg font-bold ${delta > 0 ? 'text-leaf-700' : delta < 0 ? 'text-rose-700' : 'text-ink'}`}>
+        <p className={`mt-4 flex items-center justify-center gap-2 text-lg font-bold ${delta > 0 ? 'text-success' : delta < 0 ? 'text-danger' : 'text-fg'}`}>
           {delta > 0 ? <TrendingUp className="h-5 w-5" /> : delta < 0 ? <TrendingDown className="h-5 w-5" /> : null}
           {delta > 0 ? t('checkin.up', { n: delta }) : delta < 0 ? t('checkin.down', { n: -delta }) : t('checkin.same')}
         </p>
@@ -57,15 +57,15 @@ export default function Checkin() {
 
   return (
     <div className="pb-6">
-      <Link to="/app/me" className="-ml-2 mb-2 inline-flex h-10 items-center gap-1.5 rounded-full px-2 text-sm font-semibold text-brand-700 hover:bg-brand-50">
+      <Link to="/app/me" className="-ml-2 mb-2 inline-flex h-10 items-center gap-1.5 rounded-full px-2 text-sm font-semibold text-primary hover:bg-primary-soft">
         <ArrowLeft className="h-4 w-4" /> {t('nav.me')}
       </Link>
       <PageHeader title={t('checkin.title')} sub={t('checkin.sub')} />
       <div className="space-y-4">
         {q.data.questions.map((qq, i) => (
           <Card key={qq.key} className="p-5">
-            <p className="text-xs font-bold text-leaf-600">{i + 1}/{q.data.questions.length}</p>
-            <p className="mt-1 text-[16px] font-semibold text-ink">{pick(qq.text)}</p>
+            <p className="text-xs font-bold text-success">{i + 1}/{q.data.questions.length}</p>
+            <p className="mt-1 text-[16px] font-semibold text-fg">{pick(qq.text)}</p>
             <div className="mt-3 flex flex-wrap gap-2" role={qq.kind === 'multi' ? 'group' : 'radiogroup'}>
               {qq.options.map((o) => {
                 const sel = (answers[qq.key] ?? []).includes(o.value)

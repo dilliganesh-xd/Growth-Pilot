@@ -23,15 +23,15 @@ export default function Learn() {
 
       <Card className="mb-6 p-5">
         <div className="flex items-center justify-between text-sm font-semibold">
-          <span className="text-ink">{t('home.lessonsDone', { n: done, total: data.lessons.length })}</span>
-          <span className="text-leaf-700">{Math.round((done / Math.max(1, data.lessons.length)) * 100)}%</span>
+          <span className="text-fg">{t('home.lessonsDone', { n: done, total: data.lessons.length })}</span>
+          <span className="text-success">{Math.round((done / Math.max(1, data.lessons.length)) * 100)}%</span>
         </div>
         <Progress value={(done / Math.max(1, data.lessons.length)) * 100} tone="leaf" className="mt-2" />
       </Card>
 
       {next && (
-        <Card className="mb-8 overflow-hidden border-2 border-brand-600 p-6">
-          <p className="text-xs font-bold uppercase tracking-wide text-leaf-600">{t('learn.nextLesson')}</p>
+        <Card className="mb-8 overflow-hidden border-2 border-primary p-6">
+          <p className="text-xs font-bold uppercase tracking-wide text-success">{t('learn.nextLesson')}</p>
           <h2 className="mt-1 text-xl font-extrabold">{pick(next.title)}</h2>
           <p className="mt-1 text-muted">{pick(next.summary)}</p>
           <ButtonLink to={`/app/learn/${next.slug}`} size="lg" className="mt-4">
@@ -45,24 +45,24 @@ export default function Learn() {
           const lessons = data.lessons.filter((l) => l.week === w.number)
           return (
             <section key={w.number}>
-              <p className="text-xs font-bold uppercase tracking-wide text-leaf-600">{t('common.week', { n: w.number })}</p>
+              <p className="text-xs font-bold uppercase tracking-wide text-success">{t('common.week', { n: w.number })}</p>
               <h2 className="text-lg font-bold">{pick(w.title)}</h2>
               <p className="text-sm text-muted">{pick(w.goal)}</p>
               <ul className="mt-3 space-y-2.5">
                 {lessons.map((l) => (
                   <li key={l.slug}>
                     <Link to={`/app/learn/${l.slug}`} className="group block">
-                      <Card className={cn('flex items-center gap-4 p-4 transition-shadow group-hover:shadow-pop', l.locked && 'bg-canvas/50')}>
+                      <Card className={cn('flex items-center gap-4 p-4 transition-shadow group-hover:shadow-pop', l.locked && 'bg-surface-2/50')}>
                         <span
                           className={cn(
                             'grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-sm font-bold',
-                            l.completed ? 'bg-leaf-600 text-white' : l.locked ? 'bg-white text-subtle' : 'bg-brand-50 text-brand-700',
+                            l.completed ? 'bg-success text-white' : l.locked ? 'bg-surface text-subtle' : 'bg-primary-soft text-primary',
                           )}
                         >
-                          {l.completed ? <CheckCircle2 className="h-5 w-5" /> : l.locked ? <Lock className="h-4.5 w-4.5" /> : l.order}
+                          {l.completed ? <CheckCircle2 className="h-5 w-5" /> : l.locked ? <Lock className="h-[18px] w-[18px]" /> : l.order}
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p className={cn('font-bold', l.locked ? 'text-body' : 'text-ink')}>{pick(l.title)}</p>
+                          <p className={cn('font-bold', l.locked ? 'text-fg/85' : 'text-fg')}>{pick(l.title)}</p>
                           <p className="flex items-center gap-1 text-sm text-muted"><Clock className="h-3.5 w-3.5" />{t('common.min', { n: l.minutes })}</p>
                         </div>
                         {l.locked ? (

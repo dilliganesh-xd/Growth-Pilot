@@ -26,9 +26,9 @@ export function DraftCard({ item, onCopy }: { item: GenItem; onCopy?: () => void
   const { t } = useT()
   const [copied, setCopied] = useState(false)
   return (
-    <div className="animate-fade-up rounded-2xl border border-line bg-canvas/60 p-4">
+    <div className="animate-fade-up rounded-2xl border border-line bg-surface-2/60 p-4">
       {item.label && <Badge tone="brand" className="mb-2">{item.label}</Badge>}
-      <p className="whitespace-pre-line text-[15px] leading-relaxed text-ink">{item.text}</p>
+      <p className="whitespace-pre-line text-[15px] leading-relaxed text-fg">{item.text}</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button
           size="sm"
@@ -41,7 +41,7 @@ export function DraftCard({ item, onCopy }: { item: GenItem; onCopy?: () => void
             }
           }}
         >
-          {copied ? <Check className="h-4 w-4 text-leaf-600" /> : <Copy className="h-4 w-4" />}
+          {copied ? <Check className="h-4 w-4 text-success" /> : <Copy className="h-4 w-4" />}
           {copied ? t('common.copied') : t('studio.copy')}
         </Button>
         <Button size="sm" variant="secondary" onClick={() => shareOnWhatsApp(item.text)}>
@@ -124,7 +124,7 @@ export function Generator({ kind, label, placeholder, buttonLabel, source, optio
       </form>
 
       {gen.isError && (
-        <div className="rounded-2xl border border-sun-100 bg-sun-50 p-4 text-sm text-sun-700" role="alert">
+        <div className="rounded-2xl border border-warning-soft bg-warning-soft p-4 text-sm text-warning" role="alert">
           {errText(gen.error)}{' '}
           {limitHit && <Link to="/plans" className="font-bold underline">{t('coach.upgrade')}</Link>}
         </div>

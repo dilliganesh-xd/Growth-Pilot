@@ -141,27 +141,30 @@ def followup_answer(request):
     return Response({"saved": True})
 
 
-def _labels(q_key, values, lang, text=""):
+def _labels(q_key, values, lang, text="", limit=200):
+    """Option labels joined for the profile. Multi-select answers can be long, so cap at the column size."""
     opts = {o.value: o for o in Option.objects.filter(question__key=q_key, value__in=values)}
     labels = [pick(tr(opts[v], "label"), lang) for v in values if v in opts and v != "other"]
     if text:
         labels.append(text)
-    return ", ".join(labels)
+    joined = ", ".join(labels)
+    return joined if len(joined) <= limit else joined[: limit - 1].rstrip(", ") + "…"
 
 
 def fill_profile(biz, lang):
     answers = {a.question.key: a for a in biz.answers.select_related("question")}
 
-    def lab(key):
+    def lab(key, field):
         a = answers.get(key)
-        return _labels(key, a.values, lang, a.text) if a else ""
+        limit = type(biz)._meta.get_field(field).max_length
+        return _labels(key, a.values, lang, a.text, limit) if a else ""
 
-    biz.products = biz.products or lab("products")
-    biz.customers = biz.customers or lab("customers")
-    biz.channels = lab("channels") or biz.channels
-    biz.posting_frequency = lab("posting") or biz.posting_frequency
-    biz.goal = biz.goal or lab("challenge")
-    biz.city = lab("city") or biz.city
+    biz.products = biz.products or lab("products", "products")
+    biz.customers = biz.customers or lab("customers", "customers")
+    biz.channels = lab("channels", "channels") or biz.channels
+    biz.posting_frequency = lab("posting", "posting_frequency") or biz.posting_frequency
+    biz.goal = biz.goal or lab("challenge", "goal")
+    biz.city = lab("city", "city") or biz.city
 
 
 @api_view(["POST"])

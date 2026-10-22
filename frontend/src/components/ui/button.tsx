@@ -5,17 +5,20 @@ import { Link, type LinkProps } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 
 export const buttonStyles = cva(
-  'inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-full font-semibold transition-[background-color,color,box-shadow,border-color,opacity] duration-200 disabled:opacity-55 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-200',
+  'relative inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-full font-semibold tracking-[-0.01em] transition-[background-color,color,box-shadow,border-color,opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30',
   {
     variants: {
       variant: {
-        primary: 'bg-brand-600 text-white shadow-raised hover:bg-brand-700 active:bg-brand-800',
-        success: 'bg-leaf-600 text-white shadow-[0_10px_24px_-10px_rgb(85_127_20/0.6)] hover:bg-leaf-700',
-        outline: 'border-2 border-brand-600 bg-white text-brand-700 hover:bg-brand-50',
-        secondary: 'border border-line bg-white text-ink shadow-card hover:border-line-strong hover:bg-canvas',
-        ghost: 'text-brand-700 hover:bg-brand-50',
-        soft: 'bg-brand-50 text-brand-700 hover:bg-brand-100',
-        danger: 'bg-rose-500 text-white hover:bg-rose-700',
+        primary: 'btn-glass bg-action text-action-fg hover:bg-action-hover',
+        glow: 'btn-glass bg-action text-action-fg hover:bg-action-hover dark:bg-brand dark:hover:brightness-110',
+        contrast: 'bg-contrast text-contrast-fg shadow-[0_14px_34px_-16px_var(--contrast)] hover:opacity-90',
+        glass: 'btn-frost text-fg',
+        success: 'bg-success text-white shadow-[0_12px_28px_-12px_var(--success)] hover:brightness-105',
+        outline: 'border-2 border-primary/60 bg-transparent text-primary hover:bg-primary-soft',
+        secondary: 'border border-line bg-surface text-fg shadow-card hover:border-line-strong hover:bg-surface-2',
+        ghost: 'text-primary hover:bg-primary-soft',
+        soft: 'bg-primary-soft text-primary hover:bg-primary/20',
+        danger: 'bg-danger text-white hover:brightness-110',
         whatsapp: 'bg-[#1F9D55] text-white hover:bg-[#178347]',
       },
       size: {

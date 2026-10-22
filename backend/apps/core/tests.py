@@ -34,8 +34,10 @@ class JourneyTest(TestCase):
         for q in data["questions"]:
             if q["key"] == "segment":
                 val = ["boutique"]
-            elif q["kind"] == "multi":
+            elif q["key"] == "channels":
                 val = ["instagram", "whatsapp"]
+            elif q["kind"] == "multi":
+                val = [o["value"] for o in q["options"] if o["value"] != "other"][:2]
             else:
                 val = [q["options"][1]["value"]] if q["key"] != "challenge" else ["enquire_no_buy"]
             r = self.post("/api/interview/answer", {"key": q["key"], "values": val})
@@ -158,8 +160,10 @@ class JourneyTest(TestCase):
         for q in qs:
             if q["key"] == "segment":
                 answers[q["key"]] = {"values": ["boutique"]}
-            elif q["kind"] == "multi":
+            elif q["key"] == "channels":
                 answers[q["key"]] = {"values": ["instagram"]}
+            elif q["kind"] == "multi":
+                answers[q["key"]] = {"values": [o["value"] for o in q["options"] if o["value"] != "other"][:2]}
             elif q["key"] == "city":
                 answers[q["key"]] = {"values": ["other"], "text": "Erode"}
             else:
