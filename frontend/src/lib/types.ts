@@ -63,6 +63,10 @@ export interface Results {
   challenge_days: { day: number; title: Tr }[]
   arm: Arm
   challenge_unlocked: boolean
+  benchmark: { source: 'pilot' | 'estimate'; owners: number; areas: Record<AreaKey, number>; overall: number }
+  projection: { points: { week: number; overall: number }[]; areas: Record<AreaKey, number> }
+  tiles: { key: 'enquiries' | 'posting' | 'followup' | 'repeat'; icon: string; value: Tr; tone: 'good' | 'warn' | 'bad' }[]
+  generated_at: string
 }
 
 export type DayStatus = 'done' | 'open' | 'tomorrow' | 'locked'

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { EASE, ErrorState, FlowLayout, PageLoader } from '@/components/layout'
+import { GrowthChart } from '@/components/charts'
 import { Reveal } from '@/components/motion'
 import { AREA_COLOR, AreaDonut, ScoreLabel, ScoreRing, useCountUp } from '@/components/score'
 import { ShareScoreButton } from '@/components/share-score'
@@ -16,10 +17,11 @@ import { AREA_KEYS, type AreaKey, type Results as R } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import {
   CalendarDots as PCalendarDots, ChatTeardropText as PChatTeardropText, Gauge as PGauge, GearSix as PGearSix,
-  Handbag as PHandbag, Megaphone as PMegaphone, Rocket as PRocket, TrendDown as PTrendDown, TrendUp as PTrendUp,
+  ArrowsClockwise as PArrowsClockwise, Equals as PEquals, Handbag as PHandbag, Megaphone as PMegaphone, Rocket as PRocket,
+  Tray as PTray, TrendDown as PTrendDown, TrendUp as PTrendUp,
 } from '@phosphor-icons/react'
 
-const SECTIONS = ['profile', 'summary', 'areas', 'focus', 'ai', 'tools', 'plan', 'next'] as const
+const SECTIONS = ['profile', 'summary', 'areas', 'benchmark', 'focus', 'growth', 'ai', 'tools', 'plan', 'next'] as const
 type SectionKey = (typeof SECTIONS)[number]
 
 const level = (v: number) => (v < 40 ? 'low' : v < 70 ? 'mid' : 'high')
@@ -153,6 +155,7 @@ function Summary({ data }: { data: R }) {
         {weak && <StatTile tone="rose" icon={<PTrendDown weight="fill" className="h-[18px] w-[18px]" />} label={t('ds.weakest')} value={s.areas[weak]} sub={t(`areas.${weak}`)} />}
         <StatTile tone="accent" icon={<PRocket weight="fill" className="h-[18px] w-[18px]" />} label={t('ds.statActions')} value={data.focus.length} sub={pick(data.profile.opportunity) || undefined} />
       </div>
+      <AnswerTiles data={data} />
     </div>
   )
 }
@@ -174,6 +177,153 @@ function AreaCard({ area, value, tag }: { area: AreaKey; value: number; tag?: 's
         {tag === 'strong' && <Badge tone="leaf"><Award className="h-3 w-3" />{t('ds.strongest')}</Badge>}
         {tag === 'weak' && <Badge tone="rose"><Target className="h-3 w-3" />{t('ds.weakest')}</Badge>}
       </div>
+    </div>
+  )
+}
+
+const TILE_ICON = { enquiries: PTray, posting: PMegaphone, followup: PChatTeardropText, repeat: PArrowsClockwise } as const
+const TILE_TONE = { good: 'leaf', warn: 'sun', bad: 'rose' } as const
+
+/** Facts from the owner's own answers, so the report reads as "this is you". */
+function AnswerTiles({ data }: { data: R }) {
+  const { t, pick } = useT()
+  if (!data.tiles?.length) return null
+  return (
+    <div className="mt-3">
+      <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-subtle">{t('ds.tiles.title')}</p>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {data.tiles.map((tile) => {
+          const Icon = TILE_ICON[tile.key]
+          return (
+            <StatTile
+              key={tile.key}
+              tone={TILE_TONE[tile.tone]}
+              icon={<Icon weight="fill" className="h-[18px] w-[18px]" />}
+              label={t(`ds.tiles.${tile.key}`)}
+              value={<span className="block font-sans text-[17px] font-semibold leading-snug tracking-normal">{pick(tile.value)}</span>}
+            />
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+const AVG_FILL = 'repeating-linear-gradient(135deg, var(--line-strong) 0 5px, var(--surface-3) 5px 9px)'
+
+/** You vs similar shops: paired bars per area. Labelled as an estimate until enough pilot owners exist. */
+function Benchmark({ data }: { data: R }) {
+  const { t } = useT()
+  const b = data.benchmark
+  const diff = data.score.overall - b.overall
+  const verdict = diff > 2 ? t('ds.bench.above', { n: diff }) : diff < -2 ? t('ds.bench.below', { n: -diff }) : t('ds.bench.same')
+  const Trend = diff > 2 ? PTrendUp : diff < -2 ? PTrendDown : PEquals
+  return (
+    <Card className="p-5 sm:p-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex items-end gap-6">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-primary">{t('ds.bench.you')}</p>
+            <p className="font-display text-[44px] font-semibold leading-none tracking-[-0.04em] text-fg tabular">{data.score.overall}</p>
+          </div>
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-subtle">{t('ds.bench.avg')}</p>
+            <p className="font-display text-[44px] font-semibold leading-none tracking-[-0.04em] text-subtle tabular">{b.overall}</p>
+          </div>
+        </div>
+        <span className={cn('inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold', diff > 2 ? 'bg-success-soft text-success' : diff < -2 ? 'bg-danger-soft text-danger' : 'bg-surface-2 text-muted')}>
+          <Trend weight="bold" className="h-4 w-4" /> {verdict}
+        </span>
+      </div>
+      <div className="mt-6 space-y-4">
+        {AREA_KEYS.map((k, i) => {
+          const you = data.score.areas[k] ?? 0
+          const avg = b.areas[k] ?? 0
+          return (
+            <div key={k} className="grid grid-cols-[minmax(0,9.5rem)_1fr] items-center gap-3 sm:grid-cols-[12rem_1fr]">
+              <div className="flex min-w-0 items-center gap-2">
+                <AreaIcon area={k} size="sm" />
+                <span className="truncate text-[13.5px] font-medium text-fg">{t(`areas.${k}`)}</span>
+              </div>
+              <div className="space-y-1.5">
+                {[{ v: you, mine: true }, { v: avg, mine: false }].map((row) => (
+                  <div key={String(row.mine)} className="flex items-center gap-2">
+                    <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-surface-3">
+                      <motion.div
+                        className="h-full rounded-full"
+                        style={{ background: row.mine ? AREA_COLOR[k] : AVG_FILL }}
+                        initial={{ width: 0 }} whileInView={{ width: `${row.v}%` }} viewport={{ once: true }}
+                        transition={{ duration: 1, delay: 0.1 + i * 0.07, ease: EASE }}
+                      />
+                    </div>
+                    <span className={cn('w-7 text-right text-[12.5px] font-semibold tabular', row.mine ? 'text-fg' : 'text-subtle')}>{row.v}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+      <div className="mt-5 flex flex-wrap items-center gap-4 border-t border-line pt-4 text-[12.5px] text-muted">
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-5 rounded-full bg-primary" /> {t('ds.bench.you')}</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-5 rounded-full" style={{ background: AVG_FILL }} /> {t('ds.bench.avg')}</span>
+        <span className="basis-full text-subtle">{b.source === 'pilot' ? t('ds.bench.pilot', { n: b.owners }) : t('ds.bench.estimate', { min: 20 })}</span>
+      </div>
+    </Card>
+  )
+}
+
+/** Projected score over the next 4 weeks if the plan is followed, plus the areas that move most. */
+function Growth({ data }: { data: R }) {
+  const { t, tl } = useT()
+  const pts = data.projection.points.map((p) => p.overall)
+  const labels = tl<string[]>('ds.projLabels')
+  const gain = pts[pts.length - 1] - pts[0]
+  const movers = AREA_KEYS
+    .map((k) => ({ k, from: data.score.areas[k] ?? 0, to: data.projection.areas[k] ?? 0 }))
+    .sort((a, b) => b.to - b.from - (a.to - a.from))
+    .slice(0, 3)
+  return (
+    <div className="grid gap-3 lg:grid-cols-[1.4fr_1fr]">
+      <Card className="relative overflow-hidden p-5 sm:p-6">
+        <div className="absolute -right-24 -top-24 h-64 w-64 rounded-full bg-[radial-gradient(closest-side,var(--bg-glow-1),transparent)]" aria-hidden />
+        <div className="relative flex items-center justify-between gap-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-primary">{t('ds.projSub')}</p>
+          <span className="shrink-0 rounded-full bg-success-soft px-2.5 py-1 font-display text-sm font-semibold text-success tabular">{pts[0]} → {pts[pts.length - 1]}</span>
+        </div>
+        <GrowthChart
+          className="relative mt-2 pt-12"
+          fan
+          points={pts.map((v, i) => ({ value: v, tag: i === pts.length - 1 ? `${labels[labels.length - 1]}: ${v}` : undefined }))}
+          xLabels={labels}
+          bubble={{ value: t('ds.projBubble', { n: gain }), label: `${labels[0]} ${pts[0]}` }}
+        />
+        <p className="relative mt-2 text-[12px] text-subtle">{t('ds.projNote')}</p>
+      </Card>
+      <Card className="p-5 sm:p-6">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-subtle">{t('ds.movesMost')}</p>
+        <ul className="mt-4 space-y-4">
+          {movers.map(({ k, from, to }) => (
+            <li key={k} className="flex items-center gap-3">
+              <AreaIcon area={k} size="md" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[14px] font-semibold text-fg">{t(`areas.${k}`)}</p>
+                <div className="relative mt-1.5 h-2 overflow-hidden rounded-full bg-surface-3">
+                  <motion.div
+                    className="absolute inset-y-0 left-0 rounded-full opacity-35" style={{ background: AREA_COLOR[k] }}
+                    initial={{ width: 0 }} whileInView={{ width: `${to}%` }} viewport={{ once: true }} transition={{ duration: 1.1, delay: 0.3, ease: EASE }}
+                  />
+                  <motion.div
+                    className="absolute inset-y-0 left-0 rounded-full" style={{ background: AREA_COLOR[k] }}
+                    initial={{ width: 0 }} whileInView={{ width: `${from}%` }} viewport={{ once: true }} transition={{ duration: 0.9, ease: EASE }}
+                  />
+                </div>
+              </div>
+              <span className="shrink-0 font-display text-[15px] font-semibold tabular text-fg">{from}<span className="mx-1 text-subtle">→</span><span className="text-success">{to}</span></span>
+            </li>
+          ))}
+        </ul>
+      </Card>
     </div>
   )
 }
@@ -359,10 +509,37 @@ function RevealScreen({ data, onDone }: { data: R; onDone: () => void }) {
 
 /* ---------- PDF ---------- */
 
+/**
+ * The embedded font CSS covers every subset of every font (~2 MB with Tamil and Hindi), and it is
+ * copied into each section image. Keep only @font-face blocks whose unicode-range covers a character
+ * that actually appears in the report, which is usually under a tenth of that.
+ */
+function onlyFontsUsed(css: string, text: string) {
+  const codes = new Set(Array.from(text, (ch) => ch.codePointAt(0)!))
+  const used = (range: string) =>
+    range.split(',').some((part) => {
+      const [a, b] = part.trim().replace(/^U\+/i, '').split('-')
+      if (a.includes('?')) {
+        const lo = parseInt(a.replace(/\?/g, '0'), 16)
+        const hi = parseInt(a.replace(/\?/g, 'F'), 16)
+        for (const c of codes) if (c >= lo && c <= hi) return true
+        return false
+      }
+      const lo = parseInt(a, 16)
+      const hi = b ? parseInt(b, 16) : lo
+      for (const c of codes) if (c >= lo && c <= hi) return true
+      return false
+    })
+  return css.replace(/@font-face\s*\{[^}]*\}/g, (block) => {
+    const m = block.match(/unicode-range:\s*([^;}]+)/i)
+    return !m || used(m[1]) ? block : ''
+  })
+}
+
 async function downloadPdf(root: HTMLElement, fileName: string) {
   const [{ toCanvas, getFontEmbedCSS }, { jsPDF }] = await Promise.all([import('html-to-image'), import('jspdf')])
   const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#ffffff'
-  const fontEmbedCSS = await getFontEmbedCSS(root).catch(() => '')
+  const fontEmbedCSS = onlyFontsUsed(await getFontEmbedCSS(root).catch(() => ''), root.innerText)
   const pdf = new jsPDF({ unit: 'pt', format: 'a4' })
   const W = pdf.internal.pageSize.getWidth()
   const H = pdf.internal.pageSize.getHeight()
@@ -372,6 +549,15 @@ async function downloadPdf(root: HTMLElement, fileName: string) {
   pdf.setFillColor(bg)
   pdf.rect(0, 0, W, H, 'F')
   const blocks = Array.from(root.querySelectorAll<HTMLElement>('[data-pdf-block]'))
+  // Charts and bars animate in when first scrolled into view. Pass over every block so they
+  // all draw, give the animations time to finish, then put the owner back where they were.
+  const startY = window.scrollY
+  for (const block of blocks) {
+    block.scrollIntoView({ block: 'center' })
+    await new Promise((r) => setTimeout(r, 90))
+  }
+  await new Promise((r) => setTimeout(r, 1800))
+  window.scrollTo({ top: startY })
   document.documentElement.classList.add('pdf-capture')
   try {
     for (const block of blocks) {
@@ -504,7 +690,9 @@ export default function Results() {
               ))}
             </div>
           </Section>
+          <Section id="benchmark" n={++n} title={t('ds.sec.benchmark')}><Benchmark data={data} /></Section>
           <Section id="focus" n={++n} title={t('results.focusTitle')} sub={t('results.focusSub')}><Focus data={data} /></Section>
+          <Section id="growth" n={++n} title={t('ds.sec.growth')} sub={t('ds.growthSub')}><Growth data={data} /></Section>
           <Section id="ai" n={++n} title={t('results.aiTitle')} sub={t('results.aiSub')}><AiGroups /></Section>
           <Section id="tools" n={++n} title={t('results.toolsTitle')} sub={t('results.toolsSub')}><ToolsList tools={data.tools} /></Section>
           <Section id="plan" n={++n} title={t('results.planTitle')}><Plan data={data} /></Section>
