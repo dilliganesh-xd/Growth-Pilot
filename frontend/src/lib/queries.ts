@@ -93,7 +93,13 @@ export interface LessonData {
 }
 export const useLesson = (slug: string) => useQuery({ queryKey: ['lesson', slug], queryFn: () => api.get<LessonData>(`learn/${slug}`) })
 
-export interface PlansData { plans: Plan[]; name: string; score: number | null; tier: Tier; mode: 'mock' | 'razorpay'; refund_days: number }
+export interface TierFacts {
+  lessons: number; lessons_total: number; challenge: boolean; weekly_tasks: number; coach_per_day: number; helpers_per_day: number
+}
+export interface PlansData {
+  plans: Plan[]; name: string; score: number | null; tier: Tier; mode: 'mock' | 'razorpay'; refund_days: number
+  tiers: Record<Tier, TierFacts>
+}
 export const usePlans = () => useQuery({ queryKey: ['plans'], queryFn: () => api.get<PlansData>('plans'), staleTime: 0 })
 
 export interface BillingData {

@@ -126,6 +126,15 @@ const en = {
     tenMin: '7 days. 10 minutes a day.',
   },
   plans: {
+    selected: 'Selected', select: 'Choose this plan', forDays: 'for {{n}} days',
+    compareTitle: 'Compare plans', compareSub: 'See what you get with each plan, and with the free plan.',
+    free: 'Free plan', freePrice: '₹0', always: 'Always', yes: 'Yes', no: 'No', nOfTotal: '{{n}} of {{total}}',
+    rows: {
+      report: 'Growth Report and weekly check-in', challenge: '7-day challenge', weeklyTasks: 'Daily tasks for weeks 2 to 4',
+      lessons: 'Lessons', helpers: 'AI helpers a day', coach: 'Coach questions a day', length: 'How long',
+    },
+    continueFree: 'Not now, stay on the free plan',
+    freeNote: 'Free: your report, {{lessons}} lessons and {{coach}} coach questions a day',
     title: '{{name}}, let\'s grow your score from {{score}}', titleNoScore: 'Choose your plan',
     sub: 'Pick how long you want your coach. Pay once. No automatic renewal.',
     freeWeekDone: 'Your free week is over. Keep going!',

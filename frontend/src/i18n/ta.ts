@@ -122,6 +122,15 @@ const ta: Dict = {
     tenMin: '7 நாட்கள், தினமும் 10 நிமிடம்.',
   },
   plans: {
+    selected: 'தேர்ந்தெடுக்கப்பட்டது', select: 'இந்த plan-ஐத் தேர்ந்தெடு', forDays: '{{n}} நாட்களுக்கு',
+    compareTitle: 'Plans-ஐ ஒப்பிடுங்கள்', compareSub: 'ஒவ்வொரு plan-லும், இலவச plan-லும் என்ன கிடைக்கும் என்று பாருங்கள்.',
+    free: 'இலவச plan', freePrice: '₹0', always: 'எப்போதும்', yes: 'ஆம்', no: 'இல்லை', nOfTotal: '{{total}}-ல் {{n}}',
+    rows: {
+      report: 'Growth Report, weekly check-in', challenge: '7 நாள் challenge', weeklyTasks: 'வாரம் 2-4 தினசரி வேலைகள்',
+      lessons: 'பாடங்கள்', helpers: 'தினமும் AI helpers', coach: 'தினமும் coach கேள்விகள்', length: 'எவ்வளவு காலம்',
+    },
+    continueFree: 'இப்போது வேண்டாம், இலவச plan-லேயே இருக்கிறேன்',
+    freeNote: 'இலவசம்: உங்கள் report, {{lessons}} பாடங்கள், தினமும் {{coach}} coach கேள்விகள்',
     title: '{{name}}, {{score}}-லிருந்து வளர உங்கள் plan', titleNoScore: 'உங்கள் growth plan-ஐத் தேர்ந்தெடுங்கள்',
     sub: 'உங்கள் coach எத்தனை நாள் வேண்டும் என்று தேர்ந்தெடுங்கள். ஒருமுறை கட்டணம், தானாக புதுப்பிக்காது.',
     freeWeekDone: 'உங்கள் இலவச வாரம் முடிந்தது. வேகத்தைத் தொடருங்கள்.',

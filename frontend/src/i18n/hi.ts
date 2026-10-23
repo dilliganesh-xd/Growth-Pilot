@@ -122,6 +122,15 @@ const hi: Dict = {
     tenMin: '7 दिन, रोज़ 10 मिनट।',
   },
   plans: {
+    selected: 'चुना गया', select: 'यह plan चुनें', forDays: '{{n}} दिन के लिए',
+    compareTitle: 'Plans की तुलना करें', compareSub: 'देखें हर plan में और free plan में क्या मिलता है।',
+    free: 'Free plan', freePrice: '₹0', always: 'हमेशा', yes: 'हाँ', no: 'नहीं', nOfTotal: '{{total}} में से {{n}}',
+    rows: {
+      report: 'Growth Report और weekly check-in', challenge: '7 दिन का challenge', weeklyTasks: 'हफ्ता 2-4 के रोज़ के काम',
+      lessons: 'पाठ', helpers: 'रोज़ AI helpers', coach: 'रोज़ coach से सवाल', length: 'कितने समय',
+    },
+    continueFree: 'अभी नहीं, free plan ही ठीक है',
+    freeNote: 'Free: आपकी report, {{lessons}} पाठ और रोज़ {{coach}} coach सवाल',
     title: '{{name}}, {{score}} से आगे बढ़ने का आपका plan', titleNoScore: 'अपना growth plan चुनें',
     sub: 'चुनें कि coach कितने दिन चाहिए। एक बार का भुगतान, auto-renewal नहीं।',
     freeWeekDone: 'आपका मुफ़्त हफ्ता पूरा हुआ। रफ़्तार बनाए रखें।',

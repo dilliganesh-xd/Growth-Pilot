@@ -47,6 +47,27 @@ def plan_row(p):
     }
 
 
+def tier_facts(user, segment):
+    """What each tier gets, from the same rules the API enforces, so the comparison table never drifts."""
+    from apps.coach.limits import DAILY_LIMITS
+    from apps.learning.models import TIER_RANK, ChallengeDay, Lesson
+
+    lessons = list(Lesson.objects.filter(segment=segment, published=True).values_list("min_tier", flat=True))
+    weekly_tasks = ChallengeDay.objects.filter(segment=segment, week__gte=2).count()
+    return {
+        t: {
+            "lessons": sum(1 for m in lessons if TIER_RANK[m] <= TIER_RANK[t]),
+            "lessons_total": len(lessons),
+            # Free-first owners get the challenge free for their first week.
+            "challenge": t != "free" or user.arm == "free_first",
+            "weekly_tasks": weekly_tasks if t == "growth" else 0,
+            "coach_per_day": DAILY_LIMITS["coach"][t],
+            "helpers_per_day": DAILY_LIMITS["generate"][t],
+        }
+        for t in ("free", "sprint", "growth")
+    }
+
+
 @api_view(["GET"])
 def plans(request):
     user = request.user
@@ -60,6 +81,7 @@ def plans(request):
         "tier": tier(user),
         "mode": "mock" if mock_mode() else "razorpay",
         "refund_days": SiteConfig.get().refund_window_days,
+        "tiers": tier_facts(user, biz.segment if biz else None),
     })
 
 
