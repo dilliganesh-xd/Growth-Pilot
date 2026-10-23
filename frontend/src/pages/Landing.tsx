@@ -719,7 +719,7 @@ export default function Landing() {
         {/* Giant wordmark, fading into the page */}
         <p
           aria-hidden
-          className="pointer-events-none relative z-[1] mt-16 select-none font-display text-[23vw] font-bold leading-[0.8] tracking-[-0.06em] text-transparent [background-clip:text] [-webkit-background-clip:text] bg-[linear-gradient(to_bottom,var(--line-strong),transparent_85%)] lg:text-[17rem]"
+          className="pointer-events-none relative z-[1] mt-[calc(4rem-0.18em)] select-none pt-[0.18em] font-display text-[23vw] font-bold leading-[0.8] tracking-[-0.06em] text-transparent [background-clip:text] [-webkit-background-clip:text] bg-[linear-gradient(to_bottom,var(--line-strong),transparent_85%)] lg:text-[17rem]"
         >
           InGage
         </p>
