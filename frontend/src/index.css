@@ -62,9 +62,9 @@
   --brand-b: #d670c4;
   --brand-c: #ff6200;
   --logo-cut: #ffffff;
-  --logo-a: #4f4fd0;
-  --logo-b: #c93fae;
-  --logo-c: #ff6200;
+  --logo-a: #8b5cf6;
+  --logo-b: #f0508c;
+  --logo-c: #ff7a3d;
 }
 
 .dark {
@@ -119,9 +119,9 @@
   --brand-b: #ff8fe0;
   --brand-c: #ff7a26;
   --logo-cut: #0b0b22;
-  --logo-a: #a9abf2;
-  --logo-b: #ff8fe0;
-  --logo-c: #ff7a26;
+  --logo-a: #a78bfa;
+  --logo-b: #ff6fa3;
+  --logo-c: #ffa36b;
 }
 
 @theme inline {

@@ -18,6 +18,7 @@ const Studio = lazy(() => import('./pages/app/Studio'))
 const ContentPlan = lazy(() => import('./pages/app/ContentPlan'))
 const MyBusiness = lazy(() => import('./pages/app/MyBusiness'))
 const Checkin = lazy(() => import('./pages/app/Checkin'))
+const WeeklyReport = lazy(() => import('./pages/app/WeeklyReport'))
 const Legal = lazy(() => import('./pages/Legal'))
 const NotFound = lazy(() => import('./pages/NotFound'))
 
@@ -44,6 +45,7 @@ export default function App() {
             <Route path="content" element={<ContentPlan />} />
             <Route path="me" element={<MyBusiness />} />
             <Route path="checkin" element={<Checkin />} />
+            <Route path="report/weekly" element={<WeeklyReport />} />
           </Route>
           <Route path="/terms" element={<Legal doc="terms" />} />
           <Route path="/privacy" element={<Legal doc="privacy" />} />

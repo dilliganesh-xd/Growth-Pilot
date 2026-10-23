@@ -1,4 +1,5 @@
-import { CalendarCheck as PCalendarCheck, ChatsCircle as PChatsCircle, Target as PTarget } from '@phosphor-icons/react'
+import { StreakStrip } from '@/components/streak'
+import { ChartLineUp as PChartLineUp, CalendarCheck as PCalendarCheck, ChatsCircle as PChatsCircle, Target as PTarget } from '@phosphor-icons/react'
 import { ArrowRight, ChevronRight, PartyPopper } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { ErrorState } from '@/components/layout'
@@ -129,6 +130,8 @@ export default function Home() {
         <Badge tone={data.tier === 'free' ? 'muted' : 'leaf'} className="mb-1.5 shrink-0">{t(`tiers.${data.tier}`)}</Badge>
       </div>
 
+      {data.streak && <StreakStrip streak={data.streak} />}
+
       {data.challenge.paywall_due && (
         <Card className="flex items-center gap-4 border-primary/30 bg-primary-soft p-5">
           <div className="flex-1">
@@ -168,6 +171,18 @@ export default function Home() {
           </Link>
         )}
       </div>
+
+      <Link to="/app/report/weekly" className="group block">
+        <Card className="relative flex items-center gap-4 overflow-hidden p-5 transition-shadow group-hover:shadow-pop">
+          <div className="absolute -right-12 -top-16 h-40 w-40 rounded-full bg-[radial-gradient(closest-side,var(--bg-glow-2),transparent)]" aria-hidden />
+          <IconTile icon={PChartLineUp} tone="accent" size="lg" className="relative" />
+          <div className="relative min-w-0 flex-1">
+            <h3 className="font-bold">{t('weekly.cardTitle', { n: data.weeks_available })}</h3>
+            <p className="text-sm text-muted">{t('weekly.cardBody')}</p>
+          </div>
+          <ChevronRight className="relative h-5 w-5 text-muted transition-transform group-hover:translate-x-0.5" />
+        </Card>
+      </Link>
 
       {data.next_lesson && data.today.kind !== 'lesson' && (
         <Card className="flex items-center gap-4 p-5">

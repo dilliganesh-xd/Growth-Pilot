@@ -1,6 +1,6 @@
 import { QueryClient, useQuery } from '@tanstack/react-query'
 import { api, ApiError } from './api'
-import type { ChallengeState, ContentItem, LessonRow, Me, Plan, Quota, Results, Score, Tier, Tr, TrList, WeekRow } from './types'
+import type { AreaKey, ChallengeState, ContentItem, LessonRow, Me, Plan, Quota, Results, Score, Tier, Tr, TrList, WeekRow } from './types'
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -42,7 +42,23 @@ export interface HomeData {
   checkin_due: boolean
   focus: Results['focus'][number] | null
   pending_content: number
+  streak: Streak
+  weeks_available: number
 }
+
+export interface Streak { count: number; active_today: boolean; week: { date: string; active: boolean; today: boolean }[] }
+
+export interface WeeklyReport {
+  number: number; start: string; end: string; weeks_available: number
+  active_days: number; active_dates: string[]
+  challenge_days: { day: number; title: Tr; done_at: string; note: string }[]
+  lessons: { slug: string; title: Tr; completed_at: string }[]
+  content_created: number; content_used: number; ai_drafts: number; coach_questions: number
+  score_start: number | null; score_end: number | null
+  areas: Partial<Record<AreaKey, number>>; areas_start: Partial<Record<AreaKey, number>>
+}
+export const useWeeklyReport = (week?: number) =>
+  useQuery({ queryKey: ['weekly', week ?? 'latest'], queryFn: () => api.get<WeeklyReport>(`reports/weekly${week ? `?week=${week}` : ''}`) })
 export const useHome = () => useQuery({ queryKey: ['home'], queryFn: () => api.get<HomeData>('home') })
 export const useChallenge = () => useQuery({ queryKey: ['challenge'], queryFn: () => api.get<ChallengeState>('challenge') })
 
