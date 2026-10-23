@@ -21,8 +21,8 @@ import { cn, jumpTo } from '@/lib/utils'
 import {
   BookOpenText as PBookOpenText, CalendarCheck as PCalendarCheck, Camera as PCamera, Clock as PClock, Coffee as PCoffee, Diamond as PDiamond, Dress as PDress, HandHeart as PHandHeart,
   Lightning as PLightning, ListChecks as PListChecks, Scissors as PScissors, ShieldCheck as PShieldCheck,
-  Sparkle as PSparkle, SquaresFour as PSquaresFour, Storefront as PStorefront, TShirt as PTShirt,
-  Translate as PTranslate, TrendUp as PTrendUp, Wallet as PWallet,
+  Sparkle as PSparkle, Storefront as PStorefront, TShirt as PTShirt,
+  Translate as PTranslate, TrendUp as PTrendUp,
 } from '@phosphor-icons/react'
 
 function useCta() {
@@ -390,7 +390,7 @@ function GrowthTimeline() {
   const to = SAMPLE_PROJECTION[SAMPLE_PROJECTION.length - 1]
   return (
     <section className="mx-auto max-w-6xl px-4 py-16 sm:py-24">
-      <SectionHead label={t('landing.timelineLabel')} title={t('landing.timelineTitle')} sub={t('landing.timelineSub')} accentWords={2} />
+      <SectionHead title={t('landing.timelineTitle')} sub={t('landing.timelineSub')} accentWords={2} />
       <Stagger className="relative mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-5" gap={0.08}>
         {steps.map((s, i) => {
           const Icon = TIMELINE_ICONS[i]
@@ -479,8 +479,6 @@ function RealVoices() {
   )
 }
 
-const STAT_ICONS = [PClock, PSquaresFour, PTranslate, PWallet]
-const STAT_COLORS = ['var(--a-online)', 'var(--a-ai)', 'var(--a-social)', 'var(--a-followup)']
 
 /** Four facts in a ruled strip: number counts up, unit set small, a growth line draws underneath. */
 function StatStrip() {
@@ -490,14 +488,12 @@ function StatStrip() {
       <div className="mx-auto grid max-w-6xl grid-cols-2 lg:grid-cols-4">
         {tl<{ v: string; l: string }[]>('ds.stats').map((st, i) => {
           const m = st.v.match(/^(\D*?)(\d+)\s*(.*)$/)
-          const Icon = STAT_ICONS[i]
           return (
             <Reveal
               key={st.l}
               delay={i * 0.06}
               className={cn('group px-5 py-7 transition-colors duration-300 hover:bg-surface/70 sm:px-8 sm:py-9', i % 2 === 1 && 'border-l border-line', i >= 2 && 'border-t border-line lg:border-t-0', i === 2 && 'lg:border-l')}
             >
-              <IconTile icon={Icon} color={STAT_COLORS[i]} size="md" className="mb-4 transition-transform duration-300 group-hover:-translate-y-0.5" />
               <p className="flex items-baseline font-display text-[38px] font-semibold leading-none tracking-[-0.04em] text-fg tabular sm:text-[46px]">
                 {m ? (
                   <>
@@ -579,12 +575,12 @@ function Faq() {
 }
 
 function SectionHead({ n, label, title, sub, accentWords = 1, className, align = 'center' }: {
-  n?: number; label: string; title: string; sub?: string; accentWords?: number; className?: string; align?: 'center' | 'left'
+  n?: number; label?: string; title: string; sub?: string; accentWords?: number; className?: string; align?: 'center' | 'left'
 }) {
   return (
     <Reveal className={cn(align === 'center' ? 'mx-auto max-w-3xl text-center' : 'max-w-2xl', className)}>
-      <SectionLabel n={n}>{label}</SectionLabel>
-      <h2 className="mt-4 text-[2.2rem] leading-[1.04] tracking-[-0.04em] text-balance sm:text-[3.4rem]"><AccentText text={title} n={accentWords} /></h2>
+      {label && <SectionLabel n={n}>{label}</SectionLabel>}
+      <h2 className={cn(label && 'mt-4', 'text-[2.2rem] leading-[1.04] tracking-[-0.04em] text-balance sm:text-[3.4rem]')}><AccentText text={title} n={accentWords} /></h2>
       {sub && <p className={cn('mt-5 text-lg text-muted text-pretty', align === 'center' && 'mx-auto max-w-xl')}>{sub}</p>}
     </Reveal>
   )

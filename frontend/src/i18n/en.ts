@@ -26,7 +26,7 @@ const en = {
     showLabel: 'Sample report', showTitle: 'See what you get in 3 minutes',
     showSub: 'This is a sample for a small boutique. Yours is made from your own answers, free.',
     sampleTag: 'Sample', sampleName: 'A boutique in Madurai',
-    timelineLabel: 'How fast', timelineTitle: 'How fast you can grow', timelineSub: 'Small steps every day. Real work done every week.',
+    timelineTitle: 'How fast you can grow', timelineSub: 'Small steps every day. Real work done every week.',
     timeline: [
       { when: '3 minutes', t: 'Know where you stand', b: 'Your free Growth Score and the 3 things to fix first.' },
       { when: 'Day 1', t: 'Your business, clear to AI', b: 'A business profile written with AI. The first line goes in your Instagram bio.' },

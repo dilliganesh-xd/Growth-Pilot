@@ -23,7 +23,7 @@ const hi: Dict = {
     showLabel: 'नमूना report', showTitle: 'देखें 3 मिनट में आपको क्या मिलता है',
     showSub: 'यह एक छोटे boutique का नमूना है। आपकी report आपके अपने जवाबों से, मुफ़्त बनेगी।',
     sampleTag: 'नमूना', sampleName: 'मदुरै का एक boutique',
-    timelineLabel: 'कितनी जल्दी', timelineTitle: 'आप कितनी जल्दी बढ़ सकते हैं', timelineSub: 'हर दिन छोटे कदम। हर हफ्ते असली काम।',
+    timelineTitle: 'आप कितनी जल्दी बढ़ सकते हैं', timelineSub: 'हर दिन छोटे कदम। हर हफ्ते असली काम।',
     timeline: [
       { when: '3 मिनट', t: 'जानें आप कहाँ हैं', b: 'आपका मुफ़्त Growth Score और सबसे पहले सुधारने वाली 3 बातें।' },
       { when: 'दिन 1', t: 'AI को समझ आए आपका बिज़नेस', b: 'AI के साथ लिखा बिज़नेस profile। पहली लाइन आपके Instagram bio में।' },
