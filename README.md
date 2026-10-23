@@ -6,10 +6,13 @@ Pilot build: Boutique & Fashion owners in Tamil Nadu.
 **Owner journey:** 14 tap questions with insight screens (no account needed; answers stay on the phone) →
 mobile OTP sign-up (name + consent), which moves the answers to the account → one AI follow-up question →
 Growth Report (score across 6 areas, comparison with other shops, 3 things to fix, 4-week projection, AI help,
-tools, plan, PDF, share card) → choose a paid plan (there is no free plan; "Not now" goes back to the report) → app: Home (streak and today's step),
+tools, plan, PDF, share card) → 7-Day Growth Challenge (₹149, one-time) or Growth (₹699/month or ₹4,999/year,
+renews until cancelled; there is no free plan, "Not now" goes back to the report) → app: Home (streak and today's step),
 My plan: one path of 22 days over 4 weeks, each day a short lesson (where one fits) then a task with an AI helper
 (week 1 on every plan, weeks 2-4 on the Growth plan; lessons open with their day), a post maker that turns the
-owner's photo and the AI caption into a ready Instagram post, lesson library, AI coach chat, AI Studio, My posts,
+owner's photo and the AI caption into a ready Instagram post, "one photo → a week of marketing", a "Write in"
+language choice on every AI helper, then on Growth a fresh weekly plan every week after the 4 weeks (festivals,
+weakest areas, and the owner's own weekly numbers from the check-in), lesson library, AI coach chat, AI Studio, My posts,
 weekly check-in and weekly report, My Shop (business memory, plan, refunds, language, theme, delete account).
 
 ## Stack
@@ -89,6 +92,20 @@ frontend/src
   components/     UI kit, score ring/bars, AI generator, share card, layouts
   i18n/           en, ta, hi UI strings
 ```
+
+## Payments and subscriptions
+
+- **7-Day Growth Challenge** (₹149) is a one-time Razorpay order. **Growth** monthly (₹699) and yearly (₹4,999) are
+  Razorpay Subscriptions (UPI autopay or card mandate) that renew until the owner cancels in My Business; access
+  continues to the end of the paid period.
+- Setup: in Razorpay Dashboard > Subscriptions > Plans, create a monthly ₹699 plan and a yearly ₹4,999 plan, then
+  paste each plan id into Admin > Plans > *Razorpay plan id*. Webhook URL `/api/webhooks/razorpay` with events
+  `payment.captured`, `order.paid`, `subscription.charged`, `subscription.halted`, `subscription.cancelled`,
+  `subscription.completed`. Each renewal charge becomes an order and extends access by one period.
+- Test mode (no keys): payments are test payments. Run `python manage.py renew_mock_subscriptions` daily to simulate
+  renewals of test subscriptions.
+- Weekly plans pick from the actions and festivals in Admin > Week actions / Festivals. Check moving festival dates
+  (Diwali) every year.
 
 ## Static demo (no backend)
 

@@ -30,7 +30,7 @@ export function PhotoTip({ text, className }: { text: string; className?: string
  * Turns the owner's own photo plus the AI caption into a ready Instagram post:
  * pick a photo, choose a style, check the big text and price, then share or download.
  */
-export function PostMaker({ open, onOpenChange, caption, photoTip }: { open: boolean; onOpenChange: (o: boolean) => void; caption: string; photoTip?: string }) {
+export function PostMaker({ open, onOpenChange, caption, photoTip, initialFile }: { open: boolean; onOpenChange: (o: boolean) => void; caption: string; photoTip?: string; initialFile?: File }) {
   const { t } = useT()
   const { data: biz } = useBusiness()
   const fileRef = useRef<HTMLInputElement>(null)
@@ -43,6 +43,11 @@ export function PostMaker({ open, onOpenChange, caption, photoTip }: { open: boo
   const [blob, setBlob] = useState<Blob | null>(null)
   const [preview, setPreview] = useState('')
   const [copied, setCopied] = useState(false)
+
+  // From "one photo -> a week of marketing": start with the photo they already chose.
+  useEffect(() => {
+    if (open && initialFile && !img) loadImage(initialFile).then(setImg).catch(() => undefined)
+  }, [open, initialFile, img])
 
   useEffect(() => {
     if (biz && !name) setName(biz.fields.shop_name || '')

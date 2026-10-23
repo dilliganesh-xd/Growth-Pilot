@@ -79,7 +79,7 @@ class JourneyTest(TestCase):
         self.assertEqual(self.client.get("/api/learn/instagram-content").status_code, 402)
 
         plans = self.client.get("/api/plans").json()
-        self.assertEqual([p["code"] for p in plans["plans"]], ["sprint", "growth4", "growth12"])
+        self.assertEqual([p["code"] for p in plans["plans"]], ["sprint", "growth_monthly", "growth_yearly"])
         self.assertEqual(plans["mode"], "mock")
         order = self.post("/api/checkout", {"plan": "sprint"}).json()
         r = self.post("/api/checkout/verify", {"order_id": order["order_id"]})
@@ -153,7 +153,7 @@ class JourneyTest(TestCase):
         r = self.client.post("/api/coach/send", {"message": "Hi"}, content_type="application/json")
         self.assertEqual(r.status_code, 402)
         plans = self.client.get("/api/plans").json()
-        self.assertEqual([p["code"] for p in plans["plans"]], ["sprint", "growth4", "growth12"])
+        self.assertEqual([p["code"] for p in plans["plans"]], ["sprint", "growth_monthly", "growth_yearly"])
         self.assertEqual(set(plans["tiers"]), {"sprint", "growth"})
         self.buy()
         self.assertTrue(self.client.get("/api/me").json()["has_plan"])
@@ -236,7 +236,7 @@ class JourneyTest(TestCase):
         self.assertFalse(path["weeks"][1]["unlocked"])
         self.assertEqual(self.post("/api/challenge/8/done").status_code, 402)
 
-        self.buy("growth4")
+        self.buy("growth_monthly")
         path = self.client.get("/api/path").json()
         self.assertTrue(path["weeks"][1]["unlocked"])
         self.assertEqual(path["current"]["day"], 8)
@@ -260,3 +260,60 @@ class JourneyTest(TestCase):
         self.assertTrue(all(i["photo"] for i in items))
         replies = self.post("/api/ai/generate", {"kind": "replies", "topic": ""}).json()["items"]
         self.assertTrue(all(i["photo"] == "" for i in replies))
+
+    def test_growth_subscription_cancel_and_renew(self):
+        from apps.billing.models import Subscription
+        from apps.billing.views import renew_mock
+        self.signup(phone="9000000007")
+        self.interview()
+        self.buy("sprint")
+        # The challenge is a one-time first step.
+        self.assertEqual([p["code"] for p in self.client.get("/api/plans").json()["plans"]], ["growth_monthly", "growth_yearly"])
+        order = self.post("/api/checkout", {"plan": "growth_monthly"}).json()
+        self.assertTrue(order["recurring"])
+        self.assertEqual(self.post("/api/checkout/verify", {"order_id": order["order_id"]}).json()["tier"], "growth")
+        sub = self.client.get("/api/billing").json()["subscription"]
+        self.assertEqual((sub["code"], sub["status"], sub["cancel_at_period_end"]), ("growth_monthly", "active", False))
+        self.assertEqual(self.client.get("/api/plans").json()["plans"], [])  # nothing more to buy
+        # A renewal continues from the end of the paid period.
+        row = Subscription.objects.get()
+        first_end = row.current_end
+        renew_mock(row)
+        row.refresh_from_db()
+        self.assertEqual((row.current_end - first_end).days, 30)
+        # Cancelling stops renewal; access stays until the period ends.
+        r = self.post("/api/billing/subscription/cancel").json()
+        self.assertTrue(r["subscription"]["cancel_at_period_end"])
+        self.assertEqual(self.client.get("/api/me").json()["tier"], "growth")
+
+    def test_weekly_plan_after_the_path_and_numbers(self):
+        import base64
+        from apps.learning import weekly
+        self.signup(phone="9000000008")
+        self.interview()
+        self.buy("growth_monthly")
+        self.assertEqual(self.client.get("/api/week").json()["reason"], "path")
+        for day in range(1, 23):
+            self.do_day(day)
+        week = self.client.get("/api/week").json()
+        self.assertTrue(week["available"])
+        self.assertEqual(week["total"], 4)
+        self.assertEqual(self.client.get("/api/home").json()["today"]["kind"], "week")
+        key = week["items"][0]["key"]
+        week = self.post("/api/week/done", {"key": key}).json()
+        self.assertEqual(week["done_count"], 1)
+        # Improve: the check-in's numbers shape the next plan.
+        r = self.post("/api/checkin", {"answers": {}, "numbers": {"enquiries": 20, "sales": 2, "repeat_customers": 0}})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(self.client.get("/api/week").json()["numbers"], {"enquiries": 20, "sales": 2, "repeat_customers": 0})
+        from apps.accounts.models import User
+        u = User.objects.get(phone="9000000008")
+        keys = [i["key"] for i in weekly.build_items(u, u.business, weekly.monday())]
+        self.assertTrue({"followup-5", "old-buyers"} & set(keys), keys)
+
+        # One photo -> a week of marketing.
+        png = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"0" * 64).decode()
+        r = self.post("/api/ai/photo", {"image": f"data:image/png;base64,{png}", "note": "silk saree"})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual([i["label"] for i in r.json()["items"]], ["Instagram", "WhatsApp", "Weekend offer", "Reel"])
+        self.assertEqual(self.post("/api/ai/photo", {"image": "data:text/plain;base64,aGk="}).json()["error"]["code"], "bad_photo")

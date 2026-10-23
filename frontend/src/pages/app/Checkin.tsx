@@ -7,7 +7,7 @@ import { useErrorText } from '@/components/generator'
 import { ErrorState, PageHeader, PageLoader } from '@/components/layout'
 import { AreaBars, ScoreRing } from '@/components/score'
 import { Button, ButtonLink } from '@/components/ui/button'
-import { Card, Chip } from '@/components/ui/primitives'
+import { Card, Chip, Field, Input } from '@/components/ui/primitives'
 import { useT } from '@/i18n'
 import { api } from '@/lib/api'
 import { refreshAll } from '@/lib/queries'
@@ -22,13 +22,14 @@ export default function Checkin() {
   })
   const [answers, setAnswers] = useState<Record<string, string[]>>({})
   const [result, setResult] = useState<Score | null>(null)
+  const [numbers, setNumbers] = useState({ enquiries: '', sales: '', repeat_customers: '' })
 
   useEffect(() => {
     if (q.data) setAnswers(q.data.answers)
   }, [q.data])
 
   const submit = useMutation({
-    mutationFn: () => api.post<Score>('checkin', { answers }),
+    mutationFn: () => api.post<Score>('checkin', { answers, numbers }),
     onSuccess: async (s) => {
       setResult(s)
       window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -89,6 +90,18 @@ export default function Checkin() {
             </div>
           </Card>
         ))}
+        <Card className="p-5">
+          <p className="text-[16px] font-semibold text-fg">{t('checkin.numbersTitle')}</p>
+          <p className="mt-0.5 text-sm text-muted">{t('checkin.numbersSub')}</p>
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            {(['enquiries', 'sales', 'repeat_customers'] as const).map((k) => (
+              <Field key={k} label={t(`week.${k === 'repeat_customers' ? 'repeat' : k}`)} htmlFor={`n-${k}`}>
+                <Input id={`n-${k}`} type="number" inputMode="numeric" min={0} value={numbers[k]} placeholder="0"
+                  onChange={(e) => setNumbers((n) => ({ ...n, [k]: e.target.value.replace(/\D/g, '').slice(0, 5) }))} />
+              </Field>
+            ))}
+          </div>
+        </Card>
       </div>
       <Button size="lg" block className="mt-6" loading={submit.isPending} onClick={() => submit.mutate()}>{t('checkin.submit')}</Button>
     </div>

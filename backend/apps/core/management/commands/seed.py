@@ -9,9 +9,10 @@ from apps.billing.models import Plan
 from apps.core.models import SiteConfig
 from apps.core.seed import interview as I
 from apps.core.seed import learning as LS
+from apps.core.seed import weekly_actions as WA
 from apps.core.seed import weekly_tasks as WT
 from apps.growth.models import FocusItem, Option, Question, Segment, Tool
-from apps.learning.models import ChallengeDay, Lesson, LessonExample, QuizItem, Week
+from apps.learning.models import ChallengeDay, Festival, Lesson, LessonExample, QuizItem, Week, WeekAction
 
 
 def tr_fields(field, values):
@@ -89,12 +90,22 @@ class Command(BaseCommand):
             ChallengeDay.objects.filter(segment=boutique, day=day).update(
                 lesson=Lesson.objects.get(segment=boutique, slug=slug))
 
+        for order, (key, area, ai_kind, title, why) in enumerate(WA.ACTIONS):
+            WeekAction.objects.update_or_create(key=key, defaults={
+                "area": area, "ai_kind": ai_kind, "order": order, **tr_fields("title", title), **tr_fields("why", why)})
+        for name, date in WA.FESTIVALS:
+            Festival.objects.update_or_create(name_en=name["en"], date=date, defaults={
+                **tr_fields("name", name), **tr_fields("offer_topic", WA.offer_topic(name))})
+
         for p in LS.PLANS:
             Plan.objects.update_or_create(code=p["code"], defaults={
-                "tier": p["tier"], "price_inr": p["price"], "duration_days": p["days"], "is_default": p["default"],
-                "show_to": p["show_to"], "order": p["order"], "active": True,
+                "tier": p["tier"], "billing": p["billing"], "price_inr": p["price"], "duration_days": p["days"],
+                "compare_at_inr": p["compare"], "is_default": p["default"], "order": p["order"], "active": True,
                 **tr_fields("name", p["name"]), **tr_fields("tagline", p["tagline"]),
                 **tr_fields("badge", p["badge"]), **tr_fields("features", p["features"])})
+
+        # Older plans stay in the database for past orders, but are no longer sold.
+        Plan.objects.exclude(code__in=[p["code"] for p in LS.PLANS]).update(active=False, is_default=False)
 
         self.stdout.write(self.style.SUCCESS(
             f"Seeded {Question.objects.count()} questions, {Lesson.objects.count()} lessons, "

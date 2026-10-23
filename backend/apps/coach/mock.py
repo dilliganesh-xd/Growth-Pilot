@@ -86,6 +86,21 @@ T = {
     },
 }
 
+T["photo"] = {
+    "en": [("Instagram", "New in: {p} ✨ Picked by hand for everyday and festive wear. Message us on WhatsApp to order."),
+           ("WhatsApp", "Hello! Thank you for asking about the {p}. The price is Rs [price] and we have sizes [sizes]. Shall I keep one for you?"),
+           ("Weekend offer", "Weekend offer: 10% off on the {p} 🎉 Till Sunday only. Reply 'YES' on WhatsApp to book yours."),
+           ("Reel", "Hook: \"Wait till you see this {p}!\"\n1. Slow reveal of the {p}\n2. Close-up of the detail\n3. Worn or held in daylight\n4. Price and 'Message us' on screen")],
+    "ta": [("Instagram", "புதிய வரவு: {p} ✨ தினமும், விழாக்களுக்கும் அணிய கைத்தேர்வு. ஆர்டர் செய்ய WhatsApp-ல் message செய்யுங்கள்."),
+           ("WhatsApp", "வணக்கம்! {p} பற்றி கேட்டதற்கு நன்றி. விலை Rs [price], [sizes] size உள்ளது. ஒன்று எடுத்து வைக்கட்டுமா?"),
+           ("Weekend offer", "வார இறுதி offer: {p}-க்கு 10% தள்ளுபடி 🎉 ஞாயிறு வரை மட்டும். புக் செய்ய WhatsApp-ல் 'YES' என reply செய்யுங்கள்."),
+           ("Reel", "Hook: \"இந்த {p}-ஐப் பாருங்கள்!\"\n1. {p} மெதுவாகக் காட்டுதல்\n2. நுணுக்கத்தின் close-up\n3. பகல் வெளிச்சத்தில் அணிந்து அல்லது கையில்\n4. விலை, 'Message செய்யுங்கள்' திரையில்")],
+    "hi": [("Instagram", "नया आगमन: {p} ✨ रोज़ और त्योहार के लिए चुनकर लाए हैं। ऑर्डर के लिए WhatsApp पर message करें।"),
+           ("WhatsApp", "नमस्ते! {p} के बारे में पूछने के लिए धन्यवाद। दाम Rs [price] है और [sizes] size हैं। क्या मैं एक रख दूँ?"),
+           ("Weekend offer", "Weekend offer: {p} पर 10% छूट 🎉 सिर्फ़ रविवार तक। बुक करने के लिए WhatsApp पर 'YES' लिखें।"),
+           ("Reel", "Hook: \"यह {p} ज़रूर देखिए!\"\n1. {p} धीरे से दिखाएँ\n2. बारीकी का close-up\n3. दिन की रोशनी में पहनकर या हाथ में\n4. दाम और 'Message करें' screen पर")],
+}
+
 # What photo to take for each post: one line per item, in the same order as T.
 PHOTO = {
     "posts": {

@@ -294,6 +294,9 @@ def checkin(request):
     fill_profile(biz, request.user.language)
     biz.save()
     scoring.snapshot(biz, "checkin")
+    if isinstance(request.data.get("numbers"), dict):
+        from apps.learning.weekly import save_numbers
+        save_numbers(request.user, request.data["numbers"])
     track("checkin_completed", request.user)
     return Response(score_payload(biz))
 

@@ -11,7 +11,7 @@ from apps.core.models import SiteConfig, track
 from apps.growth import scoring
 from apps.growth.views import checkin_due, lesson_rows, require_plan, score_payload
 
-from . import activity
+from . import activity, weekly
 from .models import ChallengeDay, ChallengeDayDone, ChallengeRun, ContentItem, Lesson, LessonProgress, Week
 
 
@@ -272,6 +272,10 @@ def home(request):
         today = {"kind": "tomorrow", "day": cur["day"], "title": cur["title"]}
     elif p["week1_done"] and not p["growth"]:
         today = {"kind": "upgrade"}
+    elif weekly.availability(user, biz) is None:
+        w = weekly.week_payload(user, biz)
+        nxt = next((i for i in w["items"] if not i["done"]), None)
+        today = {"kind": "week", "done": w["done_count"], "total": w["total"], "next": nxt}
     else:
         today = {"kind": "focus", "focus": focus[0] if focus else None}
 
@@ -291,6 +295,32 @@ def home(request):
         "focus": focus[0] if focus else None,
         "pending_content": user.content_items.filter(done=False).count(),
     })
+
+
+@api_view(["GET"])
+def week(request):
+    """This week's plan (Run) and the owner's numbers (Improve)."""
+    biz = require_plan(request.user)
+    return Response(weekly.week_payload(request.user, biz))
+
+
+@api_view(["POST"])
+def week_done(request):
+    biz = require_plan(request.user)
+    if weekly.availability(request.user, biz):
+        raise AppError("plan_required", "Weekly plans start after your 4-week plan, on Growth.", status_code=402)
+    plan = weekly.current_plan(request.user, biz)
+    key, done = request.data.get("key"), bool(request.data.get("done", True))
+    for item in plan.items:
+        if item["key"] == key:
+            if done and not item["done"]:
+                track("week_action_done", request.user, action=key)
+            item["done"] = done
+            break
+    else:
+        raise AppError("not_found", "This step is not in this week's plan.", status_code=404)
+    plan.save(update_fields=["items"])
+    return Response(weekly.week_payload(request.user, biz))
 
 
 @api_view(["GET"])

@@ -89,6 +89,17 @@ export interface PathData {
 export interface Plan {
   code: string; tier: Tier; name: Tr; tagline: Tr; features: TrList; badge: Tr | null
   price_inr: number; compare_at_inr: number | null; duration_days: number; per_day_inr: number; is_default: boolean
+  /** "once": one-time (the 7-day challenge); "monthly" / "yearly": renews by itself until cancelled. */
+  billing: 'once' | 'monthly' | 'yearly'; per_month_inr: number
+}
+
+/** Run: one step of this week's plan (after the 4-week path). */
+export interface WeekItem { key: string; area: AreaKey; ai_kind: AiKind | ''; title: Tr; why: Tr; topic: Tr | null; done: boolean }
+/** Improve: the owner's own numbers for the last 7 days. */
+export interface WeekNumbers { enquiries: number | null; sales: number | null; repeat_customers: number | null }
+export interface WeekData {
+  available: boolean; reason: 'plan' | 'path' | null; week_start: string; week_end?: string
+  items: WeekItem[]; done_count: number; total: number; numbers: WeekNumbers | null; last_numbers: WeekNumbers | null
 }
 
 /** `photo`: for posts, captions and offers, what photo to take. */

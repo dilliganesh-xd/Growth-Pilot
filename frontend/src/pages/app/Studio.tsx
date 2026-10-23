@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { Link } from 'react-router-dom'
 import { Generator } from '@/components/generator'
 import { PageHeader } from '@/components/layout'
+import { PhotoWeek } from '@/components/photo-week'
 import { Card, Skeleton, IconTile } from '@/components/ui/primitives'
 import { useT } from '@/i18n'
 import { AI_KIND_META } from '@/lib/icons'
@@ -40,6 +41,8 @@ export default function Studio() {
         sub={t('studio.sub')}
         action={quota.data && <span className="mt-1 shrink-0 rounded-full bg-primary-soft px-3 py-1 text-xs font-semibold text-primary">{t('studio.left', { left: quota.data.generate.left })}</span>}
       />
+
+      <PhotoWeek />
 
       <section>
         <h2 className="mb-3 font-bold">{t('studio.pick')}</h2>

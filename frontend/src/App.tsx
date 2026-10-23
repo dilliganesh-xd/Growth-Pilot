@@ -10,6 +10,7 @@ const Plans = lazy(() => import('./pages/Plans'))
 const Welcome = lazy(() => import('./pages/Welcome'))
 const Home = lazy(() => import('./pages/app/Home'))
 const Path = lazy(() => import('./pages/app/Path'))
+const Week = lazy(() => import('./pages/app/Week'))
 const ChallengeDay = lazy(() => import('./pages/app/ChallengeDay'))
 const Learn = lazy(() => import('./pages/app/Learn'))
 const Lesson = lazy(() => import('./pages/app/Lesson'))
@@ -39,6 +40,7 @@ export default function App() {
             <Route path="challenge" element={<Navigate to="/app/plan" replace />} />
             <Route path="challenge/:day" element={<ChallengeDay />} />
             <Route path="plan" element={<Path />} />
+            <Route path="week" element={<Week />} />
             <Route path="learn" element={<Learn />} />
             <Route path="learn/:slug" element={<Lesson />} />
             <Route path="coach" element={<Coach />} />

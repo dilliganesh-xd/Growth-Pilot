@@ -38,6 +38,7 @@ GENERATE_TASKS = {
     "complaint": "Write a calm, kind reply to this customer complaint: {topic}. Item 1 label 'Reply'. Item 2 label 'What to do next' with 2-3 steps for the owner.",
     "profile": "Write a business profile for this owner{topic_suffix}. Item 1 label 'Who we are' (2 sentences for the Instagram bio and Google profile). Item 2 label 'Our ideal customer' (3 short lines). Item 3 label 'What makes us different' (3 short lines).",
     "plan": "Write a simple 4-week marketing plan for this business{topic_suffix}. One item per week, labels 'Week 1' to 'Week 4', each with 3 short actions.",
+    "photo": "Look at this product photo from the owner. Turn it into a week of marketing.{topic_suffix} Item 1 label 'Instagram' (a post caption for this photo). Item 2 label 'WhatsApp' (a reply to a customer who asks about this product). Item 3 label 'Weekend offer' (a WhatsApp and Instagram offer with an end date). Item 4 label 'Reel' (a hook for the first 3 seconds, then 3-5 numbered shots). Describe only what you can see. Never guess fabric, size, stock or price: write [price], [sizes] or [fabric] for the owner to fill in. Set photo to an empty string: the owner already has the photo.",
 }
 
 GENERATE_SCHEMA = {

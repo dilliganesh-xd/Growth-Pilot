@@ -1,6 +1,6 @@
 import { QueryClient, useQuery } from '@tanstack/react-query'
 import { api, ApiError } from './api'
-import type { AreaKey, ContentItem, DayLesson, DayStatus, LessonRow, Me, PathData, Plan, Quota, Results, Score, Tier, Tr, TrList, WeekRow } from './types'
+import type { AreaKey, ContentItem, DayLesson, DayStatus, LessonRow, Me, PathData, Plan, Quota, Results, Score, Tier, Tr, TrList, WeekData, WeekItem, WeekNumbers, WeekRow } from './types'
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -37,6 +37,7 @@ export interface HomeData {
     | { kind: 'day'; day: number; week: number; title: Tr; minutes: number; lesson: DayLesson | null }
     | { kind: 'tomorrow'; day: number; title: Tr }
     | { kind: 'upgrade' }
+    | { kind: 'week'; done: number; total: number; next: WeekItem | null }
     | { kind: 'focus'; focus: Results['focus'][number] | null }
   path: Pick<PathData, 'done_count' | 'total' | 'current' | 'week1_done' | 'growth'> & {
     weeks: { number: number; unlocked: boolean; days: { day: number; status: DayStatus }[] }[]
@@ -61,11 +62,13 @@ export interface WeeklyReport {
   content_created: number; content_used: number; ai_drafts: number; coach_questions: number
   score_start: number | null; score_end: number | null
   areas: Partial<Record<AreaKey, number>>; areas_start: Partial<Record<AreaKey, number>>
+  numbers: WeekNumbers | null
 }
 export const useWeeklyReport = (week?: number) =>
   useQuery({ queryKey: ['weekly', week ?? 'latest'], queryFn: () => api.get<WeeklyReport>(`reports/weekly${week ? `?week=${week}` : ''}`) })
 export const useHome = () => useQuery({ queryKey: ['home'], queryFn: () => api.get<HomeData>('home') })
 export const usePath = () => useQuery({ queryKey: ['path'], queryFn: () => api.get<PathData>('path') })
+export const useWeek = () => useQuery({ queryKey: ['week'], queryFn: () => api.get<WeekData>('week') })
 
 export interface ChallengeDayData {
   day: number; minutes: number; title: Tr; why: Tr; steps: TrList; ai_kind: string; ai_label: Tr; result: Tr
@@ -108,6 +111,11 @@ export interface BillingData {
   current: { plan: Tr; tier: Tier; ends_at: string } | null
   orders: { id: number; plan: Tr; amount_inr: number; status: string; paid_at: string | null; refund_status: string | null; refund_eligible: boolean }[]
   refund_days: number
+  /** The running monthly/yearly plan, if any. */
+  subscription: {
+    plan: Tr; code: string; billing: 'monthly' | 'yearly'; price_inr: number
+    status: 'active' | 'halted' | 'created' | 'cancelled' | 'completed'; current_end: string | null; cancel_at_period_end: boolean
+  } | null
 }
 export const useBilling = () => useQuery({ queryKey: ['billing'], queryFn: () => api.get<BillingData>('billing') })
 

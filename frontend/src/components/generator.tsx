@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { useT } from '@/i18n'
 import { api, ApiError } from '@/lib/api'
 import { queryClient } from '@/lib/queries'
-import type { AiKind, GenItem, Quota } from '@/lib/types'
+import type { AiKind, GenItem, Lang, Quota } from '@/lib/types'
 import { cn, copyText, shareOnWhatsApp } from '@/lib/utils'
 import { PhotoTip, PostMaker } from './post-maker'
 import { Button } from './ui/button'
@@ -23,7 +23,52 @@ export function useErrorText() {
   }
 }
 
-export function DraftCard({ item, onCopy }: { item: GenItem; onCopy?: () => void }) {
+const WRITE_KEY = 'ingage.writeIn'
+const WRITE_LANGS: { code: Lang; label: string }[] = [{ code: 'en', label: 'English' }, { code: 'ta', label: 'தமிழ்' }, { code: 'hi', label: 'हिन्दी' }]
+
+/** The language AI should write in, remembered on this phone. Owners often learn in Tamil but post in English. */
+export function useWriteLang() {
+  const { lang } = useT()
+  const [writeLang, setWriteLang] = useState<Lang>(() => {
+    try {
+      return (localStorage.getItem(WRITE_KEY) as Lang | null) ?? lang
+    } catch {
+      return lang
+    }
+  })
+  function choose(l: Lang) {
+    setWriteLang(l)
+    try {
+      localStorage.setItem(WRITE_KEY, l)
+    } catch {
+      // Not saved: the choice still applies for this visit.
+    }
+  }
+  return [writeLang, choose] as const
+}
+
+export function WriteIn({ value, onChange }: { value: Lang; onChange: (l: Lang) => void }) {
+  const { t } = useT()
+  return (
+    <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label={t('studio.writeIn')}>
+      <span className="mr-1 text-sm font-medium text-muted">{t('studio.writeIn')}:</span>
+      {WRITE_LANGS.map((l) => (
+        <button
+          key={l.code}
+          type="button"
+          role="radio"
+          aria-checked={value === l.code}
+          onClick={() => onChange(l.code)}
+          className={cn('h-9 rounded-full border px-3 text-sm font-semibold transition-colors', value === l.code ? 'border-primary bg-primary-soft text-primary' : 'border-line text-fg hover:border-primary/40')}
+        >
+          {l.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function DraftCard({ item, onCopy, image }: { item: GenItem; onCopy?: () => void; image?: File }) {
   const { t } = useT()
   const [copied, setCopied] = useState(false)
   const [making, setMaking] = useState(false)
@@ -33,7 +78,7 @@ export function DraftCard({ item, onCopy }: { item: GenItem; onCopy?: () => void
       <p className="whitespace-pre-line text-[15px] leading-relaxed text-fg">{item.text}</p>
       {item.photo && <PhotoTip text={item.photo} className="mt-3" />}
       <div className="mt-3 flex flex-wrap gap-2">
-        {item.photo && (
+        {(item.photo || image) && (
           <Button size="sm" onClick={() => setMaking(true)}>
             <ImagePlus className="h-4 w-4" /> {t('post.make')}
           </Button>
@@ -57,7 +102,7 @@ export function DraftCard({ item, onCopy }: { item: GenItem; onCopy?: () => void
           {t('studio.shareWa')}
         </Button>
       </div>
-      {item.photo && <PostMaker open={making} onOpenChange={setMaking} caption={item.text} photoTip={item.photo} />}
+      {(item.photo || image) && <PostMaker open={making} onOpenChange={setMaking} caption={item.text} photoTip={item.photo} initialFile={image} />}
     </div>
   )
 }
@@ -73,19 +118,22 @@ interface Props {
   onGenerated?: (items: GenItem[]) => void
   className?: string
   showSave?: boolean
+  /** Prefilled "what is it about", e.g. a festival offer from this week's plan. */
+  initialTopic?: string
 }
 
-export function Generator({ kind, label, placeholder, buttonLabel, source, optional, onSaved, onGenerated, className, showSave = true }: Props) {
-  const { t, lang } = useT()
+export function Generator({ kind, label, placeholder, buttonLabel, source, optional, onSaved, onGenerated, className, showSave = true, initialTopic = '' }: Props) {
+  const { t } = useT()
   const errText = useErrorText()
-  const [topic, setTopic] = useState('')
+  const [writeLang, setWriteLang] = useWriteLang()
+  const [topic, setTopic] = useState(initialTopic)
   const [items, setItems] = useState<GenItem[]>([])
   const [quota, setQuota] = useState<Quota | null>(null)
   const [saved, setSaved] = useState(false)
   const inputId = `gen-${kind}-${source}`
 
   const gen = useMutation({
-    mutationFn: () => api.post<{ items: GenItem[]; quota: Quota }>('ai/generate', { kind, topic, language: lang }),
+    mutationFn: () => api.post<{ items: GenItem[]; quota: Quota }>('ai/generate', { kind, topic, language: writeLang }),
     onSuccess: (data) => {
       setItems(data.items)
       setQuota(data.quota)
@@ -123,6 +171,7 @@ export function Generator({ kind, label, placeholder, buttonLabel, source, optio
         <Field label={label || t('studio.inputLabel')} htmlFor={inputId}>
           <Input id={inputId} value={topic} onChange={(e) => setTopic(e.target.value)} placeholder={placeholder} maxLength={200} enterKeyHint="go" />
         </Field>
+        <WriteIn value={writeLang} onChange={setWriteLang} />
         <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" variant="success" loading={gen.isPending} disabled={needsTopic}>
             {items.length ? <RefreshCw className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}

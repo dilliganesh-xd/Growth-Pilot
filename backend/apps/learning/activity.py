@@ -8,7 +8,7 @@ from apps.core.models import Event
 
 ACTIVE_EVENTS = [
     "interview_completed", "challenge_day_completed", "lesson_completed", "content_saved",
-    "coach_message", "ai_generate", "checkin_completed",
+    "coach_message", "ai_generate", "checkin_completed", "plan_task_completed", "week_action_done",
 ]
 
 
@@ -94,4 +94,6 @@ def weekly_report(user, number):
         "areas": end_snap.areas if end_snap else {},
         "areas_start": start_snap.areas if start_snap else {},
         "current_score": score_payload(biz),
+        "numbers": next(({"enquiries": r.enquiries, "sales": r.sales, "repeat_customers": r.repeat_customers}
+                         for r in user.week_results.filter(created_at__range=(s_dt, e_dt))), None),
     }

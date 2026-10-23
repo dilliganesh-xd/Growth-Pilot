@@ -41,6 +41,8 @@ api = [
     path("learn/<slug:slug>", learning.lesson_detail),
     path("learn/<slug:slug>/progress", learning.lesson_progress),
     path("path", learning.learning_path),
+    path("week", learning.week),
+    path("week/done", learning.week_done),
     path("challenge/<int:day>", learning.challenge_day),
     path("challenge/<int:day>/done", learning.challenge_day_done),
     path("content", learning.content),
@@ -52,11 +54,13 @@ api = [
     path("checkout/failed", billing.payment_failed),
     path("billing", billing.billing),
     path("billing/refund", billing.request_refund),
+    path("billing/subscription/cancel", billing.cancel_subscription),
     path("webhooks/razorpay", billing.webhook),
 
     path("coach", coach.coach),
     path("coach/send", coach.send),
     path("ai/generate", coach.generate),
+    path("ai/photo", coach.photo),
     path("ai/quota", coach.quotas),
 ]
 

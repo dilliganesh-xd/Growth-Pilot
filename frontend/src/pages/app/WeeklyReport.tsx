@@ -125,6 +125,19 @@ export default function WeeklyReport() {
               <StatTile tone="rose" icon={<PChatsCircle weight="fill" className={ic} />} label={t('weekly.coach')} value={data.coach_questions} />
             </div>
           )}
+          {data.numbers && (
+            <Card className="mt-3 p-5">
+              <p className="text-sm font-bold text-fg">{t('week.numbersTitle')}</p>
+              <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                {([['week.enquiries', data.numbers.enquiries], ['week.sales', data.numbers.sales], ['week.repeat', data.numbers.repeat_customers]] as const).map(([k, v]) => (
+                  <div key={k} className="rounded-2xl bg-surface-2 p-3">
+                    <p className="font-display text-2xl font-extrabold text-fg">{v ?? '–'}</p>
+                    <p className="text-xs leading-tight text-muted">{t(k)}</p>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
         </section>
 
         {/* Section 2: score */}

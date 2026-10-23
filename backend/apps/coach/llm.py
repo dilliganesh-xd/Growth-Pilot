@@ -86,7 +86,42 @@ def generate(user, kind, topic, language):
     except json.JSONDecodeError:
         log.warning("generate returned non-JSON for kind=%s", kind)
         return []
-    return [{"label": str(i.get("label", ""))[:40], "text": str(i.get("text", ""))} for i in items if i.get("text")]
+    return _clean_items(items)
+
+
+def _clean_items(items):
+    return [{"label": str(i.get("label", ""))[:40], "text": str(i.get("text", "")), "photo": str(i.get("photo", ""))[:300]}
+            for i in items if i.get("text")]
+
+
+PHOTO_TYPES = {"image/jpeg", "image/png", "image/webp"}
+
+
+def photo_week(user, image_b64, media_type, note, language):
+    """One product photo -> a week of marketing: caption, WhatsApp reply, weekend offer, Reel idea."""
+    if use_mock():
+        limits.record(user, "generate", "mock", 0, 0)
+        return mock.generate("photo", note, language, user)
+    task = GENERATE_TASKS["photo"].format(topic=note or "the product in the photo",
+                                          topic_suffix=f" The owner says: {note}." if note else "")
+    msg = _client().messages.create(
+        model=settings.LLM_SMALL_MODEL,
+        max_tokens=2000,
+        output_config={"effort": "low", "format": {"type": "json_schema", "schema": GENERATE_SCHEMA}},
+        system=GENERATE_SYSTEM.format(language=LANG_NAMES.get(language, "English"), context=business_context(user)),
+        messages=[{"role": "user", "content": [
+            {"type": "image", "source": {"type": "base64", "media_type": media_type, "data": image_b64}},
+            {"type": "text", "text": task},
+        ]}],
+    )
+    limits.record(user, "generate", settings.LLM_SMALL_MODEL, msg.usage.input_tokens, msg.usage.output_tokens)
+    if msg.stop_reason == "refusal":
+        return []
+    try:
+        return _clean_items(json.loads(_text_of(msg)).get("items", []))
+    except json.JSONDecodeError:
+        log.warning("photo_week returned non-JSON")
+        return []
 
 
 # --- Interview follow-up (small model) --------------------------------------

@@ -16,8 +16,8 @@ from apps.core.api import AppError
 from apps.core.i18n import tr, tr_lines
 from apps.core.models import SiteConfig, track
 
-from .access import active_entitlement, tier
-from .models import Entitlement, Order, Plan, RefundRequest
+from .access import active_entitlement, has_tier, tier
+from .models import Entitlement, Order, Plan, RefundRequest, Subscription
 
 log = logging.getLogger("ingage")
 
@@ -31,8 +31,20 @@ def _rzp():
     return razorpay.Client(auth=(settings.RAZORPAY_KEY_ID, settings.RAZORPAY_KEY_SECRET))
 
 
+def live_subscription(user):
+    """The owner's monthly/yearly plan that is still running (it may be set to end at the period end)."""
+    return user.subscriptions.filter(status__in=["active", "halted"]).select_related("plan").first()
+
+
 def plans_for(user):
-    return list(Plan.objects.filter(active=True))
+    """The challenge is a one-time first step: once bought, owners are offered Growth only.
+    Owners already on a running Growth subscription are not offered another one."""
+    if live_subscription(user):
+        return []
+    qs = Plan.objects.filter(active=True)
+    if user.entitlements.filter(plan__billing="once", tier="sprint").exists() or has_tier(user, "growth"):
+        qs = qs.exclude(billing="once", tier="sprint")
+    return list(qs)
 
 
 def plan_row(p):
@@ -40,7 +52,7 @@ def plan_row(p):
         "code": p.code, "tier": p.tier, "name": tr(p, "name"), "tagline": tr(p, "tagline"),
         "features": tr_lines(p, "features"), "badge": tr(p, "badge") if p.badge_en else None,
         "price_inr": p.price_inr, "compare_at_inr": p.compare_at_inr, "duration_days": p.duration_days,
-        "per_day_inr": p.per_day_inr, "is_default": p.is_default,
+        "per_day_inr": p.per_day_inr, "per_month_inr": p.per_month_inr, "billing": p.billing, "is_default": p.is_default,
     }
 
 
@@ -87,13 +99,15 @@ def checkout(request):
     plan = next((p for p in plans_for(user) if p.code == request.data.get("plan")), None)
     if plan is None:
         raise AppError("plan_unavailable", "This plan is not available.")
-    order = Order.objects.create(user=user, plan=plan, amount_inr=plan.price_inr, arm=user.arm,
-                                 provider="mock" if mock_mode() else "razorpay")
+    provider = "mock" if mock_mode() else "razorpay"
+    if plan.recurring:
+        return _start_subscription(user, plan, provider)
+    order = Order.objects.create(user=user, plan=plan, amount_inr=plan.price_inr, arm=user.arm, provider=provider)
     track("checkout_started", user, plan=plan.code, amount=plan.price_inr)
     if mock_mode():
         order.provider_order_id = f"mock_{order.pk}"
         order.save(update_fields=["provider_order_id"])
-        return Response({"order_id": order.pk, "mode": "mock", "amount_inr": plan.price_inr})
+        return Response({"order_id": order.pk, "mode": "mock", "amount_inr": plan.price_inr, "recurring": False})
     try:
         rzp_order = _rzp().order.create({
             "amount": plan.price_inr * 100, "currency": "INR", "receipt": f"ingage-{order.pk}",
@@ -108,7 +122,38 @@ def checkout(request):
     order.save(update_fields=["provider_order_id"])
     return Response({
         "order_id": order.pk, "mode": "razorpay", "amount_inr": plan.price_inr,
-        "key_id": settings.RAZORPAY_KEY_ID, "razorpay_order_id": rzp_order["id"],
+        "key_id": settings.RAZORPAY_KEY_ID, "razorpay_order_id": rzp_order["id"], "recurring": False,
+        "prefill": {"name": user.name, "contact": f"+91{user.phone}"},
+    })
+
+
+def _start_subscription(user, plan, provider):
+    """Monthly/yearly: a Razorpay subscription (UPI autopay or card mandate). The first charge is the first order."""
+    sub = Subscription.objects.create(user=user, plan=plan, provider=provider)
+    order = Order.objects.create(user=user, plan=plan, subscription=sub, amount_inr=plan.price_inr, arm=user.arm, provider=provider)
+    track("checkout_started", user, plan=plan.code, amount=plan.price_inr)
+    if provider == "mock":
+        sub.provider_subscription_id = f"mock_sub_{sub.pk}"
+        sub.save(update_fields=["provider_subscription_id"])
+        return Response({"order_id": order.pk, "mode": "mock", "amount_inr": plan.price_inr, "recurring": True})
+    if not plan.razorpay_plan_id:
+        raise AppError("plan_not_ready", "This plan is not ready for payment yet. Please try again later.", status_code=503)
+    try:
+        rzp_sub = _rzp().subscription.create({
+            "plan_id": plan.razorpay_plan_id, "customer_notify": 1,
+            "total_count": 120 if plan.billing == "monthly" else 10,
+            "notes": {"subscription": str(sub.pk), "plan": plan.code},
+        })
+    except Exception as exc:  # noqa: BLE001
+        log.exception("razorpay subscription create failed")
+        order.status = "failed"
+        order.save(update_fields=["status"])
+        raise AppError("payment_unavailable", "Payments are not working right now. Please try again.", status_code=502) from exc
+    sub.provider_subscription_id = rzp_sub["id"]
+    sub.save(update_fields=["provider_subscription_id"])
+    return Response({
+        "order_id": order.pk, "mode": "razorpay", "amount_inr": plan.price_inr, "recurring": True,
+        "key_id": settings.RAZORPAY_KEY_ID, "razorpay_subscription_id": rzp_sub["id"],
         "prefill": {"name": user.name, "contact": f"+91{user.phone}"},
     })
 
@@ -124,11 +169,19 @@ def fulfil(order, payment_id=""):
         order.provider_payment_id = payment_id or order.provider_payment_id
         order.save()
         if order.user_id:
-            # A new plan starts when the current one of the same or lower tier ends.
+            # A renewal continues straight on from the period already paid for.
             start = timezone.now()
-            Entitlement.objects.create(
-                user_id=order.user_id, plan=order.plan, order=order, tier=order.plan.tier,
-                starts_at=start, ends_at=start + timezone.timedelta(days=order.plan.duration_days))
+            sub = order.subscription
+            if sub and sub.current_end and sub.current_end > start:
+                start = sub.current_end
+            ends = start + timezone.timedelta(days=order.plan.duration_days)
+            Entitlement.objects.create(user_id=order.user_id, plan=order.plan, order=order, tier=order.plan.tier,
+                                       starts_at=start, ends_at=ends)
+            if sub:
+                sub.current_end = ends
+                if sub.status in ("created", "halted"):
+                    sub.status = "active"
+                sub.save(update_fields=["current_end", "status"])
     if order.user:
         track("payment_success", order.user, plan=order.plan.code, amount=order.amount_inr)
     return order
@@ -148,6 +201,13 @@ def verify(request):
     if order.provider == "mock":
         if not mock_mode():
             raise AppError("bad_payment", "Payment could not be verified.")
+    elif order.subscription_id:
+        # Razorpay signs subscription payments as payment_id|subscription_id.
+        sub_id = order.subscription.provider_subscription_id
+        if request.data.get("razorpay_subscription_id") != sub_id or not _verify_signature(
+                request.data.get("razorpay_payment_id"), sub_id, request.data.get("razorpay_signature")):
+            track("payment_failed", request.user, reason="signature")
+            raise AppError("bad_payment", "Payment could not be verified. If money was taken, it will be refunded.")
     else:
         if request.data.get("razorpay_order_id") != order.provider_order_id or not _verify_signature(
                 order.provider_order_id, request.data.get("razorpay_payment_id"), request.data.get("razorpay_signature")):
@@ -174,12 +234,71 @@ def webhook(request):
     if not hmac.compare_digest(expected, sig):
         return HttpResponse(status=400)
     event = json.loads(request.body)
-    if event.get("event") in ("payment.captured", "order.paid"):
-        pay = event["payload"]["payment"]["entity"]
-        order = Order.objects.filter(provider_order_id=pay.get("order_id")).first()
+    name = event.get("event", "")
+    payload = event.get("payload", {})
+    if name in ("payment.captured", "order.paid"):
+        pay = payload["payment"]["entity"]
+        order = Order.objects.filter(provider_order_id=pay.get("order_id")).first() if pay.get("order_id") else None
         if order:
             fulfil(order, pay.get("id", ""))
+    elif name.startswith("subscription."):
+        rzp_sub = payload.get("subscription", {}).get("entity", {})
+        sub = Subscription.objects.filter(provider_subscription_id=rzp_sub.get("id")).select_related("plan").first()
+        if sub:
+            _subscription_event(sub, name, payload.get("payment", {}).get("entity", {}))
     return HttpResponse(status=200)
+
+
+def _subscription_event(sub, name, pay):
+    if name == "subscription.charged" and pay.get("id"):
+        if Order.objects.filter(provider_payment_id=pay["id"]).exists():
+            return  # already recorded (first payment, verified in the browser)
+        # The first charge's order may still be waiting; otherwise this is a renewal.
+        order = sub.orders.filter(status="created").first() or Order.objects.create(
+            user=sub.user, plan=sub.plan, subscription=sub, amount_inr=sub.plan.price_inr,
+            arm=sub.user.arm if sub.user else "", provider=sub.provider)
+        fulfil(order, pay["id"])
+    elif name in ("subscription.halted", "subscription.pending"):
+        sub.status = "halted"
+        sub.save(update_fields=["status"])
+    elif name in ("subscription.cancelled", "subscription.completed"):
+        sub.status = "cancelled" if name.endswith("cancelled") else "completed"
+        sub.save(update_fields=["status"])
+
+
+def renew_mock(sub):
+    """Test mode only: what UPI autopay does at the end of each period."""
+    order = Order.objects.create(user=sub.user, plan=sub.plan, subscription=sub, amount_inr=sub.plan.price_inr,
+                                 arm=sub.user.arm if sub.user else "", provider="mock")
+    return fulfil(order, f"mock_renewal_{order.pk}")
+
+
+def subscription_row(sub):
+    if sub is None:
+        return None
+    return {
+        "plan": tr(sub.plan, "name"), "code": sub.plan.code, "billing": sub.plan.billing, "price_inr": sub.plan.price_inr,
+        "status": sub.status, "current_end": sub.current_end, "cancel_at_period_end": sub.cancel_at_period_end,
+    }
+
+
+@api_view(["POST"])
+def cancel_subscription(request):
+    """Stops renewal. The owner keeps access until the end of the period they paid for."""
+    sub = live_subscription(request.user)
+    if sub is None:
+        raise AppError("no_subscription", "You don't have a plan that renews.", status_code=404)
+    if not sub.cancel_at_period_end:
+        if sub.provider == "razorpay" and sub.provider_subscription_id:
+            try:
+                _rzp().subscription.cancel(sub.provider_subscription_id, {"cancel_at_cycle_end": 1})
+            except Exception as exc:  # noqa: BLE001
+                log.exception("razorpay subscription cancel failed")
+                raise AppError("cancel_failed", "We could not cancel right now. Please try again.", status_code=502) from exc
+        sub.cancel_at_period_end = True
+        sub.save(update_fields=["cancel_at_period_end"])
+        track("subscription_cancelled", request.user, plan=sub.plan.code)
+    return Response({"subscription": subscription_row(sub)})
 
 
 @api_view(["GET"])
@@ -200,6 +319,7 @@ def billing(request):
         "current": {"plan": tr(ent.plan, "name"), "tier": ent.tier, "ends_at": ent.ends_at} if ent else None,
         "orders": orders,
         "refund_days": window,
+        "subscription": subscription_row(live_subscription(user)),
     })
 
 
@@ -225,6 +345,13 @@ def approve_refund(rr, staff_user):
     order.status = "refunded"
     order.save()
     Entitlement.objects.filter(order=order).update(revoked=True)
+    sub = order.subscription
+    if sub and sub.status in ("active", "halted", "created"):
+        # Refunding a subscription payment also stops it renewing.
+        if sub.provider == "razorpay" and sub.provider_subscription_id:
+            _rzp().subscription.cancel(sub.provider_subscription_id, {"cancel_at_cycle_end": 0})
+        sub.status = "cancelled"
+        sub.save(update_fields=["status"])
     rr.status = "approved"
     rr.decided_at = timezone.now()
     rr.decided_by = staff_user

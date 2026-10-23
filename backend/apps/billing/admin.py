@@ -1,19 +1,28 @@
 from django.contrib import admin, messages
 from modeltranslation.admin import TranslationAdmin
 
-from .models import Entitlement, Order, Plan, RefundRequest
+from .models import Entitlement, Order, Plan, RefundRequest, Subscription
 from .views import approve_refund
 
 
 @admin.register(Plan)
 class PlanAdmin(TranslationAdmin):
-    list_display = ("name", "code", "tier", "price_inr", "duration_days", "is_default", "show_to", "active", "order")
-    list_editable = ("price_inr", "is_default", "show_to", "active", "order")
+    list_display = ("name", "code", "tier", "billing", "price_inr", "duration_days", "is_default", "active", "order")
+    list_editable = ("price_inr", "is_default", "active", "order")
+    exclude = ("show_to",)
+
+
+@admin.register(Subscription)
+class SubscriptionAdmin(admin.ModelAdmin):
+    list_display = ("user", "plan", "status", "current_end", "cancel_at_period_end", "provider", "created_at")
+    list_filter = ("status", "plan", "provider", "cancel_at_period_end")
+    search_fields = ("user__phone", "provider_subscription_id")
+    readonly_fields = [f.name for f in Subscription._meta.fields]
 
 
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
-    list_display = ("id", "user", "plan", "amount_inr", "status", "arm", "provider", "paid_at")
+    list_display = ("id", "user", "plan", "amount_inr", "status", "subscription", "provider", "paid_at")
     list_filter = ("status", "plan", "arm", "provider")
     search_fields = ("user__phone", "provider_order_id", "provider_payment_id")
     readonly_fields = [f.name for f in Order._meta.fields]

@@ -1,4 +1,4 @@
-import { BookOpenText as PBookOpenText, Confetti as PConfetti, Lock as PLock, Sun as PSun } from '@phosphor-icons/react'
+import { BookOpenText as PBookOpenText, CalendarCheck as PCalendarCheck, Confetti as PConfetti, Lock as PLock, Sun as PSun } from '@phosphor-icons/react'
 import { ArrowRight, Check, ChevronRight, Clock, Lock } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { ErrorState, PageHeader } from '@/components/layout'
@@ -101,6 +101,17 @@ export default function Path() {
           </ol>
         </section>
       ))}
+
+      <Link to="/app/week" className="group mt-8 block">
+        <Card className="flex items-center gap-4 border-primary/25 p-5 transition-shadow group-hover:shadow-pop">
+          <IconTile icon={PCalendarCheck} tone="brand" size="lg" />
+          <div className="min-w-0 flex-1">
+            <h3 className="font-bold">{t('path.afterTitle')}</h3>
+            <p className="text-sm text-muted">{t('path.afterBody')}</p>
+          </div>
+          <ChevronRight className="h-5 w-5 text-muted" />
+        </Card>
+      </Link>
     </div>
   )
 }

@@ -17,7 +17,7 @@ import { useMe } from '@/lib/queries'
 import { AREA_KEYS } from '@/lib/types'
 import { cn, jumpTo } from '@/lib/utils'
 import {
-  Camera as PCamera, Clock as PClock, Coffee as PCoffee, Diamond as PDiamond, Dress as PDress, HandHeart as PHandHeart,
+  BookOpenText as PBookOpenText, CalendarCheck as PCalendarCheck, Camera as PCamera, Clock as PClock, Coffee as PCoffee, Diamond as PDiamond, Dress as PDress, HandHeart as PHandHeart,
   Lightning as PLightning, ListChecks as PListChecks, Scissors as PScissors, ShieldCheck as PShieldCheck,
   Sparkle as PSparkle, SquaresFour as PSquaresFour, Storefront as PStorefront, TShirt as PTShirt,
   Translate as PTranslate, TrendUp as PTrendUp, Wallet as PWallet,
@@ -488,7 +488,7 @@ export default function Landing() {
   const cta = useCta()
   const how = tl<{ t: string; b: string }[]>('landing.how')
   const why = tl<{ t: string; b: string }[]>('landing.why')
-  const howIcons = [PListChecks, PTrendUp, PLightning]
+  const howIcons = [PBookOpenText, PLightning, PCalendarCheck, PTrendUp]
   const whyIcons = [PStorefront, PShieldCheck, PTranslate, PHandHeart]
 
   return (
@@ -521,8 +521,8 @@ export default function Landing() {
       {/* 02 — How it works */}
       <section id="how" className="relative scroll-mt-24 overflow-hidden border-y border-line bg-surface/40 py-20 sm:py-32">
         <div className="mx-auto max-w-6xl px-4">
-          <SectionHead n={2} label={t('landing.navHow')} title={t('landing.howTitle')} accentWords={3} />
-          <Stagger className="mt-14 grid gap-3 sm:gap-4 md:grid-cols-3" gap={0.1}>
+          <SectionHead n={2} label={t('landing.navHow')} title={t('landing.howTitle')} accentWords={2} />
+          <Stagger className="mt-14 grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4" gap={0.1}>
             {how.map((s, i) => {
               const Icon = howIcons[i]
               return (

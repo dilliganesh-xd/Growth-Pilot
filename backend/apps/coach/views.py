@@ -111,6 +111,31 @@ def generate(request):
     return Response({"items": items, "quota": limits.quota(user, "generate")})
 
 
+@api_view(["POST"])
+def photo(request):
+    """One product photo -> a week of marketing. The photo is read by the AI and not stored."""
+    user = request.user
+    require_plan(user)
+    data_url = str(request.data.get("image") or "")
+    head, _, b64 = data_url.partition(",")
+    media_type = head.removeprefix("data:").removesuffix(";base64")
+    if media_type not in llm.PHOTO_TYPES or not b64:
+        raise AppError("bad_photo", "Please choose a JPG, PNG or WEBP photo.")
+    if len(b64) * 3 // 4 > 3_000_000:
+        raise AppError("photo_too_big", "This photo is too big. Please choose a smaller one.")
+    q = limits.quota(user, "generate")
+    if q["left"] <= 0:
+        raise AppError("limit_reached", "You have used today's AI drafts. They reset at midnight.", status_code=429, quota=q)
+    note = (request.data.get("note") or "").strip()[:120]
+    try:
+        items = llm.photo_week(user, b64, media_type, note, request.data.get("language") or user.language)
+    except Exception as exc:  # noqa: BLE001
+        log.exception("photo_week failed")
+        raise AppError("ai_unavailable", "The AI helper is busy. Please try again.", status_code=503) from exc
+    track("ai_generate", user, kind="photo")
+    return Response({"items": items, "quota": limits.quota(user, "generate")})
+
+
 @api_view(["GET"])
 def quotas(request):
     require_plan(request.user)

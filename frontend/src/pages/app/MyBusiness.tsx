@@ -95,6 +95,36 @@ function MemoryCard() {
   )
 }
 
+/** Stops renewal. Access stays until the end of the period already paid for. */
+function CancelSubscription() {
+  const { t } = useT()
+  const qc = useQueryClient()
+  const errText = useErrorText()
+  const [open, setOpen] = useState(false)
+  const cancel = useMutation({
+    mutationFn: () => api.post('billing/subscription/cancel'),
+    onSuccess: () => {
+      toast.success(t('me.cancelDone'))
+      setOpen(false)
+      qc.invalidateQueries({ queryKey: ['billing'] })
+    },
+    onError: (e) => toast.error(errText(e)),
+  })
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="mt-2 h-9 text-sm font-semibold text-muted underline-offset-4 hover:text-danger hover:underline">
+        {t('me.cancel')}
+      </button>
+      <Sheet open={open} onOpenChange={setOpen} title={t('me.cancelTitle')} description={t('me.cancelBody')}>
+        <div className="grid gap-2">
+          <Button block variant="secondary" onClick={() => setOpen(false)}>{t('me.cancelKeep')}</Button>
+          <Button block variant="ghost" className="text-danger" loading={cancel.isPending} onClick={() => cancel.mutate()}>{t('me.cancelConfirm')}</Button>
+        </div>
+      </Sheet>
+    </>
+  )
+}
+
 function PlanCard() {
   const { t, pick, lang } = useT()
   const qc = useQueryClient()
@@ -114,6 +144,7 @@ function PlanCard() {
   })
   if (!data) return <Skeleton className="h-40" />
   const fmt = (d: string) => new Date(d).toLocaleDateString(lang === 'en' ? 'en-IN' : `${lang}-IN`, { day: 'numeric', month: 'short', year: 'numeric' })
+  const sub = data.subscription
 
   return (
     <Card className="p-5 sm:p-6">
@@ -121,10 +152,15 @@ function PlanCard() {
       <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-surface-2 p-4">
         <div>
           <p className="font-bold text-fg">{data.current ? pick(data.current.plan) : t('me.freePlan')}</p>
-          {data.current && <p className="text-sm text-muted">{t('me.endsOn', { date: fmt(data.current.ends_at) })}</p>}
+          {sub?.current_end ? (
+            <p className="text-sm text-muted">
+              {sub.cancel_at_period_end ? t('me.subEnds', { date: fmt(sub.current_end) }) : t('me.subRenews', { date: fmt(sub.current_end), price: sub.price_inr })}
+            </p>
+          ) : data.current && <p className="text-sm text-muted">{t('me.endsOn', { date: fmt(data.current.ends_at) })}</p>}
         </div>
         {data.tier !== 'growth' && <ButtonLink to="/plans" size="sm">{t('me.upgrade')}</ButtonLink>}
       </div>
+      {sub && !sub.cancel_at_period_end && <CancelSubscription />}
       {data.orders.length > 0 && (
         <>
           <h3 className="mt-5 text-sm font-bold uppercase tracking-wide text-muted">{t('me.payments')}</h3>
@@ -145,7 +181,7 @@ function PlanCard() {
           </ul>
         </>
       )}
-      <p className="mt-3 text-xs text-muted">{t('plans.noAutoRenew')} {t('me.refundWindow', { n: data.refund_days })}</p>
+      <p className="mt-3 text-xs text-muted">{sub ? t('me.renewNote') : ''} {t('me.refundWindow', { n: data.refund_days })}</p>
       <Sheet open={refundFor !== null} onOpenChange={(o) => !o && setRefundFor(null)} title={t('me.refund')} description={t('plans.moneyBackBody')}>
         <div className="space-y-3">
           <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('me.refundReason')} aria-label={t('me.refundReason')} maxLength={300} />

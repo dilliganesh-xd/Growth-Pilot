@@ -43,6 +43,11 @@ function TodayCard({ data }: { data: HomeData }) {
     body = t('path.upgradeBody')
     cta = { to: '/plans', label: t('home.unlockCta') }
     Icon = PConfetti
+  } else if (today.kind === 'week') {
+    title = t('week.homeTitle', { n: today.done, total: today.total })
+    body = today.next ? t('week.homeNext', { title: pick(today.next.title) }) : t('week.allDone')
+    cta = { to: '/app/week', label: t('week.open') }
+    Icon = PCalendarCheck
   } else if (today.focus) {
     title = pick(today.focus.title)
     body = pick(today.focus.body)

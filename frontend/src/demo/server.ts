@@ -20,14 +20,16 @@ const C = raw as any
 const AREA_KEYS = ['online_presence', 'social_media', 'customer_followup', 'offers_promotions', 'repeat_business', 'ai_usage']
 const TIER_RANK: Record<Tier, number> = { free: 0, sprint: 1, growth: 2 }
 const DEFAULT_AREA_SCORE = 30
-const ACTIVE_EVENTS = ['interview_completed', 'challenge_day_completed', 'lesson_completed', 'content_saved', 'coach_message', 'ai_generate', 'checkin_completed']
+const ACTIVE_EVENTS = ['interview_completed', 'challenge_day_completed', 'lesson_completed', 'content_saved', 'coach_message', 'ai_generate', 'checkin_completed', 'plan_task_completed', 'week_action_done']
 const DAY = 86_400_000
 const KEY = 'ingage.demo.v1'
 
 // --- State --------------------------------------------------------------------
 
 interface Ent { plan: string; tier: Tier; starts_at: string; ends_at: string; revoked: boolean; order_id: number }
-interface Order { id: number; plan: string; amount_inr: number; status: 'created' | 'paid' | 'refunded'; paid_at: string | null; refund: { status: string; reason: string } | null }
+interface Order { id: number; plan: string; amount_inr: number; status: 'created' | 'paid' | 'refunded'; paid_at: string | null; refund: { status: string; reason: string } | null; sub?: boolean }
+interface Sub { plan: string; status: 'created' | 'active' | 'cancelled'; current_end: string | null; cancel_at_period_end: boolean }
+type Numbers = { enquiries: number | null; sales: number | null; repeat_customers: number | null }
 interface State {
   nextId: number
   user: { id: number; phone: string; name: string; language: Lang; date_joined: string } | null
@@ -43,6 +45,9 @@ interface State {
   content: { id: number; kind: string; label: string; text: string; source: string; planned_for: string | null; done: boolean; created_at: string }[]
   messages: { id: number; role: 'user' | 'assistant'; content: string; created_at: string }[]
   usage: { feature: string; at: string }[]
+  sub: Sub | null
+  weeks: Record<string, any[]>
+  results: Record<string, Numbers>
 }
 
 const EDITABLE_FIELDS = ['shop_name', 'city', 'products', 'customers', 'price_range', 'best_sellers', 'slow_movers', 'channels', 'posting_frequency', 'brand_voice', 'goal', 'notes']
@@ -52,6 +57,7 @@ function fresh(): State {
     nextId: 1, user: null, loggedIn: false, otp: null,
     biz: { answers: {}, followup_question: '', notes: '', fields: Object.fromEntries(EDITABLE_FIELDS.map((f) => [f, ''])), segment: null, completed_at: null },
     scores: [], ents: [], orders: [], events: [], lessons: {}, run: null, content: [], messages: [], usage: [],
+    sub: null, weeks: {}, results: {},
   }
 }
 
@@ -408,6 +414,7 @@ function weeklyReport(n: number) {
     coach_questions: S.usage.filter((u) => u.feature === 'coach' && inWeek(u.at)).length,
     score_start: startSnap?.overall ?? null, score_end: endSnap?.overall ?? null,
     areas: endSnap?.areas ?? {}, areas_start: startSnap?.areas ?? {}, current_score: scorePayload(),
+    numbers: Object.entries(S.results).find(([wk]) => wk >= localDate(start) && wk <= localDate(end))?.[1] ?? null,
   }
 }
 
@@ -570,6 +577,10 @@ on('checkin', (m, b) => {
   }
   fillProfile()
   snapshot('checkin')
+  if (b.numbers && typeof b.numbers === 'object') {
+    const num = (v: unknown) => (v === '' || v == null || Number.isNaN(Number(v)) ? null : Math.max(0, Math.min(Number(v), 100000)))
+    S.results[monday()] = { enquiries: num(b.numbers.enquiries), sales: num(b.numbers.sales), repeat_customers: num(b.numbers.repeat_customers) }
+  }
   track('checkin_completed')
   return scorePayload()
 })
@@ -594,6 +605,10 @@ on('home', () => {
   if (cur?.status === 'open') today = { kind: 'day', day: cur.day, week: cur.week, title: cur.title, minutes: cur.minutes, lesson: cur.lesson }
   else if (cur?.status === 'tomorrow') today = { kind: 'tomorrow', day: cur.day, title: cur.title }
   else if (p.week1_done && !p.growth) today = { kind: 'upgrade' }
+  else if (!weekAvailability()) {
+    const w = weekPayload()
+    today = { kind: 'week', done: w.done_count, total: w.total, next: w.items.find((i: any) => !i.done) ?? null }
+  }
   else today = { kind: 'focus', focus: focus[0] ?? null }
   return {
     streak: streak(), weeks_available: weeksAvailable(), name: S.user!.name.split(' ')[0], tier: tier(), today,
@@ -686,6 +701,112 @@ on('challenge/(\\d+)/done', (_m, b, _q, [dayS]) => {
 
 const KINDS = ['posts', 'caption', 'offer', 'followup', 'replies', 'reel', 'description', 'complaint', 'profile', 'plan']
 
+// --- Run and Improve: after the 4-week path, a fresh plan every week (same rules as apps/learning/weekly.py) ---
+
+const MONTHS: Record<string, string[]> = {
+  en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  ta: ['ஜன', 'பிப்', 'மார்', 'ஏப்', 'மே', 'ஜூன்', 'ஜூலை', 'ஆக', 'செப்', 'அக்', 'நவ', 'டிச'],
+  hi: ['जन', 'फ़र', 'मार्च', 'अप्रै', 'मई', 'जून', 'जुला', 'अग', 'सित', 'अक्टू', 'नव', 'दिस'],
+}
+
+function monday(d = now()) {
+  const day = startOfDay(d)
+  return localDate(new Date(day.getTime() - ((day.getDay() + 6) % 7) * DAY))
+}
+
+function weekAvailability(): 'plan' | 'path' | null {
+  if (!hasTier('growth')) return 'plan'
+  return pathDays().every((d: any) => d.status === 'done') ? null : 'path'
+}
+
+const actionItem = (a: any) => ({ key: a.key, area: a.area, ai_kind: a.ai_kind, title: a.title, why: a.why, topic: null, done: false })
+
+function buildWeek(start: string) {
+  const recent = new Set(Object.entries(S.weeks).filter(([wk]) => wk < start).sort().slice(-2).flatMap(([, items]) => items.map((i: any) => i.key)))
+  const items: any[] = []
+  const used = new Set<string>()
+  const add = (a: any, allowRecent = false) => {
+    if (!a || used.has(a.key) || items.length >= 4 || (recent.has(a.key) && !allowRecent)) return false
+    items.push(actionItem(a))
+    used.add(a.key)
+    return true
+  }
+  const today = startOfDay(now()).getTime()
+  const fest = C.festivals.find((f: any) => {
+    const days = (new Date(`${f.date}T00:00:00`).getTime() - today) / DAY
+    return days >= 4 && days <= 21
+  })
+  if (fest) {
+    const d = new Date(`${fest.date}T00:00:00`)
+    const date = Object.fromEntries(Object.entries(MONTHS).map(([l, m]) => [l, `${d.getDate()} ${m[d.getMonth()]}`]))
+    const n = fest.name
+    items.push({
+      key: `festival-${fest.id}`, area: 'offers_promotions', ai_kind: 'offer', done: false, topic: fest.offer_topic,
+      title: { en: `Get ready for ${n.en}`, ta: `${n.ta}-க்கு தயாராகுங்கள்`, hi: `${n.hi} की तैयारी करें` },
+      why: { en: `${n.en} is on ${date.en}. Plan your offer and posts this week.`, ta: `${n.ta} ${date.ta} அன்று. இந்த வாரமே offer-ம் posts-ம் திட்டமிடுங்கள்.`, hi: `${n.hi} ${date.hi} को है। इस हफ्ते offer और posts तैयार करें।` },
+    })
+  }
+  const byKey = Object.fromEntries(C.actions.map((a: any) => [a.key, a]))
+  const res = Object.entries(S.results).sort().at(-1)?.[1]
+  const wanted: string[] = []
+  if (res) {
+    if (res.enquiries != null && res.enquiries < 5) wanted.push('reel-1', 'posts-3')
+    else if (res.enquiries && res.sales != null && res.sales / res.enquiries < 0.3) wanted.push('followup-5', 'reply-fast')
+    if (res.repeat_customers === 0) wanted.push('old-buyers')
+  }
+  wanted.forEach((k) => add(byKey[k]))
+  const areas = S.scores[0]?.areas ?? {}
+  for (const area of [...AREA_KEYS].sort((a, b) => (areas[a] ?? 0) - (areas[b] ?? 0))) C.actions.find((a: any) => a.area === area && add(a))
+  if (!items.some((i) => i.area === 'social_media') && byKey['posts-3']) {
+    if (items.length >= 4) used.delete(items.pop().key)
+    add(byKey['posts-3'], true)
+  }
+  C.actions.forEach((a: any) => add(a, true))
+  return items
+}
+
+function weekPayload() {
+  const reason = weekAvailability()
+  const wk = monday()
+  const numbers = S.results[wk] ?? null
+  const last = Object.entries(S.results).filter(([k]) => k !== wk).sort().at(-1)?.[1] ?? null
+  const base = { available: !reason, reason, numbers, last_numbers: last }
+  if (reason) return { ...base, week_start: wk, items: [], done_count: 0, total: 0 }
+  S.weeks[wk] ??= buildWeek(wk)
+  const items = S.weeks[wk]
+  const end = new Date(new Date(`${wk}T00:00:00`).getTime() + 6 * DAY)
+  return { ...base, week_start: wk, week_end: localDate(end), items, done_count: items.filter((i: any) => i.done).length, total: items.length }
+}
+
+on('week', () => {
+  requirePlan()
+  return weekPayload()
+})
+
+on('week/done', (_m, b) => {
+  requirePlan()
+  if (weekAvailability()) err(402, 'plan_required', 'Weekly plans start after your 4-week plan, on Growth.')
+  weekPayload()
+  const item = S.weeks[monday()].find((i: any) => i.key === b.key)
+  if (!item) err(404, 'not_found', "This step is not in this week's plan.")
+  const done = b.done ?? true
+  if (done && !item.done) track('week_action_done')
+  item.done = !!done
+  return weekPayload()
+})
+
+// One product photo -> a week of marketing. The demo cannot see the photo: it uses the template answers.
+on('ai/photo', (_m, b) => {
+  requirePlan()
+  if (!/^data:image\/(jpeg|png|webp);base64,/.test(String(b.image ?? ''))) err(400, 'bad_photo', 'Please choose a JPG, PNG or WEBP photo.')
+  const q = quota('generate')
+  if (q.left <= 0) err(429, 'limit_reached', "You have used today's AI drafts. They reset at midnight.", { quota: q })
+  const items = generateItems('photo', String(b.note ?? '').trim().slice(0, 120), b.language || lang())
+  S.usage.push({ feature: 'generate', at: iso() })
+  track('ai_generate')
+  return { items, quota: quota('generate') }
+})
+
 on('content', (m, b) => {
   requirePlan()
   if (m === 'POST') {
@@ -718,6 +839,14 @@ on('content/(\\d+)', (m, b, _q, [idS]) => {
   return item
 })
 
+const livePlan = () => (S.sub && S.sub.status === 'active' ? S.sub : null)
+
+function plansFor() {
+  if (livePlan()) return []
+  const skipChallenge = hasTier('growth') || S.ents.some((e) => e.tier === 'sprint' && C.plans.find((p: any) => p.code === e.plan)?.billing === 'once')
+  return C.plans.filter((p: any) => !(p.billing === 'once' && p.tier === 'sprint' && skipChallenge))
+}
+
 on('plans', () => {
   requireUser()
   const facts = (t: Tier) => ({
@@ -727,19 +856,21 @@ on('plans', () => {
   })
   track('paywall_viewed')
   return {
-    plans: C.plans, name: S.user!.name.split(' ')[0], score: S.scores[0]?.overall ?? null, tier: tier(), mode: 'mock',
+    plans: plansFor(), name: S.user!.name.split(' ')[0], score: S.scores[0]?.overall ?? null, tier: tier(), mode: 'mock',
     refund_days: C.refund_days, tiers: { sprint: facts('sprint'), growth: facts('growth') },
   }
 })
 
 on('checkout', (_m, b) => {
   requireUser()
-  const plan = C.plans.find((p: any) => p.code === b.plan)
+  const plan = plansFor().find((p: any) => p.code === b.plan)
   if (!plan) err(400, 'plan_unavailable', 'This plan is not available.')
-  const order: Order = { id: id(), plan: plan.code, amount_inr: plan.price_inr, status: 'created', paid_at: null, refund: null }
+  const recurring = plan.billing !== 'once'
+  const order: Order = { id: id(), plan: plan.code, amount_inr: plan.price_inr, status: 'created', paid_at: null, refund: null, sub: recurring }
   S.orders.push(order)
+  if (recurring) S.sub = { plan: plan.code, status: 'created', current_end: null, cancel_at_period_end: false }
   track('checkout_started')
-  return { order_id: order.id, mode: 'mock', amount_inr: plan.price_inr }
+  return { order_id: order.id, mode: 'mock', amount_inr: plan.price_inr, recurring }
 })
 
 on('checkout/verify', (_m, b) => {
@@ -751,11 +882,28 @@ on('checkout/verify', (_m, b) => {
     order.status = 'paid'
     order.paid_at = iso()
     const start = now()
-    S.ents.push({ plan: plan.code, tier: plan.tier, starts_at: iso(start), ends_at: iso(new Date(start.getTime() + plan.duration_days * DAY)), revoked: false, order_id: order.id })
+    const ends = new Date(start.getTime() + plan.duration_days * DAY)
+    S.ents.push({ plan: plan.code, tier: plan.tier, starts_at: iso(start), ends_at: iso(ends), revoked: false, order_id: order.id })
+    if (order.sub && S.sub) Object.assign(S.sub, { status: 'active', current_end: iso(ends) })
     track('payment_success')
   }
   return { paid: true, tier: tier(), plan: order.plan }
 })
+
+on('billing/subscription/cancel', () => {
+  requireUser()
+  const sub = livePlan()
+  if (!sub) err(404, 'no_subscription', "You don't have a plan that renews.")
+  sub.cancel_at_period_end = true
+  return { subscription: subRow() }
+})
+
+function subRow() {
+  const sub = livePlan()
+  if (!sub) return null
+  const plan = C.plans.find((p: any) => p.code === sub.plan)
+  return { plan: plan.name, code: plan.code, billing: plan.billing, price_inr: plan.price_inr, status: sub.status, current_end: sub.current_end, cancel_at_period_end: sub.cancel_at_period_end }
+}
 
 on('checkout/failed', () => ({ ok: true }))
 
@@ -771,6 +919,7 @@ on('billing', () => {
       refund_eligible: o.status === 'paid' && !!o.paid_at && daysBetween(new Date(o.paid_at), now()) < C.refund_days && !o.refund,
     })),
     refund_days: C.refund_days,
+    subscription: subRow(),
   }
 })
 
