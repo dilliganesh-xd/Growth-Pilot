@@ -317,7 +317,7 @@ const ta: Dict = {
       { v: '5 நிமி', l: 'இலவச Growth Report-க்கு' },
       { v: '6', l: 'வணிகப் பகுதிகளுக்கு மதிப்பெண்' },
       { v: '3', l: 'மொழிகள்: தமிழ், இந்தி, ஆங்கிலம்' },
-      { v: '₹149', l: 'முதல் திட்டங்கள், ஒருமுறை கட்டணம்' },
+      { v: '₹149', l: 'தொடங்க: 7 நாள் challenge' },
     ],
     seeHow: 'எப்படி வேலை செய்கிறது', newBadge: 'புதிது', builtFor: 'இவர்களுக்காக', reportShow: 'ஒரே report. உங்களுக்குத் தேவையான எல்லா பதில்களும்.',
     navAreas: 'ஆறு பகுதிகள்', reportReady: 'Growth Report தயார்', reportName: 'Growth Report', reportComplete: 'முடிந்தது',

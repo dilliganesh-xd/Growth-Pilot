@@ -209,7 +209,7 @@ function Hero({ cta }: { cta: ReturnType<typeof useCta> }) {
           <ButtonLink to={cta.to} size="xl" className="group w-full sm:w-auto">
             {t('landing.cta')} <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
           </ButtonLink>
-          <a href="#showcase" onClick={(e) => jumpTo(e, 'showcase')} className={cn(buttonStyles({ variant: 'glass', size: 'xl' }), 'hidden sm:inline-flex')}>
+          <a href="#how" onClick={(e) => jumpTo(e, 'how')} className={cn(buttonStyles({ variant: 'glass', size: 'xl' }), 'hidden sm:inline-flex')}>
             {t('ds.seeHow')}
           </a>
         </motion.div>
@@ -602,8 +602,6 @@ export default function Landing() {
     <div className="relative min-h-dvh overflow-x-clip bg-bg">
       <FloatingNav cta={cta} />
       <Hero cta={cta} />
-      <Showcase />
-      <GrowthTimeline />
       <RealVoices />
       <StatStrip />
 
@@ -648,6 +646,10 @@ export default function Landing() {
           </Stagger>
         </div>
       </section>
+
+      {/* The sample report, then what an owner gets and when */}
+      <Showcase />
+      <GrowthTimeline />
 
       {/* 03 — The report */}
       <section id="report" className="mx-auto grid max-w-6xl scroll-mt-24 items-center gap-14 px-4 py-20 sm:py-32 lg:grid-cols-[1fr_1.1fr]">

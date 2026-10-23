@@ -317,7 +317,7 @@ const hi: Dict = {
       { v: '5 मिनट', l: 'में आपकी मुफ़्त Growth Report' },
       { v: '6', l: 'बिज़नेस क्षेत्रों का score' },
       { v: '3', l: 'भाषाएँ: तमिल, हिंदी, अंग्रेज़ी' },
-      { v: '₹149', l: 'से plans, एक बार का भुगतान' },
+      { v: '₹149', l: 'से शुरू: 7 दिन का challenge' },
     ],
     seeHow: 'देखें कैसे काम करता है', newBadge: 'नया', builtFor: 'इनके लिए', reportShow: 'एक report. आपके हर सवाल का जवाब.',
     navAreas: 'छह क्षेत्र', reportReady: 'Growth Report तैयार', reportName: 'Growth Report', reportComplete: 'पूरा',

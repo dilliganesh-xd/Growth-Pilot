@@ -321,7 +321,7 @@ const en = {
       { v: '5 min', l: 'to get your free Growth Report' },
       { v: '6', l: 'parts of your business checked' },
       { v: '3', l: 'languages: Tamil, Hindi, English' },
-      { v: '₹149', l: 'plans start from, pay once' },
+      { v: '₹149', l: 'to start: the 7-day challenge' },
     ],
     seeHow: 'See how it works', newBadge: 'New', builtFor: 'Made for', reportShow: 'One report. All the answers you need.',
     navAreas: '6 areas', reportReady: 'Growth Report ready', reportName: 'Growth Report', reportComplete: 'Ready',
