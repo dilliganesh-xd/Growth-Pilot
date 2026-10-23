@@ -96,6 +96,7 @@ class QuizItem(models.Model):
 class ChallengeDay(models.Model):
     segment = models.ForeignKey(Segment, on_delete=models.CASCADE, related_name="challenge_days")
     day = models.PositiveSmallIntegerField()
+    week = models.PositiveSmallIntegerField(default=1, help_text="Week 1 is the 7-day challenge. Weeks 2-4 need the Growth plan.")
     minutes = models.PositiveSmallIntegerField(default=10)
     title = models.CharField(max_length=120)
     why = models.CharField(max_length=300)

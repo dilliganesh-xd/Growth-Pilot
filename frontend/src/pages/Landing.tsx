@@ -27,7 +27,7 @@ function useCta() {
   const { data: me } = useMe()
   if (me?.interview_completed) return { to: '/app', loggedIn: true }
   if (me) return { to: '/interview', loggedIn: true }
-  return { to: '/start', loggedIn: false }
+  return { to: '/interview', loggedIn: false }
 }
 
 const TYPES = [

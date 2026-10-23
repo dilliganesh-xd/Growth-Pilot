@@ -31,7 +31,7 @@ const en = {
     proof1: 'Made for small shops', proof2: 'Tamil, Hindi and English', proof3: 'Simple, honest advice',
     howTitle: 'Get a plan for your shop in 5 minutes',
     how: [
-      { t: 'Tell us about your shop', b: '13 quick questions. Just tap your answer.' },
+      { t: 'Tell us about your shop', b: '14 quick questions. Just tap your answer.' },
       { t: 'Get your Growth Score', b: 'See how your shop is doing in 6 areas.' },
       { t: 'Do one small thing a day', b: 'A 7-day plan. AI writes your posts, replies and offers.' },
     ],
@@ -65,6 +65,7 @@ const en = {
     footerTerms: 'Terms', footerPrivacy: 'Privacy', footerMade: 'Made in India for small shops',
   },
   start: {
+    reportTitle: 'Your report is ready', reportSub: 'Enter your mobile number to see it. We will send you a code. No password needed.',
     phoneTitle: "Let's get started", phoneSub: 'Enter your mobile number. We will send you a code. No password needed.',
     phoneLabel: 'Mobile number', sendCode: 'Send code', sending: 'Sending…',
     codeTitle: 'Enter the 6-digit code', codeSub: 'We sent it to +91 {{phone}}', changeNumber: 'Change number',
@@ -167,6 +168,16 @@ const en = {
     allDoneTitle: 'You finished the 7-day challenge!', allDoneBody: 'Your posts, replies and offer are saved for you. Keep going with the Growth plan.',
     nextDay: 'Go to Day {{day}}', back: 'All 7 days', lockedDay: 'Finish the days before this one first.',
     tomorrowNote: 'This day opens tomorrow. One step every day is the best way.',
+  },
+  plan: {
+    title: 'Weeks 2 to 4', sub: 'One small task a day, after your 7-day challenge.',
+    link: 'Weeks 2 to 4 tasks', weekLabel: 'Week {{n}}', taskN: 'Task {{n}}',
+    taskProgress: 'Week {{week}} · Task {{n}} of {{total}}', tasksDone: '{{n}} of {{total}} tasks done',
+    lockedTitle: 'Part of the Growth plan', lockedBody: 'Get 15 more daily tasks for weeks 2 to 4, with your AI helper.',
+    afterChallenge: 'Finish your 7-day challenge first. Then these tasks open one by one.',
+    back: 'All tasks', markDone: 'I finished this task', doneToast: 'Task done!', nextTask: 'Next task',
+    allDoneTitle: 'You finished all 4 weeks!', allDoneBody: 'Do your weekly check-in to see your new score.',
+    homeTitle: 'Week {{week}}: {{title}}', homeCta: 'Start task',
   },
   learn: {
     title: 'Your lessons', sub: '10 short lessons. Each one ends with something you can use in your shop.',
@@ -316,7 +327,7 @@ const en = {
     nextTitle: 'Next week', nextBody: 'Do one challenge day or one lesson every day.', nextCta: 'Go to today\'s task',
     weekDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
   },
-  streak: { days: '{{n}} days in a row', zero: 'Start today', today: 'Done for today', keep: 'Do one step today to keep it going' },
+  streak: { days: '{{n}} days in a row', one: '1 day in a row', zero: 'Start today', today: 'Done for today', keep: 'Do one step today to keep it going' },
   notFound: { title: 'Page not found', body: 'This page does not exist. Let\'s go back.', cta: 'Go home' },
   pwa: { title: 'Add to home screen', body: 'Open InGage AI with one tap, like an app.', install: 'Add', later: 'Later' },
 }

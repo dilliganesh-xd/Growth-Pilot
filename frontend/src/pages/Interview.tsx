@@ -17,6 +17,7 @@ import { Badge, ChoiceCard, IconTile, Input, Textarea } from '@/components/ui/pr
 import { OPTION_META, QuestionArt } from '@/components/onboarding-art'
 import { useT } from '@/i18n'
 import { api } from '@/lib/api'
+import { loadGuestAnswers, saveGuestAnswers } from '@/lib/onboarding'
 import { queryClient, useMe } from '@/lib/queries'
 import type { Question, Tr } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -156,8 +157,19 @@ export default function Interview() {
   const { t, pick } = useT()
   const errText = useErrorText()
   const nav = useNavigate()
-  const { data: me } = useMe()
-  const q = useQuery({ queryKey: ['interview'], queryFn: () => api.get<InterviewData>('interview'), staleTime: Infinity })
+  const { data: me, isLoading: meLoading } = useMe()
+  // Owners answer before signing up. Their answers stay on the phone until they verify their number.
+  const guest = !meLoading && !me
+  const q = useQuery({
+    queryKey: ['interview', guest ? 'guest' : 'me'],
+    queryFn: async (): Promise<InterviewData> => {
+      if (!guest) return api.get<InterviewData>('interview')
+      const r = await api.get<{ questions: Question[] }>('onboarding/questions')
+      return { questions: r.questions, answers: loadGuestAnswers(), followup: { question: '', answer: '' }, completed: false }
+    },
+    enabled: !meLoading,
+    staleTime: Infinity,
+  })
 
   const [answers, setAnswers] = useState<Record<string, Answer>>({})
   const [cursor, setCursor] = useState<number | null>(null)
@@ -183,6 +195,11 @@ export default function Interview() {
     if (q.data.followup.question) {
       setFollowupQ(q.data.followup.question)
       setFollowupDone(!!q.data.followup.answer || q.data.completed)
+    }
+    if (first === -1 && guest) {
+      // All answered on this phone already: the only step left is sign-up.
+      nav('/start?from=onboarding', { replace: true })
+      return
     }
     if (first === -1) {
       setCursor(q.data.questions.length)
@@ -213,7 +230,12 @@ export default function Interview() {
   useEffect(() => () => clearTimeout(advanceTimer.current), [])
 
   const save = useMutation({
-    mutationFn: (v: { key: string } & Answer) => api.post<{ reaction: Tr | null }>('interview/answer', v),
+    mutationFn: async (v: { key: string } & Answer): Promise<{ reaction: Tr | null }> => {
+      if (!guest) return api.post<{ reaction: Tr | null }>('interview/answer', v)
+      saveGuestAnswers({ ...loadGuestAnswers(), [v.key]: { values: v.values, text: v.text } })
+      const opts = questions.find((qq) => qq.key === v.key)?.options ?? []
+      return { reaction: opts.find((o) => v.values.includes(o.value) && o.reaction)?.reaction ?? null }
+    },
   })
 
   const askFollowup = useMutation({
@@ -246,7 +268,7 @@ export default function Interview() {
       const r = await save.mutateAsync(payload)
       const nextAnswers = { ...answers, [current.key]: { values, text: payload.text } }
       setAnswers(nextAnswers)
-      if (current.key === 'challenge' && !followupQ) {
+      if (current.key === 'challenge' && !followupQ && !guest) {
         // Ask the coach's follow-up right after the challenge question, in the background.
         askFollowup.mutate()
       }
@@ -267,6 +289,8 @@ export default function Interview() {
 
   function finishOrFollowup(nextAnswers: Record<string, Answer>) {
     if (questions.some((qq) => !nextAnswers[qq.key])) return
+    // Sign up now, just before the report. The follow-up question comes right after.
+    if (guest) return nav('/start?from=onboarding')
     if (!followupDone) {
       setPhase('followup')
       if (!followupQ && !askFollowup.isPending) askFollowup.mutate()
@@ -297,7 +321,7 @@ export default function Interview() {
     if (cursor > 0) setCursor(cursor - 1)
   }
 
-  if (q.isLoading || cursor === null) return <Shell><PageLoader /></Shell>
+  if (meLoading || q.isLoading || cursor === null) return <Shell><PageLoader /></Shell>
   if (q.isError) return <Shell><ErrorState onRetry={() => q.refetch()} /></Shell>
   if (q.data?.completed && phase !== 'analysing') return <Navigate to="/results" replace />
 

@@ -10,6 +10,7 @@ const Plans = lazy(() => import('./pages/Plans'))
 const Welcome = lazy(() => import('./pages/Welcome'))
 const Home = lazy(() => import('./pages/app/Home'))
 const Challenge = lazy(() => import('./pages/app/Challenge'))
+const PlanTasks = lazy(() => import('./pages/app/PlanTasks'))
 const ChallengeDay = lazy(() => import('./pages/app/ChallengeDay'))
 const Learn = lazy(() => import('./pages/app/Learn'))
 const Lesson = lazy(() => import('./pages/app/Lesson'))
@@ -30,7 +31,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/start" element={<Start />} />
-          <Route path="/interview" element={<RequireAuth needInterview={false}><Interview /></RequireAuth>} />
+          <Route path="/interview" element={<Interview />} />
           <Route path="/results" element={<RequireAuth><Results /></RequireAuth>} />
           <Route path="/plans" element={<RequireAuth><Plans /></RequireAuth>} />
           <Route path="/welcome" element={<RequireAuth><Welcome /></RequireAuth>} />
@@ -38,6 +39,7 @@ export default function App() {
             <Route index element={<Home />} />
             <Route path="challenge" element={<Challenge />} />
             <Route path="challenge/:day" element={<ChallengeDay />} />
+            <Route path="plan" element={<PlanTasks />} />
             <Route path="learn" element={<Learn />} />
             <Route path="learn/:slug" element={<Lesson />} />
             <Route path="coach" element={<Coach />} />

@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Field, Input } from '@/components/ui/primitives'
 import { useT } from '@/i18n'
 import { api, ApiError } from '@/lib/api'
+import { clearGuestAnswers, hasGuestAnswers, uploadGuestAnswers } from '@/lib/onboarding'
 import { queryClient, useMe } from '@/lib/queries'
 import type { Me } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -23,6 +24,8 @@ export default function Start() {
   const nav = useNavigate()
   const [params] = useSearchParams()
   const { data: me, isLoading } = useMe()
+  // Coming straight from the questions: the report is waiting behind this step.
+  const fromOnboarding = params.get('from') === 'onboarding' && hasGuestAnswers()
 
   const [step, setStep] = useState<'phone' | 'code'>('phone')
   const [phone, setPhone] = useState('')
@@ -53,7 +56,10 @@ export default function Start() {
 
   const verify = useMutation({
     mutationFn: () => api.post<{ created: boolean; me: Me }>('auth/otp/verify', { phone, code, name, consent, language: lang }),
-    onSuccess: (r) => {
+    onSuccess: async (r) => {
+      if (r.me.interview_completed) clearGuestAnswers()
+      else await uploadGuestAnswers().catch(() => undefined)
+      await queryClient.invalidateQueries({ queryKey: ['interview'] })
       queryClient.setQueryData(['me'], r.me)
       const next = params.get('next')
       nav(next && next.startsWith('/') ? next : r.me.interview_completed ? '/app' : '/interview', { replace: true })
@@ -77,8 +83,8 @@ export default function Start() {
             <GlowRing size={128} className="mx-auto mt-2">
               <LogoMark className="h-12 w-12" />
             </GlowRing>
-            <h1 className="mt-7 text-center text-[32px]">{t('start.phoneTitle')}</h1>
-            <p className="mx-auto mt-2 max-w-sm text-center text-muted">{t('start.phoneSub')}</p>
+            <h1 className="mt-7 text-center text-[32px]">{fromOnboarding ? t('start.reportTitle') : t('start.phoneTitle')}</h1>
+            <p className="mx-auto mt-2 max-w-sm text-center text-muted">{fromOnboarding ? t('start.reportSub') : t('start.phoneSub')}</p>
             <form
               className="mt-6 space-y-5"
               onSubmit={(e) => {

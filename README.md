@@ -3,10 +3,12 @@
 An AI business growth coach for small business owners, in English, Tamil and Hindi.
 Pilot build: Boutique & Fashion owners in Tamil Nadu.
 
-**Owner journey:** mobile OTP sign-up (name + consent) → 13-question chat interview (+ one AI follow-up) →
-Growth Score across 6 areas → results walkthrough (profile, score, focus, AI, tools, plan) →
-paywall *or* free 7-day challenge (A/B arm) → app: Home, 7-day challenge, 10 lessons, AI coach chat,
-AI Studio, content plan, My Business (score history, business memory, plan, refunds, settings).
+**Owner journey:** 14 tap questions with insight screens (no account needed; answers stay on the phone) →
+mobile OTP sign-up (name + consent), which moves the answers to the account → one AI follow-up question →
+Growth Report (score across 6 areas, comparison with other shops, 3 things to fix, 4-week projection, AI help,
+tools, plan, PDF, share card) → paywall *or* free 7-day challenge (A/B arm) → app: Home (streak and today's task),
+7-day challenge, weeks 2-4 daily tasks (Growth plan), 10 lessons, AI coach chat, AI Studio, My posts,
+weekly check-in and weekly report, My Shop (business memory, plan, refunds, language, theme, delete account).
 
 ## Stack
 
@@ -75,18 +77,44 @@ one-challenge-day-per-calendar-day, refund window, support WhatsApp/email.
 backend/
   apps/accounts   users (phone), OTP, consent, account deletion
   apps/growth     segments, interview questions/options (scoring points), answers, Growth Score, focus rules, tools
-  apps/learning   weeks, lessons (learn/see/try/use/save), 7-day challenge, progress, content plan, home feed
+  apps/learning   weeks, lessons (learn/see/try/use/save), daily tasks (7-day challenge + weeks 2-4), progress, content plan, home feed
   apps/billing    plans, orders, entitlements, refunds, Razorpay, access rules (free / sprint / growth)
   apps/coach      LLM layer (mock + Anthropic), prompts, daily limits, usage/cost log, streaming chat
   apps/core       site settings, funnel events, metrics dashboard, seed content (apps/core/seed)
 frontend/src
-  pages/          Landing, Start (OTP), Interview, Results, Plans, Welcome, app/* (Home, Challenge, Learn, Lesson, Coach, Studio, ContentPlan, MyBusiness, Checkin)
+  pages/          Landing, Interview, Start (OTP), Results, Plans, Welcome, app/* (Home, Challenge, PlanTasks, Learn, Lesson, Coach, Studio, ContentPlan, MyBusiness, Checkin, WeeklyReport)
   components/     UI kit, score ring/bars, AI generator, share card, layouts
   i18n/           en, ta, hi UI strings
 ```
 
+## Deploy
+
+One Docker image serves the API, the admin and the built React app (WhiteNoise, compressed, hashed files cached).
+`docker-compose.yml` runs it with a Celery worker, Postgres 17 and Redis 7 on one machine.
+
+```bash
+cp .env.example .env              # fill in SECRET_KEY, hosts, POSTGRES_PASSWORD and the service keys
+docker compose up -d --build
+docker compose exec web python manage.py seed             # first time only: it overwrites content edited in the admin
+docker compose exec web python manage.py createsuperuser
+```
+
+Put HTTPS in front (Caddy, Nginx, or the platform's load balancer) and point it at port 8000. The container runs
+migrations on start. Health check: `GET /api/health` (exempt from the HTTPS redirect).
+The same image runs on Render, Railway, Fly.io or a VPS: set the variables from `.env.example`, plus
+`DATABASE_URL` and `REDIS_URL` from the platform, and run a second service with
+`celery -A config worker` for background jobs. Razorpay webhook URL: `https://<your-domain>/api/webhooks/razorpay`.
+
+CI (`.github/workflows/ci.yml`) runs the backend tests, a missing-migrations check, the frontend type check and
+build, and a Docker build on every push and pull request.
+
 ## Before launch
+
+These need people, keys or decisions, not code:
 
 - Native-speaker review of all Tamil and Hindi text (UI strings in `frontend/src/i18n`, content in `backend/apps/core/seed`).
 - Lawyer review of `/terms` and `/privacy` (plain-language drafts).
-- Real keys for Razorpay, MSG91 and Anthropic; production `SECRET_KEY`, `DEBUG=false`, Postgres, Redis, HTTPS.
+- Real keys for Razorpay, MSG91 (with a DLT-approved OTP template) and Anthropic; production `SECRET_KEY`, domain, HTTPS.
+- Try it with 2-3 boutique owners on real phones (Android Chrome and iPhone Safari), including the PDF download.
+- Pick an analytics tool if you want one beyond the built-in pilot dashboard.
+- Final prices (the 4-week plan costs about the same per day as the 1-week plan today).

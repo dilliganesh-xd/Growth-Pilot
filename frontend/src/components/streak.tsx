@@ -23,7 +23,7 @@ export function StreakStrip({ streak, className }: { streak: Streak; className?:
         </motion.span>
         <div>
           <p className="font-display text-lg font-semibold leading-tight text-fg">
-            {lit ? t('streak.days', { n: streak.count }) : t('streak.zero')}
+            {!lit ? t('streak.zero') : streak.count === 1 ? t('streak.one') : t('streak.days', { n: streak.count })}
           </p>
           <p className="text-[12.5px] text-muted">{streak.active_today ? t('streak.today') : t('streak.keep')}</p>
         </div>

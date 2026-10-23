@@ -9,6 +9,7 @@ from apps.billing.models import Plan
 from apps.core.models import SiteConfig
 from apps.core.seed import interview as I
 from apps.core.seed import learning as LS
+from apps.core.seed import weekly_tasks as WT
 from apps.growth.models import FocusItem, Option, Question, Segment, Tool
 from apps.learning.models import ChallengeDay, Lesson, LessonExample, QuizItem, Week
 
@@ -78,6 +79,11 @@ class Command(BaseCommand):
                 "minutes": minutes, "ai_kind": ai_kind, **tr_fields("title", title), **tr_fields("why", why),
                 **tr_fields("steps", steps), **tr_fields("ai_label", ai_label), **tr_fields("result", result)})
 
+        for day, week, minutes, ai_kind, title, why, steps, ai_label, result in WT.WEEK_TASKS:
+            ChallengeDay.objects.update_or_create(segment=boutique, day=day, defaults={
+                "week": week, "minutes": minutes, "ai_kind": ai_kind, **tr_fields("title", title), **tr_fields("why", why),
+                **tr_fields("steps", steps), **tr_fields("ai_label", ai_label), **tr_fields("result", result)})
+
         for p in LS.PLANS:
             Plan.objects.update_or_create(code=p["code"], defaults={
                 "tier": p["tier"], "price_inr": p["price"], "duration_days": p["days"], "is_default": p["default"],
@@ -87,4 +93,4 @@ class Command(BaseCommand):
 
         self.stdout.write(self.style.SUCCESS(
             f"Seeded {Question.objects.count()} questions, {Lesson.objects.count()} lessons, "
-            f"{ChallengeDay.objects.count()} challenge days, {Plan.objects.count()} plans."))
+            f"{ChallengeDay.objects.count()} daily tasks, {Plan.objects.count()} plans."))

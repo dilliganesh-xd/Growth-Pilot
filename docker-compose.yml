@@ -1,0 +1,51 @@
+# Production-like stack on one machine: app, Celery worker, Postgres and Redis.
+# Put real values in a .env file next to this one (see backend/.env.example), then:
+#   docker compose up -d --build
+#   docker compose exec web python manage.py seed            # first time only
+#   docker compose exec web python manage.py createsuperuser
+services:
+  web:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://ingage:${POSTGRES_PASSWORD}@db:5432/ingage
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "${WEB_PORT:-8000}:8000"
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_started }
+    restart: unless-stopped
+
+  worker:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://ingage:${POSTGRES_PASSWORD}@db:5432/ingage
+      REDIS_URL: redis://redis:6379/0
+    command: celery -A config worker --loglevel=info --concurrency=2
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_started }
+    restart: unless-stopped
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ingage
+      POSTGRES_USER: ingage
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ingage"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+
+volumes:
+  pgdata:

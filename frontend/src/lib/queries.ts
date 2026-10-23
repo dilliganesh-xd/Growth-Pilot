@@ -33,7 +33,7 @@ export interface HomeData {
   name: string
   tier: Tier
   arm: string
-  today: { kind: 'start_challenge' | 'challenge_day' | 'lesson' | 'focus'; day?: number; title?: Tr; slug?: string; minutes?: number; focus?: Results['focus'][number] | null }
+  today: { kind: 'start_challenge' | 'challenge_day' | 'plan_task' | 'lesson' | 'focus'; day?: number; week?: number; title?: Tr; slug?: string; minutes?: number; focus?: Results['focus'][number] | null }
   challenge: ChallengeState
   next_lesson: LessonRow | null
   lessons_done: number
@@ -64,10 +64,22 @@ export const useChallenge = () => useQuery({ queryKey: ['challenge'], queryFn: (
 
 export interface ChallengeDayData {
   day: number; minutes: number; title: Tr; why: Tr; steps: TrList; ai_kind: string; ai_label: Tr; result: Tr
-  status: ChallengeState['days'][number]['status']; note: string; unlocked: boolean; total: number
+  status: ChallengeState['days'][number]['status']; note: string; unlocked: boolean
+  /** Week 1 is the 7-day challenge; weeks 2-4 are Growth plan tasks. Position and total are within the week. */
+  week: number; position: number; total: number; next_day: number | null
 }
 export const useChallengeDay = (day: number) =>
   useQuery({ queryKey: ['challenge', day], queryFn: () => api.get<ChallengeDayData>(`challenge/${day}`) })
+
+export interface PlanTasks {
+  unlocked: boolean
+  challenge_completed: boolean
+  done_count: number
+  total: number
+  current: (ChallengeState['days'][number] & { week: number }) | null
+  weeks: { number: number; title: Tr; goal: Tr; tasks: (ChallengeState['days'][number] & { week: number })[] }[]
+}
+export const usePlanTasks = () => useQuery({ queryKey: ['plan-tasks'], queryFn: () => api.get<PlanTasks>('plan/tasks') })
 
 export const useLearn = () =>
   useQuery({ queryKey: ['learn'], queryFn: () => api.get<{ weeks: WeekRow[]; lessons: LessonRow[]; tier: Tier }>('learn') })

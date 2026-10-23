@@ -240,7 +240,7 @@ def results_payload(user):
                       for w in Week.objects.filter(segment=seg)] if seg else [],
             "lessons": lesson_rows(user, seg) if seg else [],
         },
-        "challenge_days": [{"day": d.day, "title": tr(d, "title")} for d in ChallengeDay.objects.filter(segment=seg)] if seg else [],
+        "challenge_days": [{"day": d.day, "title": tr(d, "title")} for d in ChallengeDay.objects.filter(segment=seg, week=1)] if seg else [],
         "arm": user.arm,
         "challenge_unlocked": challenge_unlocked(user),
         "benchmark": report.benchmark(biz),

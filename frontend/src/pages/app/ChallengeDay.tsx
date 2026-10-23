@@ -10,7 +10,7 @@ import { Button, ButtonLink } from '@/components/ui/button'
 import { Card, Skeleton, Textarea, IconTile } from '@/components/ui/primitives'
 import { useT } from '@/i18n'
 import { api } from '@/lib/api'
-import { refreshAll, useChallengeDay } from '@/lib/queries'
+import { refreshAll, useChallengeDay, type PlanTasks } from '@/lib/queries'
 import type { AiKind, ChallengeState } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { Sparkle as PSparkle } from '@phosphor-icons/react'
@@ -27,14 +27,15 @@ export default function ChallengeDay() {
   const [checked, setChecked] = useState<number[]>([])
   const [note, setNote] = useState('')
 
+  const isWeek = (data?.week ?? 1) > 1
   const done = useMutation({
-    mutationFn: () => api.post<ChallengeState>(`challenge/${day}/done`, { note }),
+    mutationFn: () => api.post<ChallengeState | PlanTasks>(`challenge/${day}/done`, { note }),
     onSuccess: async (state) => {
-      toast.success(t('challenge.doneToast', { day }))
+      toast.success(isWeek ? t('plan.doneToast') : t('challenge.doneToast', { day }))
       await refreshAll()
-      if (state.completed) nav('/app/challenge')
+      if ('completed' in state && state.completed) nav('/app/challenge')
       else if (state.current?.status === 'open') nav(`/app/challenge/${state.current.day}`)
-      else nav('/app')
+      else nav(isWeek ? '/app/plan' : '/app')
     },
     onError: (e) => toast.error(errText(e)),
   })
@@ -48,19 +49,24 @@ export default function ChallengeDay() {
 
   return (
     <div className="space-y-4 pb-6">
-      <Link to="/app/challenge" className="-ml-2 inline-flex h-10 items-center gap-1.5 rounded-full px-2 text-sm font-semibold text-primary hover:bg-primary-soft">
-        <ArrowLeft className="h-4 w-4" /> {t('challenge.back')}
+      <Link to={isWeek ? '/app/plan' : '/app/challenge'} className="-ml-2 inline-flex h-10 items-center gap-1.5 rounded-full px-2 text-sm font-semibold text-primary hover:bg-primary-soft">
+        <ArrowLeft className="h-4 w-4" /> {isWeek ? t('plan.back') : t('challenge.back')}
       </Link>
 
       <div>
         <p className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-success">
-          {t('home.progress', { n: data.day, total: data.total })}
+          {isWeek ? t('plan.taskProgress', { week: data.week, n: data.position, total: data.total }) : t('home.progress', { n: data.day, total: data.total })}
           <span className="inline-flex items-center gap-1 text-muted"><Clock className="h-3.5 w-3.5" />{t('common.min', { n: data.minutes })}</span>
         </p>
         <h1 className="mt-1 text-2xl font-extrabold sm:text-3xl">{pick(data.title)}</h1>
       </div>
 
-      {data.status === 'locked' && (
+      {!data.unlocked ? (
+        <Card className="p-5">
+          <p className="text-muted">{isWeek ? t('plan.lockedBody') : t('home.lockedBody')}</p>
+          <ButtonLink to="/plans" size="sm" className="mt-3">{t('home.unlockCta')}</ButtonLink>
+        </Card>
+      ) : data.status === 'locked' && (
         <Card className="p-5 text-muted">{t('challenge.lockedDay')}</Card>
       )}
       {data.status === 'tomorrow' && (
@@ -123,11 +129,11 @@ export default function ChallengeDay() {
         </div>
       </Card>
 
-      {data.status === 'open' && (
+      {data.status === 'open' && data.unlocked && (
         <Card className="space-y-3 p-5">
           <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('challenge.notePlaceholder')} maxLength={300} aria-label={t('challenge.notePlaceholder')} />
           <Button size="lg" block variant="success" loading={done.isPending} onClick={() => done.mutate()}>
-            <CheckCircle2 className="h-5 w-5" /> {t('challenge.markDone', { day })}
+            <CheckCircle2 className="h-5 w-5" /> {isWeek ? t('plan.markDone') : t('challenge.markDone', { day })}
           </Button>
         </Card>
       )}
@@ -136,9 +142,11 @@ export default function ChallengeDay() {
         <div className="flex flex-col items-center gap-3 rounded-card bg-success-soft p-5 text-center">
           <p className="flex items-center gap-2 font-bold text-success"><CheckCircle2 className="h-5 w-5" />{t('challenge.status.done')}</p>
           {data.note && <p className="text-sm text-muted">"{data.note}"</p>}
-          {day < data.total && (
+          {isWeek && data.next_day ? (
+            <ButtonLink to={`/app/challenge/${data.next_day}`} variant="secondary">{t('plan.nextTask')} <ArrowRight className="h-4 w-4" /></ButtonLink>
+          ) : !isWeek && day < data.total ? (
             <ButtonLink to={`/app/challenge/${day + 1}`} variant="secondary">{t('challenge.nextDay', { day: day + 1 })} <ArrowRight className="h-4 w-4" /></ButtonLink>
-          )}
+          ) : null}
         </div>
       )}
     </div>

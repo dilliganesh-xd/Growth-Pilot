@@ -14,7 +14,7 @@ import type { ChallengeState, DayStatus } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { Lock as PLock, Sun as PSun } from '@phosphor-icons/react'
 
-function StatusIcon({ status, day }: { status: DayStatus; day: number }) {
+export function StatusIcon({ status, day }: { status: DayStatus; day: number }) {
   if (status === 'done') return <span className="grid h-11 w-11 place-items-center rounded-full bg-success text-white"><Check className="h-5 w-5" strokeWidth={3} /></span>
   if (status === 'open') return <span className="grid h-11 w-11 place-items-center rounded-full bg-primary text-base font-bold text-white ring-4 ring-primary-soft">{day}</span>
   if (status === 'tomorrow') return <IconTile icon={PSun} tone="sun" size="md" />
@@ -73,6 +73,7 @@ export default function Challenge() {
           <h2 className="mt-3 text-xl font-extrabold">{t('challenge.allDoneTitle')}</h2>
           <p className="mt-1 text-muted">{t('challenge.allDoneBody')}</p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
+            <ButtonLink to="/app/plan">{t('plan.link')} <ArrowRight className="h-4 w-4" /></ButtonLink>
             <ButtonLink to="/app/content" variant="secondary">{t('me.contentLink')}</ButtonLink>
             {data.paywall_due && <ButtonLink to="/plans">{t('home.paywallCta')}</ButtonLink>}
           </div>

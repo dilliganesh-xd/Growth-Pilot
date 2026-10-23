@@ -73,7 +73,7 @@ def lesson_progress(request, slug):
     return Response({"step": prog.step, "completed": bool(prog.completed_at)})
 
 
-# --- 7-day challenge ----------------------------------------------------------
+# --- Daily tasks: the 7-day challenge (week 1), then weeks 2-4 on the Growth plan ---
 
 def _day_states(user, run, days):
     cfg = SiteConfig.get()
@@ -99,11 +99,24 @@ def _day_states(user, run, days):
     return states
 
 
+def _all_day_states(user, biz):
+    """Every daily task in order with its status. Tasks open one after another, across weeks."""
+    days = list(ChallengeDay.objects.filter(segment=biz.segment))
+    states = _day_states(user, getattr(user, "challenge", None), days)
+    for s, d in zip(states, days):
+        s["week"] = d.week
+    return days, states
+
+
+def day_unlocked(user, week):
+    return challenge_unlocked(user) if week == 1 else has_tier(user, "growth")
+
+
 def challenge_payload(user):
     biz = require_interview(user)
-    days = list(ChallengeDay.objects.filter(segment=biz.segment))
     run = getattr(user, "challenge", None)
-    states = _day_states(user, run, days)
+    _, all_states = _all_day_states(user, biz)
+    states = [s for s in all_states if s["week"] == 1]
     done_count = sum(1 for s in states if s["status"] == "done")
     current = next((s for s in states if s["status"] in ("open", "tomorrow")), None)
     return {
@@ -111,7 +124,7 @@ def challenge_payload(user):
         "started": run is not None,
         "completed": bool(run and run.completed_at),
         "done_count": done_count,
-        "total": len(days),
+        "total": len(states),
         "current": current,
         "days": states,
         "paywall_due": paywall_due(user),
@@ -137,37 +150,73 @@ def challenge_start(request):
 @api_view(["GET"])
 def challenge_day(request, day):
     biz = require_interview(request.user)
-    d = ChallengeDay.objects.filter(segment=biz.segment, day=day).first()
-    if d is None:
+    days, states = _all_day_states(request.user, biz)
+    idx = next((i for i, d in enumerate(days) if d.day == day), None)
+    if idx is None:
         raise AppError("not_found", "Day not found.", status_code=404)
-    payload = challenge_payload(request.user)
-    state = next(s for s in payload["days"] if s["day"] == day)
+    d, state = days[idx], states[idx]
+    same_week = [x.day for x in days if x.week == d.week]
     run = getattr(request.user, "challenge", None)
     done = run.days_done.filter(day=day).first() if run else None
     return Response({
-        "day": d.day, "minutes": d.minutes, "title": tr(d, "title"), "why": tr(d, "why"),
+        "day": d.day, "week": d.week, "minutes": d.minutes, "title": tr(d, "title"), "why": tr(d, "why"),
         "steps": tr_lines(d, "steps"), "ai_kind": d.ai_kind, "ai_label": tr(d, "ai_label"), "result": tr(d, "result"),
-        "status": state["status"], "note": done.note if done else "", "unlocked": payload["unlocked"],
-        "total": payload["total"],
+        "status": state["status"], "note": done.note if done else "", "unlocked": day_unlocked(request.user, d.week),
+        "total": len(same_week), "position": same_week.index(d.day) + 1,
+        "next_day": days[idx + 1].day if idx + 1 < len(days) else None,
     })
 
 
 @api_view(["POST"])
 def challenge_day_done(request, day):
-    if not challenge_unlocked(request.user):
-        raise AppError("plan_required", "Unlock the 7-day challenge first.", status_code=402)
-    run = getattr(request.user, "challenge", None) or ChallengeRun.objects.create(user=request.user)
-    payload = challenge_payload(request.user)
-    state = next((s for s in payload["days"] if s["day"] == day), None)
-    if state is None or state["status"] not in ("open", "done"):
+    biz = require_interview(request.user)
+    days, states = _all_day_states(request.user, biz)
+    idx = next((i for i, d in enumerate(days) if d.day == day), None)
+    if idx is None:
+        raise AppError("not_found", "Day not found.", status_code=404)
+    week = days[idx].week
+    if not day_unlocked(request.user, week):
+        raise AppError("plan_required", "This task is part of a paid plan.", status_code=402)
+    if states[idx]["status"] not in ("open", "done"):
         raise AppError("day_locked", "Finish the earlier days first.", status_code=409)
+    run = getattr(request.user, "challenge", None) or ChallengeRun.objects.create(user=request.user)
     ChallengeDayDone.objects.get_or_create(run=run, day=day, defaults={"note": (request.data.get("note") or "")[:300]})
-    track("challenge_day_completed", request.user, day=day)
-    if run.days_done.count() >= payload["total"] and not run.completed_at:
+    track("challenge_day_completed" if week == 1 else "plan_task_completed", request.user, day=day)
+    challenge_days = {d.day for d in days if d.week == 1}
+    if not run.completed_at and challenge_days <= set(run.days_done.values_list("day", flat=True)):
         run.completed_at = timezone.now()
         run.save(update_fields=["completed_at"])
         track("challenge_completed", request.user)
-    return Response(challenge_payload(request.user))
+    return Response(challenge_payload(request.user) if week == 1 else plan_payload(request.user))
+
+
+def plan_payload(user):
+    """Weeks 2-4: one small task a day after the challenge, for Growth plan owners."""
+    biz = require_interview(user)
+    run = getattr(user, "challenge", None)
+    _, states = _all_day_states(user, biz)
+    unlocked = has_tier(user, "growth")
+    if not unlocked:
+        for s in states:
+            if s["status"] != "done":
+                s["status"] = "locked"
+    weeks = [{"number": w.number, "title": tr(w, "title"), "goal": tr(w, "goal"),
+              "tasks": [s for s in states if s["week"] == w.number]}
+             for w in Week.objects.filter(segment=biz.segment, number__gte=2)]
+    tasks = [t for w in weeks for t in w["tasks"]]
+    return {
+        "unlocked": unlocked,
+        "challenge_completed": bool(run and run.completed_at),
+        "done_count": sum(1 for t in tasks if t["status"] == "done"),
+        "total": len(tasks),
+        "current": next((t for t in tasks if t["status"] in ("open", "tomorrow")), None),
+        "weeks": weeks,
+    }
+
+
+@api_view(["GET"])
+def plan_tasks(request):
+    return Response(plan_payload(request.user))
 
 
 # --- Content plan -------------------------------------------------------------
@@ -233,6 +282,9 @@ def home(request):
         today = {"kind": "start_challenge"}
     elif ch["unlocked"] and ch["current"] and ch["current"]["status"] == "open":
         today = {"kind": "challenge_day", "day": ch["current"]["day"], "title": ch["current"]["title"]}
+    elif (plan := plan_payload(user))["current"] and plan["current"]["status"] == "open":
+        today = {"kind": "plan_task", "day": plan["current"]["day"], "title": plan["current"]["title"],
+                 "minutes": plan["current"]["minutes"], "week": plan["current"]["week"]}
     elif next_lesson:
         today = {"kind": "lesson", "slug": next_lesson["slug"], "title": next_lesson["title"], "minutes": next_lesson["minutes"]}
     else:

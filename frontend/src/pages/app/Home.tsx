@@ -36,6 +36,11 @@ function TodayCard({ data }: { data: HomeData }) {
     body = t('home.dayBody', { n: data.challenge.current?.minutes ?? 10 })
     cta = { to: `/app/challenge/${today.day}`, label: t('home.dayCta', { day: today.day }) }
     Icon = PCalendarCheck
+  } else if (today.kind === 'plan_task') {
+    title = t('plan.homeTitle', { week: today.week, title: pick(today.title) })
+    body = t('home.dayBody', { n: today.minutes ?? 10 })
+    cta = { to: `/app/challenge/${today.day}`, label: t('plan.homeCta') }
+    Icon = PCalendarCheck
   } else if (today.kind === 'lesson') {
     title = pick(today.title)
     body = ''
@@ -94,9 +99,16 @@ function ChallengeCard({ data }: { data: HomeData }) {
       ) : tomorrowDay ? (
         <p className="mt-3 text-sm font-medium text-success">{t('home.tomorrow', { day: tomorrowDay })}</p>
       ) : null}
-      <Link to="/app/challenge" className="mt-3 inline-flex h-9 items-center gap-1 text-sm font-semibold text-primary hover:underline">
-        {t('home.seeDays')} <ChevronRight className="h-4 w-4" />
-      </Link>
+      <div className="mt-3 flex flex-wrap gap-x-5">
+        <Link to="/app/challenge" className="inline-flex h-9 items-center gap-1 text-sm font-semibold text-primary hover:underline">
+          {t('home.seeDays')} <ChevronRight className="h-4 w-4" />
+        </Link>
+        {ch.completed && (
+          <Link to="/app/plan" className="inline-flex h-9 items-center gap-1 text-sm font-semibold text-primary hover:underline">
+            {t('plan.link')} <ChevronRight className="h-4 w-4" />
+          </Link>
+        )}
+      </div>
     </Card>
   )
 }

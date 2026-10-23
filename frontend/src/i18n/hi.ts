@@ -28,7 +28,7 @@ const hi: Dict = {
     proof1: 'छोटी दुकानों के लिए', proof2: 'हिंदी, तमिल और अंग्रेज़ी', proof3: 'सीधी, ईमानदार सलाह',
     howTitle: '"कहाँ से शुरू करूँ?" से 5 मिनट में plan तक',
     how: [
-      { t: 'अपनी दुकान के बारे में बताएँ', b: '13 छोटे सवाल। जवाब पर tap करें, typing की ज़रूरत नहीं।' },
+      { t: 'अपनी दुकान के बारे में बताएँ', b: '14 छोटे सवाल। जवाब पर tap करें, typing की ज़रूरत नहीं।' },
       { t: 'अपना Growth Score पाएँ', b: 'Instagram से repeat ग्राहकों तक, 6 हिस्सों में आपकी स्थिति।' },
       { t: 'रोज़ एक काम', b: '7 दिन का plan, AI के साथ जो आपकी posts, replies और offers लिखता है।' },
     ],
@@ -61,6 +61,7 @@ const hi: Dict = {
     footerTerms: 'शर्तें', footerPrivacy: 'Privacy', footerMade: 'छोटे बिज़नेस के लिए भारत में बना',
   },
   start: {
+    reportTitle: 'आपकी report तैयार है', reportSub: 'देखने के लिए अपना mobile नंबर डालें। हम एक code भेजेंगे। Password की ज़रूरत नहीं।',
     phoneTitle: 'चलिए शुरू करें', phoneSub: 'अपना mobile नंबर डालें। हम एक बार का code भेजेंगे। Password की ज़रूरत नहीं।',
     phoneLabel: 'Mobile नंबर', sendCode: 'Code भेजें', sending: 'भेज रहे हैं…',
     codeTitle: '6 अंकों का code डालें', codeSub: '+91 {{phone}} पर भेजा गया', changeNumber: 'नंबर बदलें',
@@ -163,6 +164,16 @@ const hi: Dict = {
     allDoneTitle: 'आपने 7 दिन का challenge पूरा किया!', allDoneBody: 'आपकी posts, replies और offer आपके content plan में saved हैं। Growth plan के साथ आगे बढ़ें।',
     nextDay: 'दिन {{day}} पर जाएँ', back: 'सभी 7 दिन', lockedDay: 'इसे खोलने के लिए पहले के दिन पूरे करें।',
     tomorrowNote: 'यह दिन कल खुलेगा। रोज़ एक कदम से आदत बनती है।',
+  },
+  plan: {
+    title: 'हफ्ता 2 से 4', sub: '7 दिन के challenge के बाद, हर दिन एक छोटा काम।',
+    link: 'हफ्ता 2-4 के काम', weekLabel: 'हफ्ता {{n}}', taskN: 'काम {{n}}',
+    taskProgress: 'हफ्ता {{week}} · काम {{n}} / {{total}}', tasksDone: '{{total}} में से {{n}} काम पूरे',
+    lockedTitle: 'Growth plan में शामिल', lockedBody: 'हफ्ता 2 से 4 के लिए 15 और रोज़ के काम, आपके AI helper के साथ।',
+    afterChallenge: 'पहले अपना 7 दिन का challenge पूरा करें। फिर ये काम एक-एक करके खुलेंगे।',
+    back: 'सभी काम', markDone: 'मैंने यह काम पूरा किया', doneToast: 'काम पूरा!', nextTask: 'अगला काम',
+    allDoneTitle: 'आपने चारों हफ्ते पूरे कर लिए!', allDoneBody: 'नया score देखने के लिए weekly check-in करें।',
+    homeTitle: 'हफ्ता {{week}}: {{title}}', homeCta: 'काम शुरू करें',
   },
   learn: {
     title: 'आपका Growth Plan', sub: '10 छोटे पाठ। हर पाठ आपकी दुकान के लिए कुछ असली चीज़ के साथ ख़त्म होता है।',
@@ -312,7 +323,7 @@ const hi: Dict = {
     nextTitle: 'अगला हफ्ता', nextBody: 'Streak बनाए रखें: रोज़ एक challenge दिन या एक पाठ।', nextCta: 'आज के कदम पर जाएँ',
     weekDays: ['सोम', 'मंगल', 'बुध', 'गुरु', 'शुक्र', 'शनि', 'रवि'],
   },
-  streak: { days: '{{n}} दिन की streak', zero: 'आज ही अपनी streak शुरू करें', today: 'आज पूरा', keep: 'जारी रखने के लिए आज एक कदम करें' },
+  streak: { days: '{{n}} दिन की streak', one: '1 दिन की streak', zero: 'आज ही अपनी streak शुरू करें', today: 'आज पूरा', keep: 'जारी रखने के लिए आज एक कदम करें' },
   notFound: { title: 'Page नहीं मिला', body: 'यह page मौजूद नहीं है। चलिए वापस चलते हैं।', cta: 'Home पर जाएँ' },
   pwa: { title: 'Home screen पर जोड़ें', body: 'InGage AI को app की तरह एक tap में खोलें।', install: 'जोड़ें', later: 'बाद में' },
 }

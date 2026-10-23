@@ -190,3 +190,34 @@ class JourneyTest(TestCase):
         r = self.post("/api/checkin", {"answers": {"posting": ["daily"], "followup": ["always"]}})
         self.assertEqual(r.status_code, 200)
         self.assertGreater(r.json()["overall"], r.json()["previous"]["overall"])
+
+    def test_weekly_tasks_after_challenge(self):
+        self.signup(phone="9000000005")
+        self.interview()
+        order = self.post("/api/checkout", {"plan": "sprint"}).json()
+        self.post("/api/checkout/verify", {"order_id": order["order_id"]})
+        self.post("/api/challenge/start")
+        for day in range(1, 8):
+            ch = self.post(f"/api/challenge/{day}/done").json()
+        self.assertEqual(ch["total"], 7)
+        self.assertTrue(ch["completed"])
+
+        # Weeks 2-4 need the Growth plan.
+        plan = self.client.get("/api/plan/tasks").json()
+        self.assertFalse(plan["unlocked"])
+        self.assertEqual([w["number"] for w in plan["weeks"]], [2, 3, 4])
+        self.assertEqual(plan["total"], 15)
+        self.assertEqual(self.post("/api/challenge/8/done").status_code, 402)
+
+        order = self.post("/api/checkout", {"plan": "growth4"}).json()
+        self.post("/api/checkout/verify", {"order_id": order["order_id"]})
+        plan = self.client.get("/api/plan/tasks").json()
+        self.assertTrue(plan["unlocked"])
+        self.assertEqual(plan["current"]["day"], 8)
+        self.assertEqual(self.post("/api/challenge/10/done").status_code, 409)
+        day = self.client.get("/api/challenge/8").json()
+        self.assertEqual((day["week"], day["position"], day["total"], day["next_day"]), (2, 1, 5, 9))
+        plan = self.post("/api/challenge/8/done").json()
+        self.assertEqual(plan["done_count"], 1)
+        home = self.client.get("/api/home").json()
+        self.assertEqual((home["today"]["kind"], home["today"]["day"]), ("plan_task", 9))

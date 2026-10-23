@@ -38,8 +38,8 @@ class LessonAdmin(TranslationAdmin):
 
 @admin.register(ChallengeDay)
 class ChallengeDayAdmin(TranslationAdmin):
-    list_display = ("day", "title", "segment", "ai_kind", "minutes")
-    list_filter = ("segment",)
+    list_display = ("day", "week", "title", "segment", "ai_kind", "minutes")
+    list_filter = ("segment", "week")
 
 
 @admin.register(LessonProgress)

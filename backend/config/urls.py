@@ -43,6 +43,7 @@ api = [
     path("challenge/start", learning.challenge_start),
     path("challenge/<int:day>", learning.challenge_day),
     path("challenge/<int:day>/done", learning.challenge_day_done),
+    path("plan/tasks", learning.plan_tasks),
     path("content", learning.content),
     path("content/<int:pk>", learning.content_item),
 
