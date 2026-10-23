@@ -38,7 +38,7 @@ def business_context(user):
     if biz is None:
         return "\n".join(lines)
     fields = [
-        ("Business type", biz.segment.name if biz.segment else ""), ("Shop name", biz.shop_name), ("City", biz.city),
+        ("Business type", biz.segment.name if biz.segment else ""), ("Business name", biz.shop_name), ("City", biz.city),
         ("Products", biz.products), ("Customers", biz.customers), ("Price range", biz.price_range),
         ("Best sellers", biz.best_sellers), ("Slow-moving stock", biz.slow_movers), ("Channels", biz.channels),
         ("Posting frequency", biz.posting_frequency), ("Brand voice", biz.brand_voice), ("Goal / challenge", biz.goal),

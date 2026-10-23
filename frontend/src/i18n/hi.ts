@@ -25,10 +25,10 @@ const hi: Dict = {
     heroBefore: 'AI से अपना बिज़नेस बढ़ाएँ।', heroMiddle: 'समझें', heroAfter: 'Tools को भरोसे से इस्तेमाल करें।',
     heroWords: ['अपनी भाषा में', 'हिंदी में', 'तमिल में', 'अंग्रेज़ी में'],
     cta: 'मेरी मुफ़्त Growth Report पाएँ', ctaNote: 'मुफ़्त · 5 मिनट · Card की ज़रूरत नहीं',
-    proof1: 'छोटी दुकानों के लिए', proof2: 'हिंदी, तमिल और अंग्रेज़ी', proof3: 'सीधी, ईमानदार सलाह',
+    proof1: 'छोटे बिज़नेस के लिए', proof2: 'हिंदी, तमिल और अंग्रेज़ी', proof3: 'सीधी, ईमानदार सलाह',
     howTitle: '"कहाँ से शुरू करूँ?" से 5 मिनट में plan तक',
     how: [
-      { t: 'अपनी दुकान के बारे में बताएँ', b: '14 छोटे सवाल। जवाब पर tap करें, typing की ज़रूरत नहीं।' },
+      { t: 'अपने बिज़नेस के बारे में बताएँ', b: '14 छोटे सवाल। जवाब पर tap करें, typing की ज़रूरत नहीं।' },
       { t: 'अपना Growth Score पाएँ', b: 'Instagram से repeat ग्राहकों तक, 6 हिस्सों में आपकी स्थिति।' },
       { t: 'रोज़ एक काम', b: '7 दिन का plan, AI के साथ जो आपकी posts, replies और offers लिखता है।' },
     ],
@@ -40,10 +40,10 @@ const hi: Dict = {
     typesNote: 'बुटीक और फैशन अभी खुला है। बाकी जल्द आ रहे हैं।',
     whyTitle: 'Tool नहीं। Agency नहीं। एक Coach।',
     why: [
-      { t: 'पहले बिज़नेस, फिर AI', b: 'हम आपकी दुकान और ग्राहकों से शुरू करते हैं। AI सिर्फ़ जवाब के रूप में आता है।' },
+      { t: 'पहले बिज़नेस, फिर AI', b: 'हम आपके बिज़नेस और ग्राहकों से शुरू करते हैं। AI सिर्फ़ जवाब के रूप में आता है।' },
       { t: 'ईमानदार सलाह', b: 'जब बुनियाद कमज़ोर हो, तो हम बताएँगे क्या न करें, जैसे "अभी paid ads नहीं"।' },
       { t: 'आपकी भाषा में', b: 'हिंदी, तमिल या अंग्रेज़ी, आसान बिज़नेस शब्दों के साथ।' },
-      { t: 'करें, फिर सीखें', b: 'हर पाठ आपकी दुकान के लिए कुछ असली चीज़ के साथ ख़त्म होता है: post, reply, offer।' },
+      { t: 'करें, फिर सीखें', b: 'हर पाठ आपके बिज़नेस के लिए कुछ असली चीज़ के साथ ख़त्म होता है: post, reply, offer।' },
     ],
     priceTitle: 'रोज़ एक कप चाय से भी कम',
     priceBody: 'एक agency का ख़र्च ₹15,000 या उससे ज़्यादा महीना है। आपकी coach ₹149 से plan और रोज़ का काम देती है।',
@@ -52,7 +52,7 @@ const hi: Dict = {
     faq: [
       { q: 'क्या Growth Score सच में मुफ़्त है?', a: 'हाँ। सवाल, आपका score और मुख्य सुझाव मुफ़्त हैं। Guided plan चाहिए तभी पैसे देने होंगे।' },
       { q: 'मुझे technology ज़्यादा नहीं आती। क्या मैं इस्तेमाल कर सकती हूँ?', a: 'हाँ। ज़्यादातर जवाब पर tap करना है। हर कदम छोटा है और आपकी भाषा में आसान शब्दों में।' },
-      { q: 'क्या AI आना ज़रूरी है?', a: 'नहीं। हम सिर्फ़ वही सिखाते हैं जो आपकी दुकान के काम आए, और AI helper app में ही है।' },
+      { q: 'क्या AI आना ज़रूरी है?', a: 'नहीं। हम सिर्फ़ वही सिखाते हैं जो आपके बिज़नेस के काम आए, और AI helper app में ही है।' },
       { q: 'अगर मेरे काम न आए तो?', a: 'Paid plans के साथ 7 दिन में पैसे वापसी का वादा है। App में ही refund माँगें।' },
       { q: 'क्या मेरा data सुरक्षित है?', a: 'हम आपकी जानकारी सिर्फ़ आपको coach करने के लिए इस्तेमाल करते हैं। हम data नहीं बेचते, और आप कभी भी account delete कर सकते हैं।' },
     ],
@@ -185,7 +185,7 @@ const hi: Dict = {
     homeTitle: 'हफ्ता {{week}}: {{title}}', homeCta: 'काम शुरू करें',
   },
   learn: {
-    title: 'आपका Growth Plan', sub: '10 छोटे पाठ। हर पाठ आपकी दुकान के लिए कुछ असली चीज़ के साथ ख़त्म होता है।',
+    title: 'आपका Growth Plan', sub: '10 छोटे पाठ। हर पाठ आपके बिज़नेस के लिए कुछ असली चीज़ के साथ ख़त्म होता है।',
     nextLesson: 'आपका अगला पाठ', start: 'पाठ शुरू करें', continue: 'जारी रखें', completed: 'पूरा',
     partOf: '{{tier}} का हिस्सा',
     steps: { learn: 'सीखें', see: 'देखें', try: 'आज़माएँ', use: 'इस्तेमाल', save: 'Save' },
@@ -236,7 +236,7 @@ const hi: Dict = {
     checkinNotDue: 'पिछले score के 7 दिन बाद अगला check-in खुलेगा।',
     memoryTitle: 'आपके बिज़नेस के बारे में मुझे क्या याद है', memorySub: 'इसे अपडेट रखें। Coach हर जवाब में इसका इस्तेमाल करती है।',
     fields: {
-      shop_name: 'दुकान का नाम', city: 'जगह', products: 'Products', customers: 'ग्राहक का प्रकार', price_range: 'आम कीमत',
+      shop_name: 'बिज़नेस का नाम', city: 'जगह', products: 'Products', customers: 'ग्राहक का प्रकार', price_range: 'आम कीमत',
       best_sellers: 'सबसे ज़्यादा बिकने वाले products', slow_movers: 'धीरे बिकने वाले products', channels: 'Marketing माध्यम',
       posting_frequency: 'Post कितनी बार', brand_voice: 'Brand की आवाज़', goal: 'बिज़नेस लक्ष्य', notes: 'मेरी coach के लिए notes',
     },
@@ -263,7 +263,7 @@ const hi: Dict = {
   },
   ds: {
     coachFor: '%NAME% के लिए AI Growth Coach',
-    openFor: ['बुटीक मालिकों', 'साड़ी दुकानों', 'टेलरिंग दुकानों', 'ब्राइडल स्टोर्स', 'कुर्ती विक्रेताओं'],
+    openFor: ['बुटीक मालिकों', 'साड़ी विक्रेताओं', 'दर्ज़ियों', 'ब्राइडल स्टोर्स', 'कुर्ती विक्रेताओं'],
     stats: [
       { v: '5 मिनट', l: 'में आपकी मुफ़्त Growth Report' },
       { v: '6', l: 'बिज़नेस क्षेत्रों का score' },
@@ -273,7 +273,7 @@ const hi: Dict = {
     seeHow: 'देखें कैसे काम करता है', newBadge: 'नया', openNow: 'अभी खुला है', builtFor: 'इनके लिए', reportShow: 'एक report. आपके हर सवाल का जवाब.',
     navAreas: 'छह क्षेत्र', reportReady: 'Growth Report तैयार', reportName: 'Growth Report', reportComplete: 'पूरा',
     statScore: 'Growth Score', statTime: 'लगा समय', statActions: 'मुख्य काम', areaOverview: 'छह क्षेत्रों का सार',
-    areasEyebrow: 'हम क्या मापते हैं', areasTitle: 'छह क्षेत्र जो तय करते हैं कि आपकी दुकान कैसे बढ़ेगी',
+    areasEyebrow: 'हम क्या मापते हैं', areasTitle: 'छह क्षेत्र जो तय करते हैं कि आपका बिज़नेस कैसे बढ़ेगा',
     areasSub: 'आपकी Growth Report हर क्षेत्र को 0 से 100 तक score देती है और बताती है कि पहले क्या ठीक करें।',
     areaInfo: {
       online_presence: 'क्या नए ग्राहक आपको Google और Maps पर ढूँढ पाते हैं?',
@@ -293,7 +293,7 @@ const hi: Dict = {
     download: 'PDF डाउनलोड करें', downloading: 'PDF तैयार हो रही है…', downloadFailed: 'PDF नहीं बन पाई। फिर से कोशिश करें।',
     sec: {
       profile: 'बिज़नेस प्रोफ़ाइल', summary: 'Score का सार', areas: 'क्षेत्र के हिसाब से', focus: 'पहले क्या ठीक करें',
-      benchmark: 'मिलती-जुलती दुकानों से तुलना', growth: 'आपके अगले 4 हफ्ते', ai: 'AI कैसे मदद करेगा', tools: 'सुझाए गए tools', plan: 'आपका growth plan', next: 'अगला कदम',
+      benchmark: 'मिलते-जुलते बिज़नेस से तुलना', growth: 'आपके अगले 4 हफ्ते', ai: 'AI कैसे मदद करेगा', tools: 'सुझाए गए tools', plan: 'आपका growth plan', next: 'अगला कदम',
     },
     strongest: 'सबसे मज़बूत क्षेत्र', weakest: 'सबसे ज़्यादा काम चाहिए', opportunity: 'बड़ा मौका', overall: 'कुल',
     level: { low: 'काम चाहिए', mid: 'सुधर रहा है', high: 'मज़बूत' },
@@ -304,7 +304,7 @@ const hi: Dict = {
       before: 'आज', after: 'ingage के साथ',
       beforeItems: ['याद आने पर ही post', 'देर रात जवाब', 'क्या ठीक करें, अंदाज़ा'],
       afterItems: ['हर हफ्ते 3 तैयार posts', 'सेकंडों में quick replies', 'रोज़ एक साफ़ काम'],
-      helpersEyebrow: 'पहले दिन से तैयार', helpersCaption: 'AI helpers जो आपकी दुकान के लिए posts, replies और offers लिखते हैं, आपकी भाषा में।',
+      helpersEyebrow: 'पहले दिन से तैयार', helpersCaption: 'AI helpers जो आपके बिज़नेस के लिए posts, replies और offers लिखते हैं, आपकी भाषा में।',
       timeTitle: 'छोटे रोज़ के कदम जुड़ते हैं', timeBubble: '{{h}} घंटे / महीना', timeSub: 'रोज़ सिर्फ़ {{m}} मिनट',
       timeNote: 'यह वह समय है जो आप guided plan के साथ अपना बिज़नेस बढ़ाने में देंगे।',
       timeTags: ['आज', 'Challenge पूरा', 'हफ्ता 4'],

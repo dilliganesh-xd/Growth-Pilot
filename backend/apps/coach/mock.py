@@ -24,7 +24,7 @@ T = {
     },
     "caption": {
         "en": [("Short", "{p} that feels as good as it looks ✨ DM to order."),
-               ("Story", "Every {p} in our shop is picked by hand. This one is a customer favourite, and we can see why. Message us to see it on video."),
+               ("Story", "Every {p} we sell is picked by hand. This one is a customer favourite, and we can see why. Message us to see it on video."),
                ("Offer", "This week only: a free gift with every {p}. Message us on WhatsApp to book yours.")],
     },
     "offer": {
