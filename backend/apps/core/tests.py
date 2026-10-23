@@ -15,9 +15,8 @@ class JourneyTest(TestCase):
     def post(self, url, data=None):
         return self.client.post(url, data or {}, content_type="application/json")
 
-    def signup(self, phone="9876543210", arm="paywall"):
+    def signup(self, phone="9876543210"):
         cfg = SiteConfig.get()
-        cfg.experiment_mode = arm
         cfg.challenge_daily_unlock = False
         cfg.save()
         r = self.post("/api/auth/otp/request", {"phone": phone})
@@ -28,6 +27,12 @@ class JourneyTest(TestCase):
         r = self.post("/api/auth/otp/verify", {"phone": phone, "code": code, "name": "Priya Kumar", "consent": True})
         self.assertEqual(r.status_code, 200, r.content)
         return r.json()["me"]
+
+    def buy(self, plan="sprint"):
+        order = self.post("/api/checkout", {"plan": plan}).json()
+        r = self.post("/api/checkout/verify", {"order_id": order["order_id"]})
+        self.assertEqual(r.status_code, 200, r.content)
+        return r.json()
 
     def interview(self):
         data = self.client.get("/api/interview").json()
@@ -59,10 +64,9 @@ class JourneyTest(TestCase):
         self.assertTrue(res["avoid_ads"])
         self.assertFalse(res["challenge_unlocked"])
 
-        # Locked content before paying
+        # Nothing in the app is free: only the report.
         self.assertEqual(self.post("/api/challenge/start").status_code, 402)
-        self.assertEqual(self.client.get("/api/learn/whatsapp-sell").status_code, 402)
-        self.assertEqual(self.client.get("/api/learn/instagram-content").status_code, 200)
+        self.assertEqual(self.client.get("/api/learn/instagram-content").status_code, 402)
 
         plans = self.client.get("/api/plans").json()
         self.assertEqual([p["code"] for p in plans["plans"]], ["sprint", "growth4", "growth12"])
@@ -119,23 +123,33 @@ class JourneyTest(TestCase):
         from apps.billing.models import Order
         self.assertEqual(Order.objects.get().phone_last4, "3210")
 
-    def test_free_first_journey(self):
-        me = self.signup(phone="9123456780", arm="free_first")
-        self.assertEqual(me["arm"], "free_first")
-        res = self.interview()
-        self.assertTrue(res["challenge_unlocked"])
-        self.post("/api/challenge/start")
-        for day in range(1, 8):
-            self.post(f"/api/challenge/{day}/done")
-        self.assertTrue(self.client.get("/api/me").json()["paywall_due"])
-        codes = [p["code"] for p in self.client.get("/api/plans").json()["plans"]]
-        self.assertEqual(codes, ["growth4", "growth12"])
+    def test_no_free_plan(self):
+        me = self.signup(phone="9123456780")
+        self.assertEqual(me["arm"], "paywall")
+        self.assertFalse(me["has_plan"])
+        self.interview()
+        # The report stays free; the app needs a plan.
+        self.assertEqual(self.client.get("/api/results").status_code, 200)
+        for url in ("/api/home", "/api/learn", "/api/challenge", "/api/plan/tasks", "/api/coach", "/api/content",
+                    "/api/checkin", "/api/reports/weekly", "/api/ai/quota"):
+            self.assertEqual(self.client.get(url).status_code, 402, url)
+        self.assertEqual(self.post("/api/ai/generate", {"kind": "offer", "topic": "saree"}).status_code, 402)
+        r = self.client.post("/api/coach/send", {"message": "Hi"}, content_type="application/json")
+        self.assertEqual(r.status_code, 402)
+        plans = self.client.get("/api/plans").json()
+        self.assertEqual([p["code"] for p in plans["plans"]], ["sprint", "growth4", "growth12"])
+        self.assertEqual(set(plans["tiers"]), {"sprint", "growth"})
+        self.buy()
+        self.assertTrue(self.client.get("/api/me").json()["has_plan"])
+        self.assertEqual(self.client.get("/api/learn/instagram-content").status_code, 200)
+        self.assertEqual(self.client.get("/api/home").status_code, 200)
 
     def test_limits_and_otp_guards(self):
         self.signup(phone="9000000001")
         self.interview()
+        self.buy()
         self.assertEqual(self.post("/api/auth/otp/request", {"phone": "12345"}).status_code, 400)
-        for _ in range(5):
+        for _ in range(25):
             self.post("/api/ai/generate", {"kind": "offer", "topic": "saree"})
         r = self.post("/api/ai/generate", {"kind": "offer", "topic": "saree"})
         self.assertEqual(r.status_code, 429)
@@ -148,7 +162,7 @@ class JourneyTest(TestCase):
         self.client.force_login(staff)
         r = self.client.get("/admin/metrics/")
         self.assertEqual(r.status_code, 200)
-        self.assertContains(r, "Paywall after score")
+        self.assertContains(r, "All owners")
         self.assertContains(r, "Finished interview")
         self.assertEqual(self.client.get("/admin/").status_code, 200)
 
@@ -178,6 +192,7 @@ class JourneyTest(TestCase):
         self.assertEqual(len(pts), 5)
         self.assertGreaterEqual(pts[-1]["overall"], pts[0]["overall"])
         self.assertTrue(res["tiles"])
+        self.buy()
         home = self.client.get("/api/home").json()
         self.assertEqual(home["streak"]["count"], 1)
         week = self.client.get("/api/reports/weekly").json()
@@ -187,6 +202,7 @@ class JourneyTest(TestCase):
     def test_checkin_rescore(self):
         self.signup(phone="9000000002")
         self.interview()
+        self.buy()
         r = self.post("/api/checkin", {"answers": {"posting": ["daily"], "followup": ["always"]}})
         self.assertEqual(r.status_code, 200)
         self.assertGreater(r.json()["overall"], r.json()["previous"]["overall"])
@@ -194,8 +210,7 @@ class JourneyTest(TestCase):
     def test_weekly_tasks_after_challenge(self):
         self.signup(phone="9000000005")
         self.interview()
-        order = self.post("/api/checkout", {"plan": "sprint"}).json()
-        self.post("/api/checkout/verify", {"order_id": order["order_id"]})
+        self.buy("sprint")
         self.post("/api/challenge/start")
         for day in range(1, 8):
             ch = self.post(f"/api/challenge/{day}/done").json()

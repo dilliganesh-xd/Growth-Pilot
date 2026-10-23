@@ -443,13 +443,12 @@ function Plan({ data }: { data: R }) {
 
 function NextStep({ data }: { data: R }) {
   const { t, tl, pick } = useT()
-  const free = data.arm === 'free_first'
   return (
     <div className="relative overflow-hidden rounded-card border border-primary/40 bg-surface shadow-pop">
       <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-accent/10 blur-3xl dark:bg-primary/25" aria-hidden />
       <div className="relative p-6 sm:p-8">
         <div className="flex items-center gap-2 text-sm font-semibold text-success"><CheckCircle2 className="h-4 w-4" /> {t('results.nextDone')}</div>
-        <p className="mt-5 text-xs font-semibold uppercase tracking-[0.14em] text-primary">{free ? t('results.freeEyebrow') : t('results.nextEyebrow')}</p>
+        <p className="mt-5 text-xs font-semibold uppercase tracking-[0.14em] text-primary">{t('results.nextEyebrow')}</p>
         <h3 className="mt-1.5 text-[26px] sm:text-[32px]">{t('results.challengeTitle')}</h3>
         <p className="mt-2 text-muted">{t('results.challengeBody')}</p>
         <ul className="mt-5 grid gap-2 sm:grid-cols-2">
@@ -557,7 +556,6 @@ export default function Results() {
     )
   }
 
-  const free = data.arm === 'free_first'
   const created = new Date(data.score.created_at)
   const date = created.toLocaleDateString(lang === 'en' ? 'en-IN' : `${lang}-IN`, { day: 'numeric', month: 'short', year: 'numeric' })
   const reportId = `GR-${String(me?.id ?? 0).padStart(4, '0')}-${created.toISOString().slice(2, 10).replace(/-/g, '')}`
@@ -607,16 +605,12 @@ export default function Results() {
 
       <div className="fixed inset-x-0 bottom-0 z-20 bg-gradient-to-t from-bg via-bg/95 to-transparent pb-safe pt-6">
         <div className="mx-auto flex max-w-xl flex-col gap-1.5 px-4 pb-3">
-          {free ? (
-            <ButtonLink to="/app/challenge" size="xl" variant="glow" block>
-              <Target className="h-5 w-5" /> {t('results.ctaFree')}
-            </ButtonLink>
+          {me?.has_plan ? (
+            <ButtonLink to="/app" size="xl" variant="glow" block>{t('results.toApp')} <ArrowRight className="h-5 w-5" /></ButtonLink>
           ) : (
-            <>
-              <ButtonLink to="/plans" size="xl" variant="glow" block>{t('results.ctaPaywall')} <ArrowRight className="h-5 w-5" /></ButtonLink>
-              <button onClick={() => nav('/app')} className="h-9 text-sm font-semibold text-muted hover:text-fg">{t('results.notNow')}</button>
-            </>
+            <ButtonLink to="/plans" size="xl" variant="glow" block>{t('results.ctaPaywall')} <ArrowRight className="h-5 w-5" /></ButtonLink>
           )}
+          <button onClick={() => nav('/app/me')} className="h-9 text-sm font-semibold text-muted hover:text-fg">{t('results.account')}</button>
         </div>
       </div>
     </FlowLayout>

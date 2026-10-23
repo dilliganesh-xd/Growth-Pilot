@@ -1,5 +1,5 @@
 def me_payload(user):
-    from apps.billing.access import active_entitlement, challenge_unlocked, paywall_due
+    from apps.billing.access import active_entitlement, challenge_unlocked, has_plan
     from apps.core.models import SiteConfig
 
     biz = getattr(user, "business", None)
@@ -16,6 +16,6 @@ def me_payload(user):
         "plan_ends_at": ent.ends_at if ent else None,
         "interview_completed": bool(biz and biz.interview_completed_at),
         "challenge_unlocked": challenge_unlocked(user),
-        "paywall_due": paywall_due(user),
+        "has_plan": has_plan(user),
         "support": {"whatsapp": cfg.support_whatsapp, "email": cfg.support_email},
     }

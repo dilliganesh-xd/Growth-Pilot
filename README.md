@@ -6,7 +6,7 @@ Pilot build: Boutique & Fashion owners in Tamil Nadu.
 **Owner journey:** 14 tap questions with insight screens (no account needed; answers stay on the phone) →
 mobile OTP sign-up (name + consent), which moves the answers to the account → one AI follow-up question →
 Growth Report (score across 6 areas, comparison with other shops, 3 things to fix, 4-week projection, AI help,
-tools, plan, PDF, share card) → paywall *or* free 7-day challenge (A/B arm) → app: Home (streak and today's task),
+tools, plan, PDF, share card) → choose a paid plan (there is no free plan; "Not now" goes back to the report) → app: Home (streak and today's task),
 7-day challenge, weeks 2-4 daily tasks (Growth plan), 10 lessons, AI coach chat, AI Studio, My posts,
 weekly check-in and weekly report, My Shop (business memory, plan, refunds, language, theme, delete account).
 
@@ -48,7 +48,7 @@ code screen ("Test mode code"). Payments use a test sheet; no money moves.
 Admin: http://127.0.0.1:5180/admin/ — content editor (questions, scoring points, focus rules, tools,
 lessons, challenge days, plans, all with English/Tamil/Hindi tabs), owners, orders, one-click refund
 approval, LLM usage, and **Pilot dashboard** (`/admin/metrics/`: funnel, conversion, revenue and LLM cost
-per arm).
+by plan).
 
 ## Tests
 
@@ -68,8 +68,8 @@ Copy `backend/.env.example` to `backend/.env`. Key switches:
 - `OTP_PROVIDER=msg91` + `MSG91_AUTH_KEY` + `MSG91_TEMPLATE_ID` — real SMS.
 - `DATABASE_URL=postgres://…`, `REDIS_URL=redis://…` — production data and workers.
 
-Pilot switches live in the admin under **Site settings**: arm assignment (random split %, or force one arm),
-one-challenge-day-per-calendar-day, refund window, support WhatsApp/email.
+Pilot switches live in the admin under **Site settings**: one-challenge-day-per-calendar-day, refund window,
+support WhatsApp/email.
 
 ## Layout
 
@@ -78,7 +78,7 @@ backend/
   apps/accounts   users (phone), OTP, consent, account deletion
   apps/growth     segments, interview questions/options (scoring points), answers, Growth Score, focus rules, tools
   apps/learning   weeks, lessons (learn/see/try/use/save), daily tasks (7-day challenge + weeks 2-4), progress, content plan, home feed
-  apps/billing    plans, orders, entitlements, refunds, Razorpay, access rules (free / sprint / growth)
+  apps/billing    plans, orders, entitlements, refunds, Razorpay, access rules (sprint / growth; no free plan)
   apps/coach      LLM layer (mock + Anthropic), prompts, daily limits, usage/cost log, streaming chat
   apps/core       site settings, funnel events, metrics dashboard, seed content (apps/core/seed)
 frontend/src

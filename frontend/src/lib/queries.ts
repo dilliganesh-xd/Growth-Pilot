@@ -98,7 +98,7 @@ export interface TierFacts {
 }
 export interface PlansData {
   plans: Plan[]; name: string; score: number | null; tier: Tier; mode: 'mock' | 'razorpay'; refund_days: number
-  tiers: Record<Tier, TierFacts>
+  tiers: Record<Exclude<Tier, 'free'>, TierFacts>
 }
 export const usePlans = () => useQuery({ queryKey: ['plans'], queryFn: () => api.get<PlansData>('plans'), staleTime: 0 })
 
@@ -107,7 +107,6 @@ export interface BillingData {
   current: { plan: Tr; tier: Tier; ends_at: string } | null
   orders: { id: number; plan: Tr; amount_inr: number; status: string; paid_at: string | null; refund_status: string | null; refund_eligible: boolean }[]
   refund_days: number
-  paywall_due: boolean
 }
 export const useBilling = () => useQuery({ queryKey: ['billing'], queryFn: () => api.get<BillingData>('billing') })
 

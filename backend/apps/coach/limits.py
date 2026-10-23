@@ -10,8 +10,8 @@ from .models import LLMUsage
 
 DAILY_LIMITS = {
     # feature: {tier: calls per day}
-    "coach": {"free": 3, "sprint": 15, "growth": 30},
-    "generate": {"free": 5, "sprint": 25, "growth": 50},
+    "coach": {"free": 0, "sprint": 15, "growth": 30},
+    "generate": {"free": 0, "sprint": 25, "growth": 50},
 }
 
 # USD per million tokens (input, output). Update when provider prices change.

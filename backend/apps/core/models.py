@@ -5,13 +5,6 @@ from django.db import models
 class SiteConfig(models.Model):
     """Single row of pilot switches the team can change from the admin."""
 
-    ARM_CHOICES = [("random", "Random split"), ("paywall", "Paywall after score"), ("free_first", "Free first")]
-
-    experiment_mode = models.CharField(
-        max_length=20, choices=ARM_CHOICES, default="random",
-        help_text="How new owners are assigned to a pilot arm.")
-    paywall_share = models.PositiveSmallIntegerField(
-        default=50, help_text="With random split: percent of new owners who see the paywall after the score.")
     challenge_daily_unlock = models.BooleanField(
         default=True, help_text="Unlock one challenge day per calendar day. Turn off to let owners move faster.")
     refund_window_days = models.PositiveSmallIntegerField(default=7)

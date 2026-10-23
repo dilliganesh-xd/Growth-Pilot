@@ -35,7 +35,7 @@ export default function App() {
           <Route path="/results" element={<RequireAuth><Results /></RequireAuth>} />
           <Route path="/plans" element={<RequireAuth><Plans /></RequireAuth>} />
           <Route path="/welcome" element={<RequireAuth><Welcome /></RequireAuth>} />
-          <Route path="/app" element={<RequireAuth><AppLayout /></RequireAuth>}>
+          <Route path="/app" element={<RequireAuth needPlan><AppLayout /></RequireAuth>}>
             <Route index element={<Home />} />
             <Route path="challenge" element={<Challenge />} />
             <Route path="challenge/:day" element={<ChallengeDay />} />

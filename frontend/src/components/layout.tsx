@@ -184,13 +184,14 @@ export function AppLayout() {
   )
 }
 
-export function RequireAuth({ children, needInterview = true }: { children: ReactNode; needInterview?: boolean }) {
+export function RequireAuth({ children, needInterview = true, needPlan = false }: { children: ReactNode; needInterview?: boolean; needPlan?: boolean }) {
   const { data: me, isLoading, isError, refetch } = useMe()
   const loc = useLocation()
   if (isLoading) return <PageLoader />
   if (isError) return <ErrorState onRetry={() => refetch()} />
   if (!me) return <Navigate to={`/start?next=${encodeURIComponent(loc.pathname)}`} replace />
   if (needInterview && !me.interview_completed) return <Navigate to="/interview" replace />
+  if (needPlan && !me.has_plan && !loc.pathname.startsWith('/app/me')) return <Navigate to="/results" replace />
   return <>{children}</>
 }
 

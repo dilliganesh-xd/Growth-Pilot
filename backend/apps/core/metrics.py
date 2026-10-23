@@ -17,7 +17,7 @@ FUNNEL = [
     ("challenge_completed", "Finished 7-day challenge"),
     ("refund_requested", "Asked for refund"),
 ]
-ARMS = [("paywall", "Paywall after score"), ("free_first", "Free first")]
+ARMS = [("paywall", "All owners")]
 
 
 def _distinct_users(name, arm, since):

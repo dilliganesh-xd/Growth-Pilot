@@ -1,4 +1,3 @@
-import random
 import re
 
 from django.conf import settings
@@ -12,7 +11,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from apps.core.api import AppError
-from apps.core.models import SiteConfig, track
+from apps.core.models import track
 
 from .models import CONSENT_VERSION, LANGUAGE_CHOICES, OTPCode, User
 from .otp import send_otp
@@ -34,10 +33,8 @@ def _clean_phone(raw):
 
 
 def _assign_arm():
-    cfg = SiteConfig.get()
-    if cfg.experiment_mode in ("paywall", "free_first"):
-        return cfg.experiment_mode
-    return "paywall" if random.randint(1, 100) <= cfg.paywall_share else "free_first"
+    """No A/B test any more: every owner pays after the report."""
+    return "paywall"
 
 
 @api_view(["GET"])

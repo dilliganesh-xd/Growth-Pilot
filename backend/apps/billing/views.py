@@ -16,7 +16,7 @@ from apps.core.api import AppError
 from apps.core.i18n import tr, tr_lines
 from apps.core.models import SiteConfig, track
 
-from .access import active_entitlement, paywall_due, tier
+from .access import active_entitlement, tier
 from .models import Entitlement, Order, Plan, RefundRequest
 
 log = logging.getLogger("ingage")
@@ -32,10 +32,7 @@ def _rzp():
 
 
 def plans_for(user):
-    qs = Plan.objects.filter(active=True, show_to__in=["both", user.arm or "paywall"])
-    if user.arm == "free_first" and paywall_due(user):
-        qs = qs.exclude(tier="sprint")  # the free week replaces the sprint
-    return list(qs)
+    return list(Plan.objects.filter(active=True))
 
 
 def plan_row(p):
@@ -58,13 +55,12 @@ def tier_facts(user, segment):
         t: {
             "lessons": sum(1 for m in lessons if TIER_RANK[m] <= TIER_RANK[t]),
             "lessons_total": len(lessons),
-            # Free-first owners get the challenge free for their first week.
-            "challenge": t != "free" or user.arm == "free_first",
+            "challenge": True,
             "weekly_tasks": weekly_tasks if t == "growth" else 0,
             "coach_per_day": DAILY_LIMITS["coach"][t],
             "helpers_per_day": DAILY_LIMITS["generate"][t],
         }
-        for t in ("free", "sprint", "growth")
+        for t in ("sprint", "growth")
     }
 
 
@@ -204,7 +200,6 @@ def billing(request):
         "current": {"plan": tr(ent.plan, "name"), "tier": ent.tier, "ends_at": ent.ends_at} if ent else None,
         "orders": orders,
         "refund_days": window,
-        "paywall_due": paywall_due(user),
     })
 
 

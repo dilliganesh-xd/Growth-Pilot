@@ -20,7 +20,7 @@ WEEKS = [
 SHOW_HELP_SELL = L("Show, Help, Sell", "Show, Help, Sell", "Show, Help, Sell")
 
 LESSONS = [
-    dict(slug="make-ai-understand", order=1, week=1, minutes=6, tier="free", ai_kind="profile",
+    dict(slug="make-ai-understand", order=1, week=1, minutes=6, tier="sprint", ai_kind="profile",
          title=L("Teach AI about your shop", "உங்கள் வணிகத்தை AI புரிந்துகொள்ளச் செய்யுங்கள்", "AI को अपना बिज़नेस समझाएँ"),
          summary=L("Tell AI about your shop once. Get better answers every time.", "சரியான விவரங்களை ஒருமுறை கொடுங்கள், எப்போதும் சிறந்த பதில்கள்.", "एक बार सही जानकारी दें, हमेशा बेहतर जवाब पाएँ।"),
          why=L("If AI does not know your shop, its answers are too general. Give it 5 details, and it writes like your own staff.",
@@ -44,7 +44,7 @@ LESSONS = [
          use_input_label=L("What is your shop known for?", "உங்கள் கடையின் கவனம்", "आपकी दुकान का फ़ोकस"),
          use_input_placeholder=L("For example: cotton sarees for office wear", "எ.கா. office-க்கு cotton புடவைகள்", "जैसे office के लिए cotton साड़ियाँ"),
          save_text=L("Save this profile. Your coach will use it in every answer.", "இந்த profile-ஐ சேமியுங்கள். ஒவ்வொரு பதிலிலும் coach இதைப் பயன்படுத்தும்.", "यह profile save करें। Coach हर जवाब में इसका इस्तेमाल करेगी।")),
-    dict(slug="online-presence", order=2, week=1, minutes=7, tier="free", ai_kind="profile",
+    dict(slug="online-presence", order=2, week=1, minutes=7, tier="sprint", ai_kind="profile",
          title=L("Help people find your shop", "உங்கள் online இருப்பை மேம்படுத்துங்கள்", "अपनी online मौजूदगी सुधारें"),
          summary=L("Be easy to find on Google Maps and Instagram.", "Google Maps, Instagram-ல் எளிதில் கண்டுபிடிக்கப்படுங்கள்.", "Google Maps और Instagram पर आसानी से मिलें।"),
          why=L("Most new customers search on their phone first. If they cannot find your shop or timings, they go to another shop.",
@@ -68,7 +68,7 @@ LESSONS = [
          use_input_label=L("What is special about your shop?", "உங்கள் கடையில் என்ன சிறப்பு?", "आपकी दुकान में क्या ख़ास है?"),
          use_input_placeholder=L("For example: handpicked cotton sarees, home delivery", "எ.கா. கைத்தேர்வு cotton புடவைகள், வீட்டு delivery", "जैसे चुनी हुई cotton साड़ियाँ, होम delivery"),
          save_text=L("Save it. Then change your Instagram page and Google Maps today.", "சேமித்து, இன்றே Instagram bio, Google profile-ஐ update செய்யுங்கள்.", "Save करें, फिर आज ही Instagram bio और Google profile update करें।")),
-    dict(slug="instagram-content", order=3, week=2, minutes=8, tier="free", ai_kind="posts",
+    dict(slug="instagram-content", order=3, week=2, minutes=8, tier="sprint", ai_kind="posts",
          title=L("Make better Instagram posts", "சிறந்த Instagram content உருவாக்குங்கள்", "बेहतर Instagram content बनाएँ"),
          summary=L("3 kinds of posts: Show, Help and Sell.", "வாரம் 3 posts-க்கு Show, Help, Sell முறை.", "हफ्ते में 3 posts के लिए Show, Help, Sell तरीका।"),
          why=L("For many new customers, your Instagram page is the first look at your shop.", "புதிய வாடிக்கையாளர் முதலில் பார்க்கும் கடை ஜன்னல் பெரும்பாலும் உங்கள் Instagram page தான்.", "नया ग्राहक जो पहली दुकान की खिड़की देखता है, वह अक्सर आपका Instagram page होता है।"),

@@ -21,13 +21,13 @@ const en = {
   scoreLabel: {
     just_starting: 'Just starting', getting_traction: 'Good start', growing_well: 'Growing well', strong: 'Strong',
   },
-  tiers: { free: 'Free plan', sprint: '1-week plan', growth: 'Growth plan' },
+  tiers: { free: 'No plan yet', sprint: '1-week plan', growth: 'Growth plan' },
   landing: {
     banner: 'Now open for boutique and fashion shops',
     navHow: 'How it works', navTypes: 'Shop types', navFaq: 'Questions', login: 'Log in', dashboard: 'My dashboard',
     heroBefore: 'Grow your shop with AI.', heroMiddle: 'Learn it in', heroAfter: 'Use it with confidence.',
     heroWords: ['your language', 'Tamil', 'Hindi', 'English'],
-    cta: 'Get my free plan', ctaNote: 'Free · 5 minutes · No card needed',
+    cta: 'Get my free Growth Report', ctaNote: 'Free · 5 minutes · No card needed',
     proof1: 'Made for small shops', proof2: 'Tamil, Hindi and English', proof3: 'Simple, honest advice',
     howTitle: 'Get a plan for your shop in 5 minutes',
     how: [
@@ -51,7 +51,7 @@ const en = {
     priceTitle: 'Less than a cup of tea a day',
     priceBody: 'A marketing agency costs ₹15,000 or more a month. Your coach starts at ₹149.',
     priceFrom: 'Plans from',
-    priceCta: 'Start free',
+    priceCta: 'Get my free report',
     faqTitle: 'Questions shop owners ask',
     faq: [
       { q: 'Is the Growth Score really free?', a: 'Yes. The questions, your score and your top tips are free. You pay only if you want the full plan.' },
@@ -121,28 +121,28 @@ const en = {
     nextEyebrow: 'Next step',
     challengeTitle: '7-day challenge', challengeBody: 'One small task a day. In 7 days you will have real work done.',
     challengeGets: ['Your shop profile', '3 posts and 1 Reel', 'WhatsApp quick replies', 'Messages for people who did not buy', 'A weekend offer', 'A plan for next month'],
-    ctaPaywall: 'See plans', ctaFree: 'Start my free 7-day challenge',
-    freeEyebrow: 'Free for you', notNow: 'Not now',
+    ctaPaywall: 'See plans', toApp: 'Go to my home page', account: 'My account and settings', 
+    
     tenMin: '7 days. 10 minutes a day.',
   },
   plans: {
     selected: 'Selected', select: 'Choose this plan', forDays: 'for {{n}} days',
-    compareTitle: 'Compare plans', compareSub: 'See what you get with each plan, and with the free plan.',
-    free: 'Free plan', freePrice: '₹0', always: 'Always', yes: 'Yes', no: 'No', nOfTotal: '{{n}} of {{total}}',
+    compareTitle: 'Compare plans', compareSub: 'See what you get with each plan.',
+    yes: 'Yes', no: 'No', nOfTotal: '{{n}} of {{total}}',
     rows: {
       report: 'Growth Report and weekly check-in', challenge: '7-day challenge', weeklyTasks: 'Daily tasks for weeks 2 to 4',
       lessons: 'Lessons', helpers: 'AI helpers a day', coach: 'Coach questions a day', length: 'How long',
     },
-    continueFree: 'Not now, stay on the free plan',
-    freeNote: 'Free: your report, {{lessons}} lessons and {{coach}} coach questions a day',
+    backToReport: 'Not now, back to my report',
+    
     title: '{{name}}, let\'s grow your score from {{score}}', titleNoScore: 'Choose your plan',
     sub: 'Pick how long you want your coach. Pay once. No automatic renewal.',
-    freeWeekDone: 'Your free week is over. Keep going!',
+    
     days: '{{n}} days', choose: 'Continue with {{plan}}', moneyBack: '7-day money-back promise',
     moneyBackBody: 'Not happy? Ask for your money back in the app within 7 days.',
     noAutoRenew: 'Pay once. It does not renew on its own.', payMethods: 'UPI, cards and net banking', secure: 'Safe payment with Razorpay',
     anchor: 'An agency costs ₹15,000 a month or more. Your coach costs less than a cup of tea a day.',
-    notNow: 'Not now', demoTitle: 'Test payment', demoBody: 'This is a test. No money will be taken.',
+    demoTitle: 'Test payment', demoBody: 'This is a test. No money will be taken.',
     demoPay: 'Pay {{price}} (test)', paying: 'Checking your payment…',
     failed: 'Payment did not work. No money was taken. Please try again.',
     current: 'You are on the {{plan}} until {{date}}.', included: 'What you get',
@@ -165,7 +165,7 @@ const en = {
     tomorrow: 'Day {{day}} opens tomorrow. Great work today!',
     learnNext: 'Learn next', scoreCard: 'Growth Score', viewDetails: 'See details',
     checkinTitle: 'Your weekly check-in is ready', checkinBody: '2 minutes. See how much you have grown.', checkinCta: 'Start check-in',
-    paywallTitle: 'Your free week is over', paywallBody: 'Keep your coach and open all 10 lessons.', paywallCta: 'See plans',
+    
     contentPending: '{{n}} posts and messages ready to use', quickTitle: 'Quick AI helpers', lessonsDone: '{{n}} of {{total}} lessons done',
   },
   challenge: {
@@ -245,7 +245,7 @@ const en = {
       posting_frequency: 'How often you post', brand_voice: 'How you talk to customers', goal: 'Your goal', notes: 'Notes for your coach',
     },
     notAdded: 'Not added yet', coachNotes: 'Coach notes',
-    planTitle: 'Your plan', freePlan: 'Free Growth Check', endsOn: 'Active until {{date}}', upgrade: 'See plans',
+    planTitle: 'Your plan', freePlan: 'No plan yet', endsOn: 'Active until {{date}}', upgrade: 'See plans',
     payments: 'Payments', refund: 'Ask for refund', refundReason: 'Tell us why (you can skip)', refundSend: 'Send',
     refundSent: 'Refund asked. We will do it within 2 working days.',
     refundStatus: { pending: 'Refund waiting', approved: 'Refunded', rejected: 'Refund not given' },

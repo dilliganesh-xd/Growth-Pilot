@@ -4,7 +4,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from apps.billing.access import challenge_unlocked, has_tier
+from apps.billing.access import challenge_unlocked, has_plan, has_tier
 from apps.coach import llm
 from apps.core.api import AppError
 from apps.core.i18n import pick, tr
@@ -26,6 +26,14 @@ def require_interview(user):
     biz = getattr(user, "business", None)
     if biz is None or not biz.interview_completed_at:
         raise AppError("interview_required", "Please finish the business interview first.", status_code=409)
+    return biz
+
+
+def require_plan(user):
+    """The app itself (daily tasks, lessons, coach, AI helpers, check-ins) is for owners with a paid plan."""
+    biz = require_interview(user)
+    if not has_plan(user):
+        raise AppError("plan_required", "Choose a plan to use this.", status_code=402)
     return biz
 
 
@@ -241,7 +249,6 @@ def results_payload(user):
             "lessons": lesson_rows(user, seg) if seg else [],
         },
         "challenge_days": [{"day": d.day, "title": tr(d, "title")} for d in ChallengeDay.objects.filter(segment=seg, week=1)] if seg else [],
-        "arm": user.arm,
         "challenge_unlocked": challenge_unlocked(user),
         "benchmark": report.benchmark(biz),
         "projection": report.projection(areas, {f["area"] for f in focus}),
@@ -265,7 +272,7 @@ def checkin_due(biz):
 
 @api_view(["GET", "POST"])
 def checkin(request):
-    biz = require_interview(request.user)
+    biz = require_plan(request.user)
     questions = Question.objects.filter(active=True, in_checkin=True).prefetch_related("options")
     if request.method == "GET":
         answers = {a.question.key: a.values for a in biz.answers.select_related("question")}

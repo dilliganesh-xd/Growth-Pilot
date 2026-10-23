@@ -19,16 +19,10 @@ def has_tier(user, needed):
     return TIER_RANK[tier(user)] >= TIER_RANK[needed]
 
 
+def has_plan(user):
+    """There is no free plan: the report is free, everything after it needs a paid plan."""
+    return has_tier(user, "sprint")
+
+
 def challenge_unlocked(user):
-    """Free-first owners get the 7-day challenge free; paywall owners need a plan."""
-    return user.arm == "free_first" or has_tier(user, "sprint")
-
-
-def paywall_due(user):
-    """Free-first arm: plans are offered once the free week is over."""
-    if user.arm != "free_first" or has_tier(user, "growth"):
-        return False
-    run = getattr(user, "challenge", None)
-    if run is None:
-        return False
-    return bool(run.completed_at) or (timezone.now() - run.started_at).days >= 7
+    return has_plan(user)

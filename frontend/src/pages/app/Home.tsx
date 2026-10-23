@@ -144,16 +144,6 @@ export default function Home() {
 
       {data.streak && <StreakStrip streak={data.streak} />}
 
-      {data.challenge.paywall_due && (
-        <Card className="flex items-center gap-4 border-primary/30 bg-primary-soft p-5">
-          <div className="flex-1">
-            <h3 className="font-bold">{t('home.paywallTitle')}</h3>
-            <p className="text-sm text-muted">{t('home.paywallBody')}</p>
-          </div>
-          <ButtonLink to="/plans" size="sm">{t('home.paywallCta')}</ButtonLink>
-        </Card>
-      )}
-
       <TodayCard data={data} />
 
       {data.checkin_due && (

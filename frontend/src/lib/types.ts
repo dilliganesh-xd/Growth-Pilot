@@ -2,7 +2,7 @@ export type Lang = 'en' | 'ta' | 'hi'
 export type Tr = Record<Lang, string>
 export type TrList = Record<Lang, string[]>
 export type Tier = 'free' | 'sprint' | 'growth'
-export type Arm = 'paywall' | 'free_first' | ''
+export type Arm = 'paywall' | ''
 
 export type AreaKey = 'online_presence' | 'social_media' | 'customer_followup' | 'offers_promotions' | 'repeat_business' | 'ai_usage'
 export const AREA_KEYS: AreaKey[] = ['online_presence', 'social_media', 'customer_followup', 'offers_promotions', 'repeat_business', 'ai_usage']
@@ -18,7 +18,8 @@ export interface Me {
   plan_ends_at: string | null
   interview_completed: boolean
   challenge_unlocked: boolean
-  paywall_due: boolean
+  /** No free plan: the app needs a paid plan, the report does not. */
+  has_plan: boolean
   support: { whatsapp: string; email: string }
 }
 
@@ -78,8 +79,6 @@ export interface ChallengeState {
   total: number
   current: { day: number; title: Tr; status: DayStatus; minutes: number } | null
   days: { day: number; title: Tr; status: DayStatus; minutes: number }[]
-  paywall_due: boolean
-  arm: Arm
 }
 
 export interface Plan {

@@ -75,7 +75,6 @@ export default function Challenge() {
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             <ButtonLink to="/app/plan">{t('plan.link')} <ArrowRight className="h-4 w-4" /></ButtonLink>
             <ButtonLink to="/app/content" variant="secondary">{t('me.contentLink')}</ButtonLink>
-            {data.paywall_due && <ButtonLink to="/plans">{t('home.paywallCta')}</ButtonLink>}
           </div>
         </Card>
       )}

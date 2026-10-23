@@ -9,7 +9,7 @@ from rest_framework.response import Response
 
 from apps.core.api import AppError
 from apps.core.models import track
-from apps.growth.views import require_interview
+from apps.growth.views import require_plan
 
 from . import limits, llm
 from .models import Message
@@ -21,7 +21,7 @@ MEMORY_EVERY = 4
 
 @api_view(["GET", "DELETE"])
 def coach(request):
-    require_interview(request.user)
+    require_plan(request.user)
     if request.method == "DELETE":
         request.user.coach_messages.all().delete()
         return Response({"cleared": True})
@@ -51,7 +51,7 @@ def send(request):
     if not _csrf_ok(request):
         return JsonResponse({"error": {"code": "csrf", "message": "Please refresh the page."}}, status=403)
     try:
-        require_interview(user)
+        require_plan(user)
         text = (json.loads(request.body or "{}").get("message") or "").strip()[:2000]
     except AppError as exc:
         return JsonResponse({"error": {"code": exc.code, "message": str(exc.detail)}}, status=exc.status_code)
@@ -93,7 +93,7 @@ def send(request):
 @api_view(["POST"])
 def generate(request):
     user = request.user
-    require_interview(user)
+    require_plan(user)
     kind = request.data.get("kind")
     topic = (request.data.get("topic") or "").strip()[:200]
     from .prompts import GENERATE_TASKS
@@ -113,4 +113,5 @@ def generate(request):
 
 @api_view(["GET"])
 def quotas(request):
+    require_plan(request.user)
     return Response({"coach": limits.quota(request.user, "coach"), "generate": limits.quota(request.user, "generate")})

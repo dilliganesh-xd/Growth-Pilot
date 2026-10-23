@@ -4,12 +4,12 @@ from django.utils import timezone
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
-from apps.billing.access import challenge_unlocked, has_tier, paywall_due, tier
+from apps.billing.access import challenge_unlocked, has_tier, tier
 from apps.core.api import AppError
 from apps.core.i18n import tr, tr_lines
 from apps.core.models import SiteConfig, track
 from apps.growth import scoring
-from apps.growth.views import checkin_due, lesson_rows, require_interview, score_payload
+from apps.growth.views import checkin_due, lesson_rows, require_plan, score_payload
 
 from . import activity
 from .models import ChallengeDay, ChallengeDayDone, ChallengeRun, ContentItem, Lesson, LessonProgress, Week
@@ -17,7 +17,7 @@ from .models import ChallengeDay, ChallengeDayDone, ChallengeRun, ContentItem, L
 
 @api_view(["GET"])
 def learn(request):
-    biz = require_interview(request.user)
+    biz = require_plan(request.user)
     seg = biz.segment
     return Response({
         "weeks": [{"number": w.number, "title": tr(w, "title"), "goal": tr(w, "goal")} for w in Week.objects.filter(segment=seg)],
@@ -27,7 +27,7 @@ def learn(request):
 
 
 def _lesson(user, slug):
-    biz = require_interview(user)
+    biz = require_plan(user)
     les = Lesson.objects.filter(segment=biz.segment, slug=slug, published=True).first()
     if les is None:
         raise AppError("not_found", "Lesson not found.", status_code=404)
@@ -113,7 +113,7 @@ def day_unlocked(user, week):
 
 
 def challenge_payload(user):
-    biz = require_interview(user)
+    biz = require_plan(user)
     run = getattr(user, "challenge", None)
     _, all_states = _all_day_states(user, biz)
     states = [s for s in all_states if s["week"] == 1]
@@ -127,8 +127,6 @@ def challenge_payload(user):
         "total": len(states),
         "current": current,
         "days": states,
-        "paywall_due": paywall_due(user),
-        "arm": user.arm,
     }
 
 
@@ -149,7 +147,7 @@ def challenge_start(request):
 
 @api_view(["GET"])
 def challenge_day(request, day):
-    biz = require_interview(request.user)
+    biz = require_plan(request.user)
     days, states = _all_day_states(request.user, biz)
     idx = next((i for i, d in enumerate(days) if d.day == day), None)
     if idx is None:
@@ -169,7 +167,7 @@ def challenge_day(request, day):
 
 @api_view(["POST"])
 def challenge_day_done(request, day):
-    biz = require_interview(request.user)
+    biz = require_plan(request.user)
     days, states = _all_day_states(request.user, biz)
     idx = next((i for i, d in enumerate(days) if d.day == day), None)
     if idx is None:
@@ -192,7 +190,7 @@ def challenge_day_done(request, day):
 
 def plan_payload(user):
     """Weeks 2-4: one small task a day after the challenge, for Growth plan owners."""
-    biz = require_interview(user)
+    biz = require_plan(user)
     run = getattr(user, "challenge", None)
     _, states = _all_day_states(user, biz)
     unlocked = has_tier(user, "growth")
@@ -228,6 +226,7 @@ def _content_row(c):
 
 @api_view(["GET", "POST"])
 def content(request):
+    require_plan(request.user)
     if request.method == "POST":
         items = request.data.get("items") or []
         kind = request.data.get("kind") or "posts"
@@ -250,6 +249,7 @@ def content(request):
 
 @api_view(["PATCH", "DELETE"])
 def content_item(request, pk):
+    require_plan(request.user)
     item = ContentItem.objects.filter(user=request.user, pk=pk).first()
     if item is None:
         raise AppError("not_found", "Not found.", status_code=404)
@@ -271,7 +271,7 @@ def content_item(request, pk):
 @api_view(["GET"])
 def home(request):
     user = request.user
-    biz = require_interview(user)
+    biz = require_plan(user)
     ch = challenge_payload(user)
     lessons = lesson_rows(user, biz.segment)
     next_lesson = next((l for l in lessons if not l["completed"] and not l["locked"]), None)
@@ -296,7 +296,6 @@ def home(request):
         "weeks_available": activity.weeks_available(user),
         "name": user.first_name,
         "tier": tier(user),
-        "arm": user.arm,
         "today": today,
         "challenge": ch,
         "next_lesson": next_lesson,
@@ -311,7 +310,7 @@ def home(request):
 
 @api_view(["GET"])
 def weekly_report(request):
-    require_interview(request.user)
+    require_plan(request.user)
     available = activity.weeks_available(request.user)
     try:
         number = int(request.GET.get("week") or available)

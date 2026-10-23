@@ -10,7 +10,7 @@ import { Card, IconTile } from '@/components/ui/primitives'
 import { Sheet } from '@/components/ui/sheet'
 import { useT } from '@/i18n'
 import { api } from '@/lib/api'
-import { refreshAll, track, useMe, usePlans, type PlansData, type TierFacts } from '@/lib/queries'
+import { refreshAll, track, usePlans, type PlansData, type TierFacts } from '@/lib/queries'
 import type { Plan } from '@/lib/types'
 import { cn, inr } from '@/lib/utils'
 import { ArrowCounterClockwise as PArrowCounterClockwise, DeviceMobile as PDeviceMobile, ShieldCheck as PShieldCheck } from '@phosphor-icons/react'
@@ -87,15 +87,14 @@ function PlanCard({ plan, selected, onSelect }: { plan: Plan; selected: boolean;
   )
 }
 
-type Col = { key: string; name: string; price: string; days: number | null; facts: TierFacts; code?: string }
+type Col = { key: string; name: string; price: string; days: number; facts: TierFacts; code: string }
 
-/** Side-by-side table, the free plan included, so owners see exactly what each choice gives them. */
+/** Side-by-side table so owners see exactly what each plan gives them. */
 function CompareTable({ data, selected, onSelect }: { data: PlansData; selected?: string; onSelect: (code: string) => void }) {
   const { t, pick } = useT()
-  const cols: Col[] = [
-    { key: 'free', name: t('plans.free'), price: t('plans.freePrice'), days: null, facts: data.tiers.free },
-    ...data.plans.map((p) => ({ key: p.code, code: p.code, name: pick(p.name), price: inr(p.price_inr), days: p.duration_days, facts: data.tiers[p.tier] })),
-  ]
+  const cols: Col[] = data.plans
+    .filter((p) => p.tier !== 'free')
+    .map((p) => ({ key: p.code, code: p.code, name: pick(p.name), price: inr(p.price_inr), days: p.duration_days, facts: data.tiers[p.tier as Exclude<typeof p.tier, 'free'>] }))
   const yes = <Check className="mx-auto h-5 w-5 text-success" strokeWidth={3} aria-label={t('plans.yes')} />
   const no = <Minus className="mx-auto h-5 w-5 text-subtle" aria-label={t('plans.no')} />
   const rows: { label: string; cell: (c: Col) => ReactNode }[] = [
@@ -105,7 +104,7 @@ function CompareTable({ data, selected, onSelect }: { data: PlansData; selected?
     { label: t('plans.rows.lessons'), cell: (c) => t('plans.nOfTotal', { n: c.facts.lessons, total: c.facts.lessons_total }) },
     { label: t('plans.rows.helpers'), cell: (c) => c.facts.helpers_per_day },
     { label: t('plans.rows.coach'), cell: (c) => c.facts.coach_per_day },
-    { label: t('plans.rows.length'), cell: (c) => (c.days ? t('plans.days', { n: c.days }) : t('plans.always')) },
+    { label: t('plans.rows.length'), cell: (c) => t('plans.days', { n: c.days }) },
   ]
   return (
     <section className="mt-12">
@@ -120,17 +119,10 @@ function CompareTable({ data, selected, onSelect }: { data: PlansData; selected?
               </th>
               {cols.map((c) => (
                 <th key={c.key} scope="col" className={cn('px-1 py-3 text-center align-bottom leading-tight sm:p-3', c.code === selected && 'bg-primary-soft')}>
-                  {c.code ? (
-                    <button type="button" onClick={() => onSelect(c.code!)} className="w-full rounded-xl px-1 py-1 hover:text-primary">
-                      <span className="block font-bold text-fg">{c.name}</span>
-                      <span className="mt-0.5 block text-xs font-semibold text-muted sm:text-sm">{c.price}</span>
-                    </button>
-                  ) : (
-                    <>
-                      <span className="block font-bold text-fg">{c.name}</span>
-                      <span className="mt-0.5 block text-xs font-semibold text-muted sm:text-sm">{c.price}</span>
-                    </>
-                  )}
+                  <button type="button" onClick={() => onSelect(c.code)} className="w-full rounded-xl px-1 py-1 hover:text-primary">
+                    <span className="block font-bold text-fg">{c.name}</span>
+                    <span className="mt-0.5 block text-xs font-semibold text-muted sm:text-sm">{c.price}</span>
+                  </button>
                 </th>
               ))}
             </tr>
@@ -155,7 +147,6 @@ export default function Plans() {
   const { t, pick } = useT()
   const errText = useErrorText()
   const nav = useNavigate()
-  const { data: me } = useMe()
   const { data, isLoading, isError, refetch } = usePlans()
   const [selected, setSelected] = useState<string>()
   const [mockOrder, setMockOrder] = useState<CheckoutResp | null>(null)
@@ -212,7 +203,6 @@ export default function Plans() {
   if (isError || !data) return <FlowLayout><ErrorState onRetry={() => refetch()} /></FlowLayout>
 
   const plan = data.plans.find((p) => p.code === selected)
-  const free = data.tiers.free
   function choose(code: string) {
     setSelected(code)
     track('plan_selected', { plan: code })
@@ -221,9 +211,6 @@ export default function Plans() {
   return (
     <FlowLayout wide>
       <div className="mx-auto max-w-4xl pb-32">
-        {me?.paywall_due && (
-          <div className="mb-5 rounded-2xl bg-success-soft px-4 py-3 text-center font-semibold text-success">{t('plans.freeWeekDone')}</div>
-        )}
         <div className="text-center">
           <h1 className="mx-auto max-w-2xl text-[1.75rem] font-extrabold leading-tight text-balance sm:text-4xl">
             {data.score !== null ? t('plans.title', { name: data.name, score: data.score }) : t('plans.titleNoScore')}
@@ -261,9 +248,8 @@ export default function Plans() {
             {plan && <span className="min-w-0 truncate">{t('plans.choose', { plan: pick(plan.name) })} · {inr(plan.price_inr)}</span>}
             <ArrowRight className="h-5 w-5 shrink-0" />
           </Button>
-          <button onClick={() => { track('paywall_dismissed'); nav('/app') }} className="flex min-h-9 flex-col items-center justify-center text-sm font-semibold text-muted hover:text-primary">
-            {t('plans.continueFree')}
-            <span className="text-xs font-normal text-subtle">{t('plans.freeNote', { lessons: free.lessons, coach: free.coach_per_day })}</span>
+          <button onClick={() => { track('paywall_dismissed'); nav('/results') }} className="h-9 text-sm font-semibold text-muted hover:text-primary">
+            {t('plans.backToReport')}
           </button>
         </div>
       </div>
