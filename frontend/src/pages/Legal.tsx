@@ -5,11 +5,12 @@ import { Card } from '@/components/ui/primitives'
 const DOCS = {
   terms: {
     title: 'Terms of Use',
-    updated: 'Last updated: 20 October 2026',
+    updated: 'Last updated: 23 October 2026',
     sections: [
       ['What InGage AI is', 'InGage AI is a coaching app for small business owners. It gives a Growth Score, recommendations, lessons, a 7-day challenge and AI-written drafts. It is guidance, not a guarantee of sales or income.'],
       ['Your account', 'You sign in with your mobile number and a one-time code. Keep your phone secure. One account is for one business owner.'],
-      ['Paid plans', 'Plans are one-time payments for a fixed number of days. They do not renew automatically. Prices are shown in Indian Rupees and include applicable taxes unless stated otherwise.'],
+      ['Paid plans', 'The 7-Day Growth Challenge is a one-time payment for 7 days. Growth is a subscription: monthly or yearly, paid by UPI autopay or card mandate, and it renews automatically at the end of each period until you cancel. Your bank or UPI app tells you before each automatic payment. Prices are shown in Indian Rupees and include applicable taxes unless stated otherwise.'],
+      ['Cancelling', 'You can cancel Growth at any time in My Business, in one tap. It then stops renewing, and you keep access until the end of the period you have already paid for. You can also cancel the mandate in your UPI app.'],
       ['7-day money-back promise', 'If you are not happy, request a refund in the app within 7 days of payment. Approved refunds go back to the original payment method, usually within 5 to 7 working days.'],
       ['AI drafts', 'AI-written text can contain mistakes. Check prices, sizes, dates and claims before you post or send anything. You are responsible for what you publish.'],
       ['Fair use', 'Daily limits apply to coach questions and AI drafts. Do not use the service for anything unlawful, misleading or harmful.'],
@@ -18,11 +19,11 @@ const DOCS = {
   },
   privacy: {
     title: 'Privacy Policy',
-    updated: 'Last updated: 20 October 2026',
+    updated: 'Last updated: 23 October 2026',
     sections: [
       ['What we collect', 'Your name, mobile number, language, your answers about your business, your score, lessons and challenge progress, messages with the coach, content you save, and payment status (we never see your card or UPI PIN).'],
       ['Why we use it', 'Only to coach you: to score your business, personalise your plan, write drafts for you, and improve the product. We use your consent, given at sign-up, as the basis under India\'s Digital Personal Data Protection Act, 2023.'],
-      ['AI processing', 'To write answers and drafts, parts of your business profile and messages are sent to our AI provider. They process it for us and do not use it to train their models.'],
+      ['AI processing', 'To write answers and drafts, parts of your business profile, your messages and any product photo you add are sent to our AI provider. They process it for us and do not use it to train their models. We do not keep the photos you add for AI drafts; posts you make with the post maker stay on your phone.'],
       ['Sharing', 'We do not sell your data. We share it only with service providers that run the app for us (hosting, SMS, payments, AI), under contract.'],
       ['Your rights', 'You can see and edit what the coach remembers in My Business, withdraw consent, and delete your account at any time from My Business. Deletion removes your profile, answers, chats and saved content; payment records are kept, without your name, as the law requires.'],
       ['Security and storage', 'Data is stored on servers in India with encryption in transit. Sign-in codes are stored only as secure hashes.'],
