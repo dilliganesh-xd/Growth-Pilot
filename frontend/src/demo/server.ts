@@ -503,6 +503,12 @@ on('me/delete', (_m, b) => {
 
 on('events', () => ({ ok: true }))
 
+on('stories', () => {
+  const rows = (C.stories ?? []).map(({ kind: _k, ...s }: any) => s)
+  const founder = (C.stories ?? []).findIndex((s: any) => s.kind === 'founder')
+  return { founder: founder >= 0 ? rows[founder] : null, stories: rows.filter((_: any, i: number) => (C.stories[i].kind === 'owner')).slice(0, 6) }
+})
+
 on('onboarding/questions', () => ({ questions: questions().map(questionPayload) }))
 
 on('interview', () => {

@@ -15,11 +15,27 @@ from apps.billing.views import plan_row
 from apps.coach import mock
 from apps.coach.limits import DAILY_LIMITS
 from apps.core.i18n import tr, tr_lines
-from apps.core.models import SiteConfig
+from apps.core.models import SiteConfig, Story
 from apps.growth import report
 from apps.growth.models import FocusItem, Question, Segment, Tool
 from apps.growth.views import _question_payload
 from apps.learning.models import ChallengeDay, Festival, Lesson, Week, WeekAction
+
+
+def copy_media(field, media_dir):
+    """Copies an uploaded file into the static demo and returns its relative path."""
+    if not field:
+        return ""
+    target = media_dir / Path(field.name).name
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(field.path, target)
+    return f"demo-media/{target.name}"
+
+
+def story_payload(s, media_dir):
+    return {"kind": s.kind, "name": s.name, "business": s.business, "city": s.city, "photo": copy_media(s.photo, media_dir),
+            "quote": tr(s, "quote"), "result_label": tr(s, "result_label"), "result_before": s.result_before,
+            "result_after": s.result_after, "result_period": tr(s, "result_period")}
 
 
 def lesson_payload(les, media_dir):
@@ -79,6 +95,7 @@ class Command(BaseCommand):
                       "steps": tr_lines(d, "steps"), "ai_kind": d.ai_kind, "ai_label": tr(d, "ai_label"), "result": tr(d, "result")}
                      for d in ChallengeDay.objects.filter(segment=seg).select_related("lesson")],
             "plans": [plan_row(p) for p in Plan.objects.filter(active=True)],
+            "stories": [story_payload(s, media_dir) for s in Story.objects.filter(published=True, consent=True)],
             "actions": [{"key": a.key, "area": a.area, "ai_kind": a.ai_kind, "title": tr(a, "title"), "why": tr(a, "why")}
                         for a in WeekAction.objects.filter(active=True)],
             "festivals": [{"id": f.pk, "date": f.date.isoformat(), "name": tr(f, "name"), "offer_topic": tr(f, "offer_topic")}

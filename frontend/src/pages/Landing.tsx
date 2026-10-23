@@ -1,5 +1,6 @@
 import { AnimatePresence, motion, useInView } from 'motion/react'
 import { ArrowRight, ArrowUpRight, BadgeCheck, Check, FileText, Menu, ShieldCheck, X } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { LanguageSwitcher, Logo, LogoMark, ThemeToggle } from '@/components/brand'
@@ -13,8 +14,9 @@ import { ButtonLink, buttonStyles } from '@/components/ui/button'
 import { AccentText, Badge, Card, SectionLabel, StatTile, IconTile } from '@/components/ui/primitives'
 import { useT } from '@/i18n'
 import { projectScore } from '@/lib/projection'
+import { api } from '@/lib/api'
 import { useMe } from '@/lib/queries'
-import { AREA_KEYS } from '@/lib/types'
+import { AREA_KEYS, type Tr } from '@/lib/types'
 import { cn, jumpTo } from '@/lib/utils'
 import {
   BookOpenText as PBookOpenText, CalendarCheck as PCalendarCheck, Camera as PCamera, Clock as PClock, Coffee as PCoffee, Diamond as PDiamond, Dress as PDress, HandHeart as PHandHeart,
@@ -250,6 +252,11 @@ function Showcase() {
   return (
     <section id="showcase" className="relative scroll-mt-24 px-4 py-16 sm:py-24">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-full bg-[radial-gradient(60%_50%_at_50%_40%,var(--bg-glow-2),transparent_70%)]" aria-hidden />
+      <Reveal className="relative mx-auto mb-10 max-w-2xl text-center">
+        <p className="label-mono text-primary">{t('landing.showLabel')}</p>
+        <h2 className="mt-3 text-[2rem] leading-[1.05] tracking-[-0.035em] text-balance sm:text-[2.8rem]"><AccentText text={t('landing.showTitle')} n={2} /></h2>
+        <p className="mx-auto mt-3 max-w-xl text-muted">{t('landing.showSub')}</p>
+      </Reveal>
       <Reveal className="relative mx-auto w-full max-w-xl">
         <ScorePreview />
         <ProjectionCard />
@@ -323,13 +330,14 @@ function ScorePreview() {
       <TiltCard className="relative rounded-[29px]">
         <div className="border-spin rounded-[29px] p-px shadow-pop">
           <div className="relative overflow-hidden rounded-[28px] bg-surface/90 p-5 text-left backdrop-blur-xl sm:p-6">
+            <span className="absolute right-4 top-4 rounded-full border border-line-strong bg-surface px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-[0.12em] text-muted">{t('landing.sampleTag')}</span>
             <div className="flex items-center gap-5">
               <ScoreRing value={inView ? 43 : 0} size={108} stroke={10} label={t('results.outOf')} />
               <div className="min-w-0">
                 <p className="label-mono text-subtle">{t('results.scoreTitle')}</p>
                 <div className="mt-1.5 flex items-center gap-2">
-                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand font-display text-[13px] font-bold text-white">P</span>
-                  <p className="truncate font-display text-xl font-semibold text-fg">Priya Boutique</p>
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand text-white"><PStorefront weight="fill" className="h-4 w-4" /></span>
+                  <p className="truncate font-display text-xl font-semibold text-fg">{t('landing.sampleName')}</p>
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
                   <span className="inline-flex rounded-full bg-info-soft px-2.5 py-0.5 text-xs font-semibold text-info">{t('scoreLabel.getting_traction')}</span>
@@ -369,6 +377,105 @@ function ScorePreview() {
         </div>
       </TiltCard>
     </div>
+  )
+}
+
+const TIMELINE_ICONS = [PClock, PStorefront, PLightning, PTrendUp, PCalendarCheck]
+
+/** What an owner gets, and when: concrete things done, not promised sales numbers. */
+function GrowthTimeline() {
+  const { t, tl } = useT()
+  const steps = tl<{ when: string; t: string; b: string }[]>('landing.timeline')
+  const from = SAMPLE_PROJECTION[0]
+  const to = SAMPLE_PROJECTION[SAMPLE_PROJECTION.length - 1]
+  return (
+    <section className="mx-auto max-w-6xl px-4 py-16 sm:py-24">
+      <SectionHead label={t('landing.timelineLabel')} title={t('landing.timelineTitle')} sub={t('landing.timelineSub')} accentWords={2} />
+      <Stagger className="relative mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-5" gap={0.08}>
+        {steps.map((s, i) => {
+          const Icon = TIMELINE_ICONS[i]
+          return (
+            <StaggerItem key={s.when}>
+              <div className={cn('relative flex h-full flex-col rounded-card border bg-surface p-5', i === 2 ? 'border-primary/40 shadow-pop' : 'border-line')}>
+                <span className={cn('self-start rounded-full px-3 py-1 text-xs font-bold', i === 2 ? 'bg-primary text-white' : 'bg-primary-soft text-primary')}>{s.when}</span>
+                <IconTile icon={Icon} tone={i === 2 ? 'brand' : 'leaf'} size="md" className="mt-4" />
+                <h3 className="mt-3 text-lg leading-snug">{s.t}</h3>
+                <p className="mt-1.5 text-[14.5px] text-muted">{s.b.replace('{{from}}', String(from)).replace('{{to}}', String(to))}</p>
+              </div>
+            </StaggerItem>
+          )
+        })}
+      </Stagger>
+      <p className="mx-auto mt-6 max-w-2xl text-center text-sm text-subtle">{t('landing.timelineNote')}</p>
+    </section>
+  )
+}
+
+interface StoryRow {
+  name: string; business: string; city: string; photo: string; quote: Tr
+  result_label: Tr; result_before: string; result_after: string; result_period: Tr
+}
+
+function Avatar({ s, size }: { s: StoryRow; size: string }) {
+  return s.photo
+    ? <img src={s.photo} alt={s.name} loading="lazy" className={cn('shrink-0 rounded-full object-cover', size)} />
+    : <span className={cn('grid shrink-0 place-items-center rounded-full bg-brand font-display font-bold text-white', size)}>{s.name.charAt(0)}</span>
+}
+
+/** Real owners and the founder, added in the admin with consent. Nothing shows until they exist. */
+function RealVoices() {
+  const { t, pick } = useT()
+  const { data } = useQuery({ queryKey: ['stories'], queryFn: () => api.get<{ founder: StoryRow | null; stories: StoryRow[] }>('stories'), staleTime: 5 * 60_000 })
+  if (!data || (!data.founder && !data.stories.length)) return null
+  return (
+    <section className="mx-auto max-w-6xl px-4 py-16 sm:py-24">
+      {data.stories.length > 0 && (
+        <>
+          <SectionHead label={t('landing.storiesLabel')} title={t('landing.storiesTitle')} sub={t('landing.storiesSub')} accentWords={2} />
+          <Stagger className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-3" gap={0.08}>
+            {data.stories.map((s) => (
+              <StaggerItem key={s.name}>
+                <figure className="flex h-full flex-col rounded-card border border-line bg-surface p-6 shadow-card">
+                  {s.result_after && (
+                    <div className="rounded-2xl bg-success-soft p-4">
+                      <p className="font-display text-3xl font-extrabold text-success">
+                        {s.result_before && <span className="text-xl text-success/70">{s.result_before} → </span>}{s.result_after}
+                      </p>
+                      <p className="text-sm font-semibold text-fg">{pick(s.result_label)}</p>
+                      {pick(s.result_period) && <p className="text-xs text-muted">{pick(s.result_period)}</p>}
+                    </div>
+                  )}
+                  <blockquote className="mt-4 flex-1 text-[15.5px] leading-relaxed text-fg">“{pick(s.quote)}”</blockquote>
+                  <figcaption className="mt-5 flex items-center gap-3">
+                    <Avatar s={s} size="h-11 w-11 text-base" />
+                    <div className="min-w-0">
+                      <p className="font-bold text-fg">{s.name}</p>
+                      <p className="truncate text-sm text-muted">{[s.business, s.city].filter(Boolean).join(' · ')}</p>
+                    </div>
+                  </figcaption>
+                </figure>
+              </StaggerItem>
+            ))}
+          </Stagger>
+        </>
+      )}
+      {data.founder && (
+        <Reveal className={cn('mx-auto max-w-3xl', data.stories.length > 0 && 'mt-16')}>
+          <figure className="relative overflow-hidden rounded-[32px] border border-line bg-surface p-7 text-center shadow-pop sm:p-10">
+            <div className="absolute -right-20 -top-24 h-64 w-64 rounded-full bg-[radial-gradient(closest-side,var(--bg-glow-1),transparent)]" aria-hidden />
+            <p className="label-mono relative text-primary">{t('landing.founderLabel')}</p>
+            <blockquote className="relative mt-4 font-display text-[1.35rem] leading-snug text-fg text-balance sm:text-2xl">“{pick(data.founder.quote)}”</blockquote>
+            <figcaption className="relative mt-6 flex items-center justify-center gap-3">
+              <Avatar s={data.founder} size="h-12 w-12 text-lg" />
+              <div className="text-left">
+                <p className="font-bold text-fg">{data.founder.name}</p>
+                <p className="text-sm text-muted">{data.founder.business}</p>
+              </div>
+            </figcaption>
+          </figure>
+        </Reveal>
+      )}
+    </section>
   )
 }
 
@@ -472,7 +579,7 @@ function Faq() {
 }
 
 function SectionHead({ n, label, title, sub, accentWords = 1, className, align = 'center' }: {
-  n: number; label: string; title: string; sub?: string; accentWords?: number; className?: string; align?: 'center' | 'left'
+  n?: number; label: string; title: string; sub?: string; accentWords?: number; className?: string; align?: 'center' | 'left'
 }) {
   return (
     <Reveal className={cn(align === 'center' ? 'mx-auto max-w-3xl text-center' : 'max-w-2xl', className)}>
@@ -496,6 +603,8 @@ export default function Landing() {
       <FloatingNav cta={cta} />
       <Hero cta={cta} />
       <Showcase />
+      <GrowthTimeline />
+      <RealVoices />
       <StatStrip />
 
       {/* 01 — Six areas, one 3D object each */}

@@ -44,3 +44,35 @@ def track(name, user=None, **props):
     if user is None or not getattr(user, "is_authenticated", False):
         user = None
     Event.objects.create(name=name, user=user, arm=getattr(user, "arm", "") or "", props=props)
+
+
+class Story(models.Model):
+    """Real owner stories and the founder note for the landing page.
+
+    Only real people, with their written consent, and only results that are true and checkable
+    (screenshots, order books). Nothing shows until both `consent` and `published` are ticked.
+    """
+
+    KIND_CHOICES = [("owner", "Owner story"), ("founder", "Founder note")]
+
+    kind = models.CharField(max_length=10, choices=KIND_CHOICES, default="owner")
+    name = models.CharField(max_length=80)
+    business = models.CharField(max_length=120, help_text="Owner: business type and name. Founder: role, e.g. Founder, InGage AI")
+    city = models.CharField(max_length=60, blank=True)
+    photo = models.FileField(upload_to="stories/", blank=True, help_text="A real photo, used with permission")
+    quote = models.TextField(help_text="In their own words")
+    result_label = models.CharField(max_length=80, blank=True, help_text="Owner stories: what changed, e.g. WhatsApp orders a week")
+    result_before = models.CharField(max_length=20, blank=True, help_text="e.g. 6")
+    result_after = models.CharField(max_length=20, blank=True, help_text="e.g. 15")
+    result_period = models.CharField(max_length=60, blank=True, help_text="e.g. after 4 weeks")
+    consent = models.BooleanField(default=False, help_text="The person agreed in writing to be shown on the website")
+    published = models.BooleanField(default=False)
+    order = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["order", "-created_at"]
+        verbose_name_plural = "Stories"
+
+    def __str__(self):
+        return f"{self.name} ({self.get_kind_display()})"

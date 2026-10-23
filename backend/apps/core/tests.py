@@ -317,3 +317,15 @@ class JourneyTest(TestCase):
         self.assertEqual(r.status_code, 200, r.content)
         self.assertEqual([i["label"] for i in r.json()["items"]], ["Instagram", "WhatsApp", "Weekend offer", "Reel"])
         self.assertEqual(self.post("/api/ai/photo", {"image": "data:text/plain;base64,aGk="}).json()["error"]["code"], "bad_photo")
+
+    def test_stories_need_consent_and_publishing(self):
+        from apps.core.models import Story
+        Story.objects.create(name="Draft", business="Boutique", quote_en="Not yet", consent=True, published=False)
+        Story.objects.create(name="No consent", business="Boutique", quote_en="Hidden", consent=False, published=True)
+        Story.objects.create(name="Meena", business="Meena Boutique", city="Madurai", quote_en="Real words",
+                             result_label_en="WhatsApp orders a week", result_before="6", result_after="15", consent=True, published=True)
+        Story.objects.create(kind="founder", name="Founder", business="Founder, InGage AI", quote_en="Why we built this",
+                             consent=True, published=True)
+        r = self.client.get("/api/stories").json()
+        self.assertEqual([s["name"] for s in r["stories"]], ["Meena"])
+        self.assertEqual(r["founder"]["name"], "Founder")

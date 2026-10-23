@@ -23,6 +23,7 @@ api = [
     path("me", accounts.me),
     path("me/delete", accounts.delete_account),
     path("events", core.client_event),
+    path("stories", core.stories),
 
     path("onboarding/questions", growth.onboarding_questions),
     path("interview", growth.interview),

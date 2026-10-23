@@ -1,6 +1,7 @@
 from django.contrib import admin
+from modeltranslation.admin import TranslationAdmin
 
-from .models import Event, SiteConfig
+from .models import Event, SiteConfig, Story
 
 
 @admin.register(SiteConfig)
@@ -18,3 +19,16 @@ class EventAdmin(admin.ModelAdmin):
     list_filter = ("name", "arm")
     search_fields = ("user__phone",)
     date_hierarchy = "created_at"
+
+
+@admin.register(Story)
+class StoryAdmin(TranslationAdmin):
+    list_display = ("name", "kind", "business", "city", "consent", "published", "order")
+    list_editable = ("published", "order")
+    list_filter = ("kind", "published", "consent")
+    fieldsets = (
+        (None, {"fields": ("kind", "name", "business", "city", "photo", "quote"),
+                "description": "Only real people, with written consent, and only true, checkable results."}),
+        ("Result (owner stories)", {"fields": ("result_label", "result_before", "result_after", "result_period")}),
+        ("Publish", {"fields": ("consent", "published", "order")}),
+    )
