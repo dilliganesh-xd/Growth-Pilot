@@ -25,7 +25,7 @@ const en = {
   landing: {
     banner: 'Now open for boutique and fashion shops',
     navHow: 'How it works', navTypes: 'Shop types', navFaq: 'Questions', login: 'Log in', dashboard: 'My dashboard',
-    heroBefore: 'Grow your shop with AI.', heroMiddle: 'Learn it in', heroAfter: 'Use it with confidence.',
+    heroBefore: 'Grow your business with AI.', heroMiddle: 'Learn it in', heroAfter: 'Use it with confidence.',
     heroWords: ['your language', 'Tamil', 'Hindi', 'English'],
     cta: 'Get my free Growth Report', ctaNote: 'Free · 5 minutes · No card needed',
     proof1: 'Made for small shops', proof2: 'Tamil, Hindi and English', proof3: 'Simple, honest advice',
@@ -274,7 +274,7 @@ const en = {
       { v: '3', l: 'languages: Tamil, Hindi, English' },
       { v: '₹149', l: 'plans start from, pay once' },
     ],
-    seeHow: 'See how it works', newBadge: 'New', builtFor: 'Made for', reportShow: 'One report. All the answers you need.',
+    seeHow: 'See how it works', newBadge: 'New', openNow: 'Open now', builtFor: 'Made for', reportShow: 'One report. All the answers you need.',
     navAreas: '6 areas', reportReady: 'Growth Report ready', reportName: 'Growth Report', reportComplete: 'Ready',
     statScore: 'Growth Score', statTime: 'Time taken', statActions: 'Things to fix', areaOverview: 'Your 6 areas',
     areasEyebrow: 'What we check', areasTitle: '6 things that decide how your shop grows',

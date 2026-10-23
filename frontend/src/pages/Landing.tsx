@@ -224,18 +224,23 @@ function HeroMarquee() {
   const names = tl<string[]>('landing.types')
   const row = TYPES.map((x, i) => ({ ...x, name: names[i] }))
   return (
-    <div className="relative z-[1] pb-6 sm:pb-8" aria-label={t('landing.typesTitle')}>
-      <p className="mb-3 text-center text-[13px] font-medium text-subtle">{t('ds.builtFor')}</p>
-      <div className="relative overflow-hidden py-1 [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)]">
-        <ul className="flex w-max animate-marquee gap-3 hover:[animation-play-state:paused]">
-          {[...row, ...row, ...row, ...row].map(({ icon, color, name }, i) => (
-            <li
-              key={i}
-              aria-hidden={i >= row.length || undefined}
-              className="badge-glass flex shrink-0 items-center gap-2.5 rounded-full py-1.5 pl-1.5 pr-4 text-[14.5px] font-semibold text-fg"
-            >
-              <IconTile icon={icon} color={color} size="sm" />
-              {name}
+    <div className="relative z-[1] pb-7 sm:pb-10" aria-label={t('landing.typesTitle')}>
+      <p className="mb-4 text-center text-[12px] font-semibold uppercase tracking-[0.16em] text-subtle">{t('ds.builtFor')}</p>
+      <div className="relative overflow-hidden py-2 [mask-image:linear-gradient(to_right,transparent,black_14%,black_86%,transparent)]">
+        {/* A logo row, not buttons: icon and name on the page itself, a small dot between each. */}
+        <ul className="flex w-max animate-marquee items-center hover:[animation-play-state:paused]">
+          {[...row, ...row, ...row, ...row].map(({ icon, color, name, open }, i) => (
+            <li key={i} aria-hidden={i >= row.length || undefined} className="flex shrink-0 items-center">
+              <span className="flex items-center gap-3 px-6 sm:px-8">
+                <IconTile icon={icon} color={color} size="md" className={cn(!open && 'opacity-70 saturate-[0.85]')} />
+                <span className="flex flex-col items-start leading-tight">
+                  <span className={cn('whitespace-nowrap text-[16px] font-semibold tracking-[-0.01em] sm:text-[17px]', open ? 'text-fg' : 'text-fg/60')}>{name}</span>
+                  <span className={cn('text-[11px] font-semibold uppercase tracking-[0.12em]', open ? 'text-success' : 'text-subtle')}>
+                    {open ? t('ds.openNow') : t('common.soon')}
+                  </span>
+                </span>
+              </span>
+              <span className="h-1.5 w-1.5 rounded-full bg-gradient-to-br from-[var(--logo-a)] to-[var(--logo-c)] opacity-60" aria-hidden />
             </li>
           ))}
         </ul>

@@ -270,7 +270,7 @@ const ta: Dict = {
       { v: '3', l: 'மொழிகள்: தமிழ், இந்தி, ஆங்கிலம்' },
       { v: '₹149', l: 'முதல் திட்டங்கள், ஒருமுறை கட்டணம்' },
     ],
-    seeHow: 'எப்படி வேலை செய்கிறது', newBadge: 'புதிது', builtFor: 'இவர்களுக்காக', reportShow: 'ஒரே report. உங்களுக்குத் தேவையான எல்லா பதில்களும்.',
+    seeHow: 'எப்படி வேலை செய்கிறது', newBadge: 'புதிது', openNow: 'இப்போது திறந்துள்ளது', builtFor: 'இவர்களுக்காக', reportShow: 'ஒரே report. உங்களுக்குத் தேவையான எல்லா பதில்களும்.',
     navAreas: 'ஆறு பகுதிகள்', reportReady: 'Growth Report தயார்', reportName: 'Growth Report', reportComplete: 'முடிந்தது',
     statScore: 'Growth Score', statTime: 'எடுத்த நேரம்', statActions: 'முக்கிய செயல்கள்', areaOverview: 'ஆறு பகுதிகளின் சுருக்கம்',
     areasEyebrow: 'நாங்கள் அளப்பவை', areasTitle: 'உங்கள் கடையின் வளர்ச்சியைத் தீர்மானிக்கும் ஆறு பகுதிகள்',

@@ -270,7 +270,7 @@ const hi: Dict = {
       { v: '3', l: 'भाषाएँ: तमिल, हिंदी, अंग्रेज़ी' },
       { v: '₹149', l: 'से plans, एक बार का भुगतान' },
     ],
-    seeHow: 'देखें कैसे काम करता है', newBadge: 'नया', builtFor: 'इनके लिए', reportShow: 'एक report. आपके हर सवाल का जवाब.',
+    seeHow: 'देखें कैसे काम करता है', newBadge: 'नया', openNow: 'अभी खुला है', builtFor: 'इनके लिए', reportShow: 'एक report. आपके हर सवाल का जवाब.',
     navAreas: 'छह क्षेत्र', reportReady: 'Growth Report तैयार', reportName: 'Growth Report', reportComplete: 'पूरा',
     statScore: 'Growth Score', statTime: 'लगा समय', statActions: 'मुख्य काम', areaOverview: 'छह क्षेत्रों का सार',
     areasEyebrow: 'हम क्या मापते हैं', areasTitle: 'छह क्षेत्र जो तय करते हैं कि आपकी दुकान कैसे बढ़ेगी',
