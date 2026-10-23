@@ -15,7 +15,7 @@ import { useT } from '@/i18n'
 import { projectScore } from '@/lib/projection'
 import { useMe } from '@/lib/queries'
 import { AREA_KEYS } from '@/lib/types'
-import { cn } from '@/lib/utils'
+import { cn, jumpTo } from '@/lib/utils'
 import {
   Camera as PCamera, Clock as PClock, Coffee as PCoffee, Diamond as PDiamond, Dress as PDress, HandHeart as PHandHeart,
   Lightning as PLightning, ListChecks as PListChecks, Scissors as PScissors, ShieldCheck as PShieldCheck,
@@ -62,7 +62,7 @@ function FloatingNav({ cta }: { cta: ReturnType<typeof useCta> }) {
         <Logo />
         <nav className="hidden items-center gap-1 text-[14px] font-medium text-muted lg:flex" aria-label="Sections">
           {links.map(([h, k]) => (
-            <a key={h} href={h} className="rounded-full px-3.5 py-1.5 transition-colors hover:bg-surface-2 hover:text-fg">{t(k)}</a>
+            <a key={h} href={h} onClick={(e) => jumpTo(e, h.slice(1))} className="rounded-full px-3.5 py-1.5 transition-colors hover:bg-surface-2 hover:text-fg">{t(k)}</a>
           ))}
         </nav>
         <div className="flex items-center gap-1.5">
@@ -89,7 +89,7 @@ function FloatingNav({ cta }: { cta: ReturnType<typeof useCta> }) {
             aria-label="Sections"
           >
             {links.map(([h, k]) => (
-              <a key={h} href={h} onClick={() => setOpen(false)} className="flex h-12 items-center justify-between rounded-2xl px-4 font-medium text-fg hover:bg-surface-2">
+              <a key={h} href={h} onClick={(e) => { setOpen(false); jumpTo(e, h.slice(1)) }} className="flex h-12 items-center justify-between rounded-2xl px-4 font-medium text-fg hover:bg-surface-2">
                 {t(k)} <ArrowUpRight className="h-4 w-4 text-subtle" />
               </a>
             ))}
@@ -207,7 +207,7 @@ function Hero({ cta }: { cta: ReturnType<typeof useCta> }) {
           <ButtonLink to={cta.to} size="xl" className="group w-full sm:w-auto">
             {t('landing.cta')} <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
           </ButtonLink>
-          <a href="#showcase" className={cn(buttonStyles({ variant: 'glass', size: 'xl' }), 'hidden sm:inline-flex')}>
+          <a href="#showcase" onClick={(e) => jumpTo(e, 'showcase')} className={cn(buttonStyles({ variant: 'glass', size: 'xl' }), 'hidden sm:inline-flex')}>
             {t('ds.seeHow')}
           </a>
         </motion.div>

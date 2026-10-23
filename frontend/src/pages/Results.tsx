@@ -15,7 +15,7 @@ import { AccentText, Badge, Card, SectionLabel, StatTile, IconTile } from '@/com
 import { useT } from '@/i18n'
 import { track, useMe, useResults } from '@/lib/queries'
 import { AREA_KEYS, type AreaKey, type Results as R } from '@/lib/types'
-import { cn } from '@/lib/utils'
+import { cn, jumpTo } from '@/lib/utils'
 import {
   CalendarDots as PCalendarDots, ChatTeardropText as PChatTeardropText, Gauge as PGauge, GearSix as PGearSix,
   ArrowsClockwise as PArrowsClockwise, Equals as PEquals, Handbag as PHandbag, Megaphone as PMegaphone, Rocket as PRocket,
@@ -91,6 +91,7 @@ function SectionNav({ active }: { active: SectionKey }) {
             key={s}
             data-k={s}
             href={`#r-${s}`}
+            onClick={(e) => jumpTo(e, `r-${s}`)}
             className={cn(
               'relative flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold transition-colors',
               active === s ? 'text-contrast-fg dark:text-primary-fg' : 'text-muted hover:text-fg',

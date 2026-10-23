@@ -47,3 +47,15 @@ export function storage<T>(key: string, fallback: T) {
     },
   }
 }
+
+/**
+ * In-page link handler: scroll to the section instead of changing the URL hash.
+ * The static demo routes with #/ URLs, so a plain href="#how" would be read as a page and show "Page not found".
+ */
+export function jumpTo(e: { preventDefault: () => void }, id: string) {
+  const el = document.getElementById(id)
+  if (!el) return
+  e.preventDefault()
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  el.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' })
+}

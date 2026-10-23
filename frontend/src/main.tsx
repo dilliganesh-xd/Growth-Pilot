@@ -15,6 +15,13 @@ ensureCsrf()
 // The static demo uses #/ URLs so any static host can serve it, in any folder, with no rewrite rules.
 const Router = import.meta.env.VITE_DEMO === '1' ? HashRouter : BrowserRouter
 
+// Old or shared section links (e.g. /#how) are not pages in the demo: open the landing page and scroll there.
+const section = import.meta.env.VITE_DEMO === '1' ? location.hash.match(/^#([\w-]+)$/)?.[1] : undefined
+if (section) {
+  history.replaceState(null, '', `${location.pathname}${location.search}#/`)
+  window.addEventListener('load', () => setTimeout(() => document.getElementById(section)?.scrollIntoView({ block: 'start' }), 400))
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
