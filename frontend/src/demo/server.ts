@@ -405,7 +405,11 @@ function generateItems(kind: string, topic: string, language: string) {
   const p = (topic || S.biz.fields.products.split(',')[0] || 'new collection').trim()
   const byLang = C.mock.generate[kind] ?? C.mock.generate.posts
   const rows: [string, string][] = byLang[language] ?? byLang.en
-  return rows.map(([label, text]) => ({ label, text: text.replaceAll('{p}', p) }))
+  // Same as the backend: a typed topic is used as typed; a product from the answers reads lower-case mid-sentence.
+  const cap = p.charAt(0).toUpperCase() + p.slice(1)
+  const lower = p.charAt(0).toLowerCase() + p.slice(1)
+  const fill = (t: string) => (topic ? t.replaceAll('{p}', p) : t.replace(/(^|[.!?]\s+|\n)\{p\}/g, `$1${cap}`).replaceAll('{p}', lower))
+  return rows.map(([label, text]) => ({ label, text: fill(text) }))
 }
 
 function coachReply(message: string) {

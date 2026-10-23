@@ -86,6 +86,8 @@ export const useLearn = () =>
 
 export interface LessonData {
   slug: string; order: number; minutes: number; title: Tr; why: Tr; idea: Tr; points: TrList
+  /** Optional picture (Learn step) and video link (See step), set in the admin. */
+  image: string; image_alt: Tr; video_url: string
   examples: { tag: Tr; text: Tr }[]; try_prompt: Tr; try_choices: TrList
   quiz: { text: Tr; correct: number; explanation: Tr }[]
   ai_kind: string; use_prompt: Tr; use_input_label: Tr; use_input_placeholder: Tr; save_text: Tr

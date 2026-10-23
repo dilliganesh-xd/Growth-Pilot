@@ -212,12 +212,12 @@ export default function MyBusiness() {
                 </div>
               )}
               <div className="mt-3 flex flex-wrap gap-2">
-                {biz.checkin_due ? (
+                {biz.checkin_due && me?.has_plan ? (
                   <ButtonLink to="/app/checkin" size="sm">{t('me.checkin')}</ButtonLink>
                 ) : null}
                 <ShareScoreButton score={score} name={me?.first_name ?? ''} />
               </div>
-              {!biz.checkin_due && <p className="mt-2 text-xs text-muted">{t('me.checkinNotDue')}</p>}
+              {!biz.checkin_due && me?.has_plan && <p className="mt-2 text-xs text-muted">{t('me.checkinNotDue')}</p>}
             </div>
           </div>
           <AreaBars areas={score.areas} previous={score.previous?.areas} className="mt-6" />

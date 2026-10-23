@@ -10,7 +10,7 @@ class WeekTR(TranslationOptions):
 
 @register(Lesson)
 class LessonTR(TranslationOptions):
-    fields = ("title", "summary", "why", "idea", "points", "try_prompt", "try_choices",
+    fields = ("title", "summary", "why", "idea", "points", "image_alt", "try_prompt", "try_choices",
               "use_prompt", "use_input_label", "use_input_placeholder", "save_text")
 
 

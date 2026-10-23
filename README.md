@@ -46,7 +46,8 @@ Open http://127.0.0.1:5180. In development the OTP is printed in the backend con
 code screen ("Test mode code"). Payments use a test sheet; no money moves.
 
 Admin: http://127.0.0.1:5180/admin/ — content editor (questions, scoring points, focus rules, tools,
-lessons, challenge days, plans, all with English/Tamil/Hindi tabs), owners, orders, one-click refund
+lessons with an optional picture (Learn step) and YouTube or .mp4 video link (See step), challenge days, plans,
+all with English/Tamil/Hindi tabs), owners, orders, one-click refund
 approval, LLM usage, and **Pilot dashboard** (`/admin/metrics/`: funnel, conversion, revenue and LLM cost
 by plan).
 
@@ -134,4 +135,3 @@ These need people, keys or decisions, not code:
 - Real keys for Razorpay, MSG91 (with a DLT-approved OTP template) and Anthropic; production `SECRET_KEY`, domain, HTTPS.
 - Try it with 2-3 boutique owners on real phones (Android Chrome and iPhone Safari), including the PDF download.
 - Pick an analytics tool if you want one beyond the built-in pilot dashboard.
-- Final prices (the 4-week plan costs about the same per day as the 1-week plan today).

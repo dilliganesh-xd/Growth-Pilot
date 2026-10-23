@@ -84,8 +84,8 @@ class JourneyTest(TestCase):
         self.assertTrue(ch["completed"])
 
         # Lessons now open up to sprint tier
-        self.assertEqual(self.client.get("/api/learn/whatsapp-sell").status_code, 200)
-        self.assertEqual(self.client.get("/api/learn/simple-reels").status_code, 402)
+        self.assertEqual(self.client.get("/api/learn/simple-reels").status_code, 200)
+        self.assertEqual(self.client.get("/api/learn/whatsapp-sell").status_code, 402)
         r = self.post("/api/learn/instagram-content/progress", {"step": 4, "complete": True})
         self.assertTrue(r.json()["completed"])
 

@@ -7,6 +7,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Generator, useErrorText } from '@/components/generator'
 import { ErrorState } from '@/components/layout'
+import { LessonImage, LessonVideo } from '@/components/lesson-media'
 import { Button, ButtonLink } from '@/components/ui/button'
 import { Badge, Card, Chip, Skeleton, IconTile } from '@/components/ui/primitives'
 import { useT } from '@/i18n'
@@ -137,6 +138,7 @@ export default function Lesson() {
               <p className="mt-5 text-xs font-bold uppercase tracking-wide text-success">{t('learn.idea')}</p>
               <p className="mt-2 text-[17px] text-fg/85">{pick(data.idea)}</p>
             </Card>
+            {data.image && <LessonImage src={data.image} alt={pick(data.image_alt) || pick(data.title)} />}
             <Card className="p-6">
               <p className="flex items-center gap-3 font-bold"><IconTile icon={PLightbulb} tone="sun" size="sm" />{t('learn.points')}</p>
               <ul className="mt-3 space-y-2.5">
@@ -149,17 +151,20 @@ export default function Lesson() {
         )}
 
         {step === 1 && (
-          <Card className="p-6">
-            <p className="text-xs font-bold uppercase tracking-wide text-success">{t('learn.examples')}</p>
-            <ul className="mt-4 space-y-3">
-              {data.examples.map((ex, i) => (
-                <li key={i} className="flex items-start gap-3 rounded-2xl border border-line p-4">
-                  <Badge tone="brand" className="mt-0.5 shrink-0">{pick(ex.tag)}</Badge>
-                  <span className="text-[16px] font-medium text-fg">{pick(ex.text)}</span>
-                </li>
-              ))}
-            </ul>
-          </Card>
+          <>
+            {data.video_url && <LessonVideo url={data.video_url} title={pick(data.title)} />}
+            <Card className="p-6">
+              <p className="text-xs font-bold uppercase tracking-wide text-success">{t('learn.examples')}</p>
+              <ul className="mt-4 space-y-3">
+                {data.examples.map((ex, i) => (
+                  <li key={i} className="flex items-start gap-3 rounded-2xl border border-line p-4">
+                    <Badge tone="brand" className="mt-0.5 shrink-0">{pick(ex.tag)}</Badge>
+                    <span className="text-[16px] font-medium text-fg">{pick(ex.text)}</span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          </>
         )}
 
         {step === 2 && (

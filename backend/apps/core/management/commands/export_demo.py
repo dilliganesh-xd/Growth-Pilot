@@ -1,8 +1,12 @@
 """Exports all content the app needs into one JSON file for the backend-free demo build.
 
     python manage.py export_demo ../frontend/src/demo/content.json
+
+Lesson pictures are copied to frontend/public/demo-media/ so the static demo can show them.
 """
 import json
+import shutil
+from pathlib import Path
 
 from django.core.management.base import BaseCommand
 
@@ -18,12 +22,19 @@ from apps.growth.views import _question_payload
 from apps.learning.models import ChallengeDay, Lesson, Week
 
 
-def lesson_payload(les):
+def lesson_payload(les, media_dir):
+    image = ""
+    if les.image:
+        target = media_dir / Path(les.image.name).name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(les.image.path, target)
+        image = f"demo-media/{target.name}"  # relative, so the demo works in any folder
     return {
         "slug": les.slug, "order": les.order, "minutes": les.minutes, "min_tier": les.min_tier,
         "week": les.week.number if les.week else None,
         "title": tr(les, "title"), "summary": tr(les, "summary"),
         "why": tr(les, "why"), "idea": tr(les, "idea"), "points": tr_lines(les, "points"),
+        "image": image, "image_alt": tr(les, "image_alt"), "video_url": les.video_url,
         "examples": [{"tag": tr(e, "tag"), "text": tr(e, "text")} for e in les.examples.all()],
         "try_prompt": tr(les, "try_prompt"),
         "try_choices": {k: [c.strip() for c in v.split(",") if c.strip()] for k, v in tr(les, "try_choices").items()},
@@ -41,6 +52,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, path, **opts):
         seg = Segment.objects.get(slug="boutique")
+        media_dir = Path(path).resolve().parents[2] / "public" / "demo-media"
         questions = []
         for q in Question.objects.filter(active=True).prefetch_related("options"):
             row = _question_payload(q)
@@ -62,7 +74,7 @@ class Command(BaseCommand):
                        "best_for": tr(t, "best_for"), "description": tr(t, "description")}
                       for t in Tool.objects.filter(segment=seg)],
             "weeks": [{"number": w.number, "title": tr(w, "title"), "goal": tr(w, "goal")} for w in Week.objects.filter(segment=seg)],
-            "lessons": [lesson_payload(les) for les in Lesson.objects.filter(segment=seg, published=True).select_related("week")],
+            "lessons": [lesson_payload(les, media_dir) for les in Lesson.objects.filter(segment=seg, published=True).select_related("week")],
             "days": [{"day": d.day, "week": d.week, "minutes": d.minutes, "title": tr(d, "title"), "why": tr(d, "why"),
                       "steps": tr_lines(d, "steps"), "ai_kind": d.ai_kind, "ai_label": tr(d, "ai_label"), "result": tr(d, "result")}
                      for d in ChallengeDay.objects.filter(segment=seg)],

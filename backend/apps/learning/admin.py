@@ -28,7 +28,8 @@ class LessonAdmin(TranslationAdmin):
     list_filter = ("segment", "week", "min_tier")
     fieldsets = (
         (None, {"fields": ("segment", "week", "slug", "order", "minutes", "min_tier", "published", "title", "summary")}),
-        ("1. Learn", {"fields": ("why", "idea", "points")}),
+        ("1. Learn", {"fields": ("why", "idea", "points", "image", "image_alt")}),
+        ("2. See (examples below)", {"fields": ("video_url",)}),
         ("3. Try (quiz below)", {"fields": ("try_prompt", "try_choices")}),
         ("4. Use it for your business", {"fields": ("ai_kind", "use_prompt", "use_input_label", "use_input_placeholder")}),
         ("5. Save", {"fields": ("save_text",)}),

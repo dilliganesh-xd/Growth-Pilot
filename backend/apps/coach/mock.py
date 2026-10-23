@@ -111,11 +111,19 @@ COACH = {
 }
 
 
+def _fill(text, p):
+    """Lower-case a product taken from the owner's answers ("Sarees" -> "sarees"), capitalised at a sentence start."""
+    lower = p[:1].lower() + p[1:]
+    return re.sub(r"(^|[.!?]\s+|\n)\{p\}", lambda m: m.group(1) + p[:1].upper() + p[1:], text).replace("{p}", lower)
+
+
 def generate(kind, topic, language, user):
     p = _product(topic, user)
     by_lang = T.get(kind, T["posts"])
     rows = by_lang.get(language) or by_lang["en"]
-    return [{"label": label, "text": text.format(p=p)} for label, text in rows]
+    # A topic the owner typed is used as typed; a product from their answers is a label, so it reads better lower-case.
+    fill = (lambda t: t.format(p=p)) if topic else (lambda t: _fill(t, p))
+    return [{"label": label, "text": fill(text)} for label, text in rows]
 
 
 def followup_question(user, language):

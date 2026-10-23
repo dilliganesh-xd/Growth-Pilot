@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.validators import FileExtensionValidator
 from django.db import models
 
 from apps.growth.models import Segment
@@ -52,6 +53,14 @@ class Lesson(models.Model):
     why = models.CharField(max_length=300, help_text="Why it matters, one or two sentences")
     idea = models.CharField(max_length=300, help_text="The one idea of this lesson")
     points = models.TextField(help_text="Key points, one per line")
+    # Picture (shown in Learn) and video (shown in See). Both optional.
+    image = models.FileField(
+        upload_to="lessons/", blank=True,
+        validators=[FileExtensionValidator(["jpg", "jpeg", "png", "webp", "gif"])],
+        help_text="Picture shown in the Learn step: jpg, png or webp, ideally under 500 KB")
+    image_alt = models.CharField(max_length=160, blank=True, help_text="What the picture shows, in a few words")
+    video_url = models.URLField(
+        blank=True, help_text="Shown in the See step: a YouTube link (normal or Shorts) or a link to an .mp4 file")
     # See: LessonExample rows
     # Try
     try_prompt = models.CharField(max_length=200, blank=True)

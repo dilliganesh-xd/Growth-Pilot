@@ -12,6 +12,8 @@ services:
       REDIS_URL: redis://redis:6379/0
     ports:
       - "${WEB_PORT:-8000}:8000"
+    volumes:
+      - media:/app/backend/media   # lesson pictures uploaded in the admin
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_started }
@@ -49,3 +51,4 @@ services:
 
 volumes:
   pgdata:
+  media:

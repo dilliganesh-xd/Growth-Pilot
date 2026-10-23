@@ -45,6 +45,7 @@ def lesson_detail(request, slug):
     return Response({
         "slug": les.slug, "order": les.order, "minutes": les.minutes, "title": tr(les, "title"),
         "why": tr(les, "why"), "idea": tr(les, "idea"), "points": tr_lines(les, "points"),
+        "image": les.image.url if les.image else "", "image_alt": tr(les, "image_alt"), "video_url": les.video_url,
         "examples": [{"tag": tr(e, "tag"), "text": tr(e, "text")} for e in les.examples.all()],
         "try_prompt": tr(les, "try_prompt"),
         "try_choices": {k: [c.strip() for c in v.split(",") if c.strip()] for k, v in tr(les, "try_choices").items()},
