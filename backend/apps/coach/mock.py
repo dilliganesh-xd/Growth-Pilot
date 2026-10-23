@@ -80,14 +80,14 @@ T = {
     },
     "plan": {
         "en": [("Week 1", "Fix your Instagram bio and Google profile\nSave 4 WhatsApp quick replies\nPost 3 times: show, help, sell"),
-               ("Week 2", "Post 3 times\nFollow up every enquiry within 24 hours\nCreate 1 Reel"),
-               ("Week 3", "Run one weekend offer\nMessage past buyers about new arrivals\nPost 3 times"),
-               ("Week 4", "Review: which posts brought enquiries?\nAsk 5 happy customers for reviews\nPlan next month's offer")],
+               ("Week 2", "Post 3 times\nMessage everyone who asked, within 24 hours\nMake 1 Reel"),
+               ("Week 3", "Give one weekend offer\nTell old customers about new stock\nPost 3 times"),
+               ("Week 4", "Check: which posts made people ask?\nAsk 5 happy customers for reviews\nPlan next month's offer")],
     },
 }
 
 FOLLOWUP_Q = {
-    "en": "You said people enquire but don't buy. Roughly how many enquiries last week turned into a sale?",
+    "en": "You said people ask but don't buy. Last week, about how many people asked, and how many bought?",
     "ta": "விசாரிப்பவர்கள் வாங்குவதில்லை என்றீர்கள். கடந்த வாரம் எத்தனை விசாரணைகள் விற்பனையாக மாறின?",
     "hi": "आपने कहा लोग पूछते हैं पर खरीदते नहीं। पिछले हफ्ते कितनी enquiries sale में बदलीं?",
 }
@@ -99,12 +99,12 @@ FOLLOWUP_GENERIC = {
 
 COACH = {
     "ads": {
-        "en": "Not yet. Ads bring more enquiries, but right now some enquiries are not turning into sales.\n\nFirst, for 2 weeks:\n1. Reply to every enquiry within 1 hour using quick replies.\n2. Follow up after 24 hours.\n3. Post 3 times a week.\n\nWhen most enquiries get a follow-up, try a small ad of about Rs 200 a day.",
+        "en": "Not yet. Ads bring more people who ask. But right now, many people ask and do not buy.\n\nFirst, for 2 weeks:\n1. Reply to everyone within 1 hour. Use ready answers.\n2. If they do not buy, message them again the next day.\n3. Post 3 times a week.\n\nAfter that, try a small ad of about Rs 200 a day.",
         "ta": "இப்போது வேண்டாம். Ads அதிக விசாரணைகளைத் தரும், ஆனால் இப்போது சில விசாரணைகள் விற்பனையாக மாறவில்லை.\n\nமுதலில் 2 வாரங்கள்:\n1. ஒவ்வொரு விசாரணைக்கும் 1 மணி நேரத்தில் quick reply.\n2. 24 மணி நேரம் கழித்து follow-up.\n3. வாரம் 3 post.\n\nபிறகு ஒரு நாளைக்கு சுமார் Rs 200 ad முயற்சிக்கலாம்.",
         "hi": "अभी नहीं। Ads से enquiries बढ़ेंगी, पर अभी कुछ enquiries sale में नहीं बदल रहीं।\n\nपहले 2 हफ्ते:\n1. हर enquiry का 1 घंटे में quick reply से जवाब दें।\n2. 24 घंटे बाद follow-up करें।\n3. हफ्ते में 3 post करें।\n\nफिर रोज़ लगभग Rs 200 का छोटा ad आज़माएँ।",
     },
     "default": {
-        "en": "Good question, {name}. Here is what I would do this week:\n\n1. Pick your best-selling product and post it 3 ways: show it, help with styling, then a clear 'message us' post.\n2. Reply to every enquiry within an hour, and follow up after 24 hours.\n3. On Saturday, message 10 past buyers about new arrivals.\n\nWant me to write the posts or the messages?",
+        "en": "Good question, {name}. This week, do these 3 things:\n\n1. Take your best-selling product. Post it 3 ways: show it, give a tip, then ask people to message you.\n2. Reply to everyone within an hour. If they do not buy, message them again the next day.\n3. On Saturday, tell 10 old customers about your new stock.\n\nShall I write the posts or the messages for you?",
         "ta": "நல்ல கேள்வி, {name}. இந்த வாரம் நான் செய்வது:\n\n1. அதிகம் விற்கும் product-ஐ 3 விதமாக post செய்யுங்கள்: காட்டுங்கள், styling tip, பிறகு 'message செய்யுங்கள்' post.\n2. ஒவ்வொரு விசாரணைக்கும் 1 மணி நேரத்தில் பதில், 24 மணி நேரத்தில் follow-up.\n3. சனிக்கிழமை பழைய 10 வாடிக்கையாளர்களுக்கு புதிய வரவு பற்றி message.\n\nPosts அல்லது messages எழுதித் தரட்டுமா?",
         "hi": "अच्छा सवाल, {name}। इस हफ्ते मैं यह करूँगी:\n\n1. सबसे ज़्यादा बिकने वाले product को 3 तरह post करें: दिखाएँ, styling tip दें, फिर 'message करें' post।\n2. हर enquiry का 1 घंटे में जवाब और 24 घंटे में follow-up।\n3. शनिवार को 10 पुराने ग्राहकों को नए आगमन के बारे में message करें।\n\nक्या मैं posts या messages लिख दूँ?",
     },
