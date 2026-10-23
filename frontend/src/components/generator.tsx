@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
-import { Bookmark, Check, Copy, MessageCircle, RefreshCw, Sparkles } from 'lucide-react'
+import { Bookmark, Check, Copy, ImagePlus, MessageCircle, RefreshCw, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -8,6 +8,7 @@ import { api, ApiError } from '@/lib/api'
 import { queryClient } from '@/lib/queries'
 import type { AiKind, GenItem, Quota } from '@/lib/types'
 import { cn, copyText, shareOnWhatsApp } from '@/lib/utils'
+import { PhotoTip, PostMaker } from './post-maker'
 import { Button } from './ui/button'
 import { Badge, Field, Input, Skeleton } from './ui/primitives'
 
@@ -25,11 +26,18 @@ export function useErrorText() {
 export function DraftCard({ item, onCopy }: { item: GenItem; onCopy?: () => void }) {
   const { t } = useT()
   const [copied, setCopied] = useState(false)
+  const [making, setMaking] = useState(false)
   return (
     <div className="animate-fade-up rounded-2xl border border-line bg-surface-2/60 p-4">
       {item.label && <Badge tone="brand" className="mb-2">{item.label}</Badge>}
       <p className="whitespace-pre-line text-[15px] leading-relaxed text-fg">{item.text}</p>
+      {item.photo && <PhotoTip text={item.photo} className="mt-3" />}
       <div className="mt-3 flex flex-wrap gap-2">
+        {item.photo && (
+          <Button size="sm" onClick={() => setMaking(true)}>
+            <ImagePlus className="h-4 w-4" /> {t('post.make')}
+          </Button>
+        )}
         <Button
           size="sm"
           variant="secondary"
@@ -49,6 +57,7 @@ export function DraftCard({ item, onCopy }: { item: GenItem; onCopy?: () => void
           {t('studio.shareWa')}
         </Button>
       </div>
+      {item.photo && <PostMaker open={making} onOpenChange={setMaking} caption={item.text} photoTip={item.photo} />}
     </div>
   )
 }

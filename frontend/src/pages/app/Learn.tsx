@@ -63,10 +63,15 @@ export default function Learn() {
                         </span>
                         <div className="min-w-0 flex-1">
                           <p className={cn('font-bold', l.locked ? 'text-fg/85' : 'text-fg')}>{pick(l.title)}</p>
-                          <p className="flex items-center gap-1 text-sm text-muted"><Clock className="h-3.5 w-3.5" />{t('common.min', { n: l.minutes })}</p>
+                          <p className="flex items-center gap-1 text-sm text-muted">
+                            {l.day && <span className="font-semibold text-primary">{t('common.day', { n: l.day })} ·</span>}
+                            <Clock className="h-3.5 w-3.5" />{t('common.min', { n: l.minutes })}
+                          </p>
                         </div>
-                        {l.locked ? (
+                        {l.lock === 'plan' ? (
                           <Badge tone="brand">{t(`tiers.${l.min_tier}`)}</Badge>
+                        ) : l.lock === 'day' ? (
+                          <Badge tone="muted">{t('path.opensOn', { n: l.day })}</Badge>
                         ) : l.completed ? (
                           <Badge tone="leaf">{t('learn.completed')}</Badge>
                         ) : (

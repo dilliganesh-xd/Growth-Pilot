@@ -75,9 +75,9 @@ class Command(BaseCommand):
                       for t in Tool.objects.filter(segment=seg)],
             "weeks": [{"number": w.number, "title": tr(w, "title"), "goal": tr(w, "goal")} for w in Week.objects.filter(segment=seg)],
             "lessons": [lesson_payload(les, media_dir) for les in Lesson.objects.filter(segment=seg, published=True).select_related("week")],
-            "days": [{"day": d.day, "week": d.week, "minutes": d.minutes, "title": tr(d, "title"), "why": tr(d, "why"),
+            "days": [{"day": d.day, "week": d.week, "minutes": d.minutes, "lesson": d.lesson.slug if d.lesson else None, "title": tr(d, "title"), "why": tr(d, "why"),
                       "steps": tr_lines(d, "steps"), "ai_kind": d.ai_kind, "ai_label": tr(d, "ai_label"), "result": tr(d, "result")}
-                     for d in ChallengeDay.objects.filter(segment=seg)],
+                     for d in ChallengeDay.objects.filter(segment=seg).select_related("lesson")],
             "plans": [plan_row(p) for p in Plan.objects.filter(active=True)],
             "limits": DAILY_LIMITS,
             "benchmark": report.ESTIMATED_BENCHMARK.get(seg.slug, report.DEFAULT_ESTIMATE),
@@ -85,7 +85,7 @@ class Command(BaseCommand):
             "support": {"whatsapp": cfg.support_whatsapp, "email": cfg.support_email},
             "mock": {
                 "generate": {k: {lang: [list(r) for r in rows] for lang, rows in v.items()} for k, v in mock.T.items()},
-                "followup_q": mock.FOLLOWUP_Q, "followup_generic": mock.FOLLOWUP_GENERIC, "coach": mock.COACH,
+                "photo": mock.PHOTO, "followup_q": mock.FOLLOWUP_Q, "followup_generic": mock.FOLLOWUP_GENERIC, "coach": mock.COACH,
             },
         }
         with open(path, "w", encoding="utf-8") as fh:

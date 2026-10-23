@@ -86,6 +86,35 @@ T = {
     },
 }
 
+# What photo to take for each post: one line per item, in the same order as T.
+PHOTO = {
+    "posts": {
+        "en": ["The {p} folded neatly or on a hanger, by a window in daylight, plain wall behind.",
+               "The {p} worn 3 ways, side by side: office, festival, weekend.",
+               "A close-up of the fabric, with the price tag in view."],
+        "ta": ["{p} நேர்த்தியாக மடித்து அல்லது hanger-ல், ஜன்னல் அருகே பகல் வெளிச்சத்தில், வெற்றுச் சுவர் பின்னணி.",
+               "{p}-ஐ 3 விதமாக அணிந்த photos அருகருகே: office, விழா, வார இறுதி.",
+               "துணியின் close-up, விலை tag தெரியும்படி."],
+        "hi": ["{p} को अच्छे से तह करके या hanger पर, खिड़की के पास दिन की रोशनी में, सादी दीवार पीछे।",
+               "{p} को 3 तरह से पहने हुए photos साथ-साथ: office, त्योहार, weekend।",
+               "कपड़े का close-up, price tag दिखता हुआ।"],
+    },
+    "caption": {
+        "en": ["A close-up of the {p} in daylight.", "You holding the {p}, smiling, in daylight.",
+               "The {p} with a small card that says 'This week only'."],
+        "ta": ["பகல் வெளிச்சத்தில் {p}-ன் close-up.", "நீங்கள் {p}-ஐ கையில் பிடித்து, புன்னகையுடன்.",
+               "'இந்த வாரம் மட்டும்' என்ற சிறிய card-உடன் {p}."],
+        "hi": ["दिन की रोशनी में {p} का close-up।", "आप {p} हाथ में लिए, मुस्कुराते हुए।",
+               "'सिर्फ़ इस हफ्ते' लिखे छोटे card के साथ {p}।"],
+    },
+    "offer": {
+        "en": ["The {p} with a handwritten card showing the offer and the last day.",
+               "The {p} laid out neatly, with the offer price written on a card in front."],
+        "ta": ["Offer-ம் கடைசி நாளும் எழுதிய card-உடன் {p}.", "நேர்த்தியாக வைத்த {p}, முன்னால் offer விலை எழுதிய card."],
+        "hi": ["Offer और आख़िरी दिन लिखे card के साथ {p}।", "अच्छे से सजाया {p}, सामने offer price लिखा card।"],
+    },
+}
+
 FOLLOWUP_Q = {
     "en": "You said people ask but don't buy. Last week, about how many people asked, and how many bought?",
     "ta": "விசாரிப்பவர்கள் வாங்குவதில்லை என்றீர்கள். கடந்த வாரம் எத்தனை விசாரணைகள் விற்பனையாக மாறின?",
@@ -123,7 +152,10 @@ def generate(kind, topic, language, user):
     rows = by_lang.get(language) or by_lang["en"]
     # A topic the owner typed is used as typed; a product from their answers is a label, so it reads better lower-case.
     fill = (lambda t: t.format(p=p)) if topic else (lambda t: _fill(t, p))
-    return [{"label": label, "text": fill(text)} for label, text in rows]
+    photos = PHOTO.get(kind, {})
+    photos = photos.get(language) or photos.get("en") or []
+    return [{"label": label, "text": fill(text), "photo": fill(photos[i]) if i < len(photos) else ""}
+            for i, (label, text) in enumerate(rows)]
 
 
 def followup_question(user, language):

@@ -6,8 +6,10 @@ Pilot build: Boutique & Fashion owners in Tamil Nadu.
 **Owner journey:** 14 tap questions with insight screens (no account needed; answers stay on the phone) →
 mobile OTP sign-up (name + consent), which moves the answers to the account → one AI follow-up question →
 Growth Report (score across 6 areas, comparison with other shops, 3 things to fix, 4-week projection, AI help,
-tools, plan, PDF, share card) → choose a paid plan (there is no free plan; "Not now" goes back to the report) → app: Home (streak and today's task),
-7-day challenge, weeks 2-4 daily tasks (Growth plan), 10 lessons, AI coach chat, AI Studio, My posts,
+tools, plan, PDF, share card) → choose a paid plan (there is no free plan; "Not now" goes back to the report) → app: Home (streak and today's step),
+My plan: one path of 22 days over 4 weeks, each day a short lesson (where one fits) then a task with an AI helper
+(week 1 on every plan, weeks 2-4 on the Growth plan; lessons open with their day), a post maker that turns the
+owner's photo and the AI caption into a ready Instagram post, lesson library, AI coach chat, AI Studio, My posts,
 weekly check-in and weekly report, My Shop (business memory, plan, refunds, language, theme, delete account).
 
 ## Stack

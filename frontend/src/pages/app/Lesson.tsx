@@ -3,7 +3,7 @@ import { useMutation } from '@tanstack/react-query'
 import { motion } from 'motion/react'
 import { ArrowLeft, ArrowRight, Bookmark, Check, CheckCircle2, Clock, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Generator, useErrorText } from '@/components/generator'
 import { ErrorState } from '@/components/layout'
@@ -18,7 +18,21 @@ import { cn } from '@/lib/utils'
 import { BookmarkSimple as PBookmarkSimple, Lightbulb as PLightbulb, Lock as PLock } from '@phosphor-icons/react'
 
 const STEPS = ['learn', 'see', 'try', 'use', 'save'] as const
+/** Opened from a day of the path, a lesson is Learn, See and Try only: that day's task is the "use it" part. */
+const DAY_STEPS = 3
 const OPTIONAL_TOPIC: AiKind[] = ['profile', 'plan', 'replies']
+
+function NotOpenCard({ day }: { day: number }) {
+  const { t } = useT()
+  return (
+    <Card className="p-8 text-center">
+      <IconTile icon={PLock} tone="brand" size="xl" className="mx-auto" />
+      <h1 className="mt-4 text-xl font-extrabold">{t('path.opensOn', { n: day })}</h1>
+      <p className="mt-1 text-muted">{t('path.opensOnBody')}</p>
+      <ButtonLink to="/app/plan" size="lg" className="mt-5">{t('path.back')} <ArrowRight className="h-5 w-5" /></ButtonLink>
+    </Card>
+  )
+}
 
 function UpgradeCard({ tier }: { tier: string }) {
   const { t } = useT()
@@ -38,6 +52,9 @@ export default function Lesson() {
   const errText = useErrorText()
   const nav = useNavigate()
   const { data, isLoading, isError, error, refetch } = useLesson(slug)
+  const [params] = useSearchParams()
+  const fromDay = Number(params.get('day')) || null
+  const stepCount = fromDay ? DAY_STEPS : STEPS.length
   const [step, setStep] = useState(0)
   const [answers, setAnswers] = useState<Record<number, number>>({})
   const [items, setItems] = useState<GenItem[]>([])
@@ -60,6 +77,7 @@ export default function Lesson() {
 
   if (isLoading) return <div className="space-y-3"><Skeleton className="h-8 w-32" /><Skeleton className="h-10 w-3/4" /><Skeleton className="h-12" /><Skeleton className="h-64" /></div>
   if (isError && error instanceof ApiError && error.status === 402) return <UpgradeCard tier={String(error.data.min_tier ?? 'growth')} />
+  if (isError && error instanceof ApiError && error.code === 'lesson_not_open') return <NotOpenCard day={Number(error.data.day)} />
   if (isError || !data) return <ErrorState onRetry={() => refetch()} />
 
   const choices = pickList(data.try_choices)
@@ -76,10 +94,14 @@ export default function Lesson() {
 
   async function finish(withSave: boolean) {
     if (withSave && items.length) await save.mutateAsync()
-    await progress.mutateAsync({ step: 4, complete: true })
-    queryClient.invalidateQueries({ queryKey: ['learn'] })
-    queryClient.invalidateQueries({ queryKey: ['home'] })
-    queryClient.invalidateQueries({ queryKey: ['content'] })
+    await progress.mutateAsync({ step: fromDay ? DAY_STEPS - 1 : 4, complete: true, quiz_correct: correctCount })
+    await Promise.all(['learn', 'home', 'content', 'path', 'challenge'].map((k) => queryClient.invalidateQueries({ queryKey: [k] })))
+    if (fromDay) {
+      // Back to the day: the lesson was step 1, the task is step 2.
+      toast.success(t('path.lessonDoneToast'))
+      nav(`/app/challenge/${fromDay}`)
+      return
+    }
     setFinished(true)
   }
 
@@ -102,17 +124,17 @@ export default function Lesson() {
 
   return (
     <div className="pb-44 md:pb-28">
-      <Link to="/app/learn" className="-ml-2 inline-flex h-10 items-center gap-1.5 rounded-full px-2 text-sm font-semibold text-primary hover:bg-primary-soft">
-        <ArrowLeft className="h-4 w-4" /> {t('learn.backToPlan')}
+      <Link to={fromDay ? `/app/challenge/${fromDay}` : '/app/learn'} className="-ml-2 inline-flex h-10 items-center gap-1.5 rounded-full px-2 text-sm font-semibold text-primary hover:bg-primary-soft">
+        <ArrowLeft className="h-4 w-4" /> {fromDay ? t('path.backToDay', { n: fromDay }) : t('learn.backToPlan')}
       </Link>
       <p className="mt-2 flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-success">
-        #{data.order} <span className="inline-flex items-center gap-1 text-muted"><Clock className="h-3.5 w-3.5" />{t('common.min', { n: data.minutes })}</span>
+        {fromDay ? t('path.dayLesson', { n: fromDay }) : `#${data.order}`} <span className="inline-flex items-center gap-1 text-muted"><Clock className="h-3.5 w-3.5" />{t('common.min', { n: fromDay ? Math.max(2, data.minutes - 3) : data.minutes })}</span>
         {data.progress.completed && <Badge tone="leaf">{t('learn.completed')}</Badge>}
       </p>
       <h1 className="mt-1 text-2xl font-extrabold sm:text-3xl">{pick(data.title)}</h1>
 
-      <nav className="mt-5 grid grid-cols-5 gap-1.5" aria-label="Lesson steps">
-        {STEPS.map((s, i) => (
+      <nav className={cn('mt-5 grid gap-1.5', fromDay ? 'grid-cols-3' : 'grid-cols-5')} aria-label="Lesson steps">
+        {STEPS.slice(0, stepCount).map((s, i) => (
           <button
             key={s}
             onClick={() => i <= step && setStep(i)}
@@ -248,9 +270,13 @@ export default function Lesson() {
               <ArrowLeft className="h-5 w-5" />
             </Button>
           )}
-          {step < 4 ? (
+          {step < stepCount - 1 ? (
             <Button size="lg" block onClick={() => goto(step + 1)} disabled={step === 2 && !quizDone}>
               {t('common.next')}: {t(`learn.steps.${STEPS[step + 1]}`)} <ArrowRight className="h-5 w-5" />
+            </Button>
+          ) : fromDay ? (
+            <Button size="lg" block variant="success" loading={progress.isPending} disabled={!quizDone} onClick={() => finish(false)}>
+              <CheckCircle2 className="h-5 w-5" /> {t('path.finishLesson')}
             </Button>
           ) : items.length ? (
             <Button size="lg" block variant="success" loading={save.isPending || progress.isPending} onClick={() => finish(true)}>

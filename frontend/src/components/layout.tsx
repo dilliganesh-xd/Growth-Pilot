@@ -172,7 +172,7 @@ export function AppLayout() {
                       <motion.span layoutId="tab-pill" className="absolute inset-0 rounded-[20px] bg-surface-2 dark:bg-primary-soft" transition={{ type: 'spring', stiffness: 460, damping: 36 }} />
                     )}
                     <Icon weight={isActive ? 'fill' : 'regular'} className={cn('relative h-[23px] w-[23px] transition-colors', isActive ? 'text-fg dark:text-primary' : 'text-subtle')} />
-                    <span className={cn('relative max-w-full truncate px-1 transition-colors', isActive ? 'text-fg dark:text-primary' : 'text-subtle')}>{t(`nav.${key}`)}</span>
+                    <span className={cn('relative max-w-full truncate px-1 transition-colors', isActive ? 'text-fg dark:text-primary' : 'text-subtle')}>{t(key === 'me' ? 'nav.meShort' : `nav.${key}`)}</span>
                   </>
                 )}
               </NavLink>

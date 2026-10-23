@@ -47,6 +47,8 @@ export interface FocusItem { key: string; area: AreaKey; title: Tr; body: Tr }
 export interface ToolItem { name: string; icon: string; url: string; best_for: Tr; description: Tr; status: 'start' | 'later' }
 export interface LessonRow {
   slug: string; order: number; title: Tr; summary: Tr; minutes: number; min_tier: Tier; week: number | null
+  /** Day of the path the lesson opens on; `lock` says why it is closed: not on the plan, or day not reached. */
+  day: number | null; lock: 'plan' | 'day' | null
   locked: boolean; completed: boolean; started: boolean
 }
 export interface WeekRow { number: number; title: Tr; goal: Tr }
@@ -62,7 +64,6 @@ export interface Results {
   tools: ToolItem[]
   plan: { weeks: WeekRow[]; lessons: LessonRow[] }
   challenge_days: { day: number; title: Tr }[]
-  arm: Arm
   challenge_unlocked: boolean
   benchmark: { source: 'pilot' | 'estimate'; owners: number; areas: Record<AreaKey, number>; overall: number }
   projection: { points: { week: number; overall: number }[]; areas: Record<AreaKey, number> }
@@ -71,14 +72,18 @@ export interface Results {
 }
 
 export type DayStatus = 'done' | 'open' | 'tomorrow' | 'locked'
-export interface ChallengeState {
-  unlocked: boolean
-  started: boolean
-  completed: boolean
-  done_count: number
-  total: number
-  current: { day: number; title: Tr; status: DayStatus; minutes: number } | null
-  days: { day: number; title: Tr; status: DayStatus; minutes: number }[]
+/** The short lesson done first on a day of the path. */
+export interface DayLesson { slug: string; title: Tr; minutes: number; completed: boolean }
+export interface PathDay {
+  day: number; week: number; title: Tr; minutes: number; status: DayStatus; lesson: DayLesson | null
+  /** Locked because the owner's plan doesn't include this week. */
+  plan_locked?: boolean
+}
+export interface PathWeek { number: number; title: Tr; goal: Tr; unlocked: boolean; days: PathDay[] }
+/** One step a day for 4 weeks: each day is its lesson (if any), then its task. */
+export interface PathData {
+  started: boolean; done_count: number; total: number; current: PathDay | null
+  week1_done: boolean; growth: boolean; weeks: PathWeek[]
 }
 
 export interface Plan {
@@ -86,7 +91,8 @@ export interface Plan {
   price_inr: number; compare_at_inr: number | null; duration_days: number; per_day_inr: number; is_default: boolean
 }
 
-export interface GenItem { label: string; text: string }
+/** `photo`: for posts, captions and offers, what photo to take. */
+export interface GenItem { label: string; text: string; photo?: string }
 export interface Quota { limit: number; used: number; left: number }
 
 export type AiKind = 'posts' | 'caption' | 'offer' | 'followup' | 'replies' | 'reel' | 'description' | 'complaint' | 'profile' | 'plan'

@@ -262,11 +262,13 @@ function tiles() {
 }
 
 function lessonRows() {
+  const days = hasPlan() ? pathDays() : []
   return C.lessons.map((l: any) => {
     const p = S.lessons[l.slug]
+    const [state, day] = lessonAccess(l, days)
     return {
       slug: l.slug, order: l.order, title: l.title, summary: l.summary, minutes: l.minutes, min_tier: l.min_tier, week: l.week,
-      locked: !hasTier(l.min_tier), completed: !!p?.completed_at, started: !!p,
+      day, locked: state !== 'open', lock: state === 'open' ? null : state, completed: !!p?.completed_at, started: !!p,
     }
   })
 }
@@ -305,44 +307,54 @@ function resultsPayload() {
 // The demo lets people try the weekly check-in once, without waiting a week.
 const checkinDue = () => S.scores.length > 0 && !S.scores.some((s) => s.source === 'checkin')
 
-// --- Daily tasks ----------------------------------------------------------------
+// --- The path: one step a day for 4 weeks. A day = its short lesson (if any), then its task. ---
+// Week 1 comes with every plan; weeks 2-4 need the Growth plan. One-a-day unlock is off in the demo.
 
-function allDayStates() {
-  const run = S.run
+const dayUnlocked = (week: number) => (week === 1 ? hasPlan() : hasTier('growth'))
+const lessonMinutes = (les: any) => Math.max(2, les.minutes - 3)
+const lessonOf = (slug: string | null) => (slug ? C.lessons.find((l: any) => l.slug === slug) : null)
+
+function pathDays() {
+  const done = S.run?.done ?? {}
   return C.days.map((d: any) => {
-    const item: any = { day: d.day, title: d.title, minutes: d.minutes, week: d.week }
-    if (run?.done[d.day]) item.status = 'done'
-    else if (!run) item.status = 'locked'
-    else if (d.day === 1 || run.done[d.day - 1]) item.status = 'open' // one-a-day unlock is off in the demo
+    const les = lessonOf(d.lesson)
+    const item: any = {
+      day: d.day, week: d.week, title: d.title, minutes: d.minutes + (les ? lessonMinutes(les) : 0),
+      lesson: les ? { slug: les.slug, title: les.title, minutes: lessonMinutes(les), completed: !!S.lessons[les.slug]?.completed_at } : null,
+    }
+    if (done[d.day]) item.status = 'done'
+    else if (d.day === 1 || done[d.day - 1]) item.status = 'open'
     else item.status = 'locked'
+    if (item.status !== 'done' && !dayUnlocked(d.week)) {
+      item.status = 'locked'
+      item.plan_locked = true
+    }
     return item
   })
 }
 
-function challengePayload() {
-  requirePlan()
-  const states = allDayStates().filter((s: any) => s.week === 1)
-  return {
-    unlocked: hasPlan(), started: !!S.run, completed: !!S.run?.completed_at,
-    done_count: states.filter((s: any) => s.status === 'done').length, total: states.length,
-    current: states.find((s: any) => s.status === 'open' || s.status === 'tomorrow') ?? null, days: states,
-  }
+/** ['open' | 'plan' | 'day', day]: a lesson opens with its day in the path. */
+function lessonAccess(les: any, days?: any[]): [string, number | null] {
+  const first = C.days.find((d: any) => d.lesson === les.slug)
+  if (!hasTier(les.min_tier)) return ['plan', first?.day ?? null]
+  if (!first) return ['open', null]
+  const status = (days ?? pathDays()).find((d: any) => d.day === first.day)?.status
+  return [status === 'open' || status === 'done' ? 'open' : 'day', first.day]
 }
 
-function planPayload() {
+function pathPayload() {
   requirePlan()
-  const unlocked = hasTier('growth')
-  const states = allDayStates().map((s: any) => (!unlocked && s.status !== 'done' ? { ...s, status: 'locked' } : s))
-  const weeks = C.weeks.filter((w: any) => w.number >= 2).map((w: any) => ({ ...w, tasks: states.filter((s: any) => s.week === w.number) }))
-  const tasks = weeks.flatMap((w: any) => w.tasks)
+  const days = pathDays()
+  const week1 = days.filter((d: any) => d.week === 1)
   return {
-    unlocked, challenge_completed: !!S.run?.completed_at,
-    done_count: tasks.filter((t: any) => t.status === 'done').length, total: tasks.length,
-    current: tasks.find((t: any) => t.status === 'open' || t.status === 'tomorrow') ?? null, weeks,
+    started: !!S.run,
+    done_count: days.filter((d: any) => d.status === 'done').length, total: days.length,
+    current: days.find((d: any) => d.status === 'open' || d.status === 'tomorrow') ?? null,
+    week1_done: week1.length > 0 && week1.every((d: any) => d.status === 'done'),
+    growth: hasTier('growth'),
+    weeks: C.weeks.map((w: any) => ({ ...w, unlocked: dayUnlocked(w.number), days: days.filter((d: any) => d.week === w.number) })),
   }
 }
-
-const dayUnlocked = (week: number) => (week === 1 ? hasPlan() : hasTier('growth'))
 
 // --- Activity ---------------------------------------------------------------------
 
@@ -409,7 +421,8 @@ function generateItems(kind: string, topic: string, language: string) {
   const cap = p.charAt(0).toUpperCase() + p.slice(1)
   const lower = p.charAt(0).toLowerCase() + p.slice(1)
   const fill = (t: string) => (topic ? t.replaceAll('{p}', p) : t.replace(/(^|[.!?]\s+|\n)\{p\}/g, `$1${cap}`).replaceAll('{p}', lower))
-  return rows.map(([label, text]) => ({ label, text: fill(text) }))
+  const photos: string[] = C.mock.photo[kind]?.[language] ?? C.mock.photo[kind]?.en ?? []
+  return rows.map(([label, text], i) => ({ label, text: fill(text), photo: photos[i] ? fill(photos[i]) : '' }))
 }
 
 function coachReply(message: string) {
@@ -572,21 +585,23 @@ on('business', (m, b) => {
 
 on('home', () => {
   requirePlan()
-  const ch = challengePayload()
+  const p = pathPayload()
   const lessons = lessonRows()
-  const next = lessons.find((l: any) => !l.completed && !l.locked) ?? null
   const score = scorePayload()
   const focus = focusItems(score?.areas ?? {}, 1)
-  const plan = planPayload()
+  const cur = p.current
   let today: any
-  if (ch.unlocked && !ch.started) today = { kind: 'start_challenge' }
-  else if (ch.unlocked && ch.current?.status === 'open') today = { kind: 'challenge_day', day: ch.current.day, title: ch.current.title }
-  else if (plan.current?.status === 'open') today = { kind: 'plan_task', day: plan.current.day, title: plan.current.title, minutes: plan.current.minutes, week: plan.current.week }
-  else if (next) today = { kind: 'lesson', slug: next.slug, title: next.title, minutes: next.minutes }
+  if (cur?.status === 'open') today = { kind: 'day', day: cur.day, week: cur.week, title: cur.title, minutes: cur.minutes, lesson: cur.lesson }
+  else if (cur?.status === 'tomorrow') today = { kind: 'tomorrow', day: cur.day, title: cur.title }
+  else if (p.week1_done && !p.growth) today = { kind: 'upgrade' }
   else today = { kind: 'focus', focus: focus[0] ?? null }
   return {
-    streak: streak(), weeks_available: weeksAvailable(), name: S.user!.name.split(' ')[0], tier: tier(), today, challenge: ch,
-    next_lesson: next, lessons_done: lessons.filter((l: any) => l.completed).length, lessons_total: lessons.length,
+    streak: streak(), weeks_available: weeksAvailable(), name: S.user!.name.split(' ')[0], tier: tier(), today,
+    path: {
+      done_count: p.done_count, total: p.total, current: p.current, week1_done: p.week1_done, growth: p.growth,
+      weeks: p.weeks.map((w: any) => ({ number: w.number, unlocked: w.unlocked, days: w.days.map((d: any) => ({ day: d.day, status: d.status })) })),
+    },
+    lessons_done: lessons.filter((l: any) => l.completed).length, lessons_total: lessons.length,
     score, checkin_due: checkinDue(), focus: focus[0] ?? null, pending_content: S.content.filter((c) => !c.done).length,
   }
 })
@@ -607,7 +622,9 @@ function lessonBySlug(slug: string) {
   requirePlan()
   const les = C.lessons.find((l: any) => l.slug === slug)
   if (!les) err(404, 'not_found', 'Lesson not found.')
-  if (!hasTier(les.min_tier)) err(402, 'plan_required', 'This lesson is part of a paid plan.', { min_tier: les.min_tier })
+  const [state, day] = lessonAccess(les)
+  if (state === 'plan') err(402, 'plan_required', 'This lesson is part of a paid plan.', { min_tier: les.min_tier })
+  if (state === 'day') err(409, 'lesson_not_open', `This lesson opens on Day ${day}.`, { day })
   return les
 }
 
@@ -616,7 +633,8 @@ on('learn/([\\w-]+)', (_m, _b, _q, [slug]) => {
   const idx = C.lessons.indexOf(les)
   const p = S.lessons[slug]
   const { min_tier: _t, week: _w, summary: _s, ...rest } = les
-  return { ...rest, progress: { step: p?.step ?? 0, completed: !!p?.completed_at }, next_slug: C.lessons[idx + 1]?.slug ?? null }
+  const day = C.days.find((d: any) => d.lesson === slug)?.day ?? null
+  return { ...rest, day, progress: { step: p?.step ?? 0, completed: !!p?.completed_at }, next_slug: C.lessons[idx + 1]?.slug ?? null }
 })
 
 on('learn/([\\w-]+)/progress', (_m, b, _q, [slug]) => {
@@ -631,51 +649,40 @@ on('learn/([\\w-]+)/progress', (_m, b, _q, [slug]) => {
   return { step: p.step, completed: !!p.completed_at }
 })
 
-on('challenge', () => challengePayload())
-
-on('challenge/start', () => {
-  requirePlan()
-  if (!S.run) {
-    S.run = { started_at: iso(), completed_at: null, done: {} }
-    track('challenge_started')
-  }
-  return challengePayload()
-})
+on('path', () => pathPayload())
 
 on('challenge/(\\d+)', (_m, _b, _q, [dayS]) => {
   requirePlan()
   const day = Number(dayS)
-  const states = allDayStates()
+  const days = pathDays()
   const idx = C.days.findIndex((d: any) => d.day === day)
   if (idx < 0) err(404, 'not_found', 'Day not found.')
   const d = C.days[idx]
   const sameWeek = C.days.filter((x: any) => x.week === d.week).map((x: any) => x.day)
   return {
-    day: d.day, week: d.week, minutes: d.minutes, title: d.title, why: d.why, steps: d.steps, ai_kind: d.ai_kind, ai_label: d.ai_label,
-    result: d.result, status: states[idx].status, note: S.run?.done[day]?.note ?? '', unlocked: dayUnlocked(d.week),
-    total: sameWeek.length, position: sameWeek.indexOf(day) + 1, next_day: C.days[idx + 1]?.day ?? null,
+    day: d.day, week: d.week, minutes: days[idx].minutes, title: d.title, why: d.why, steps: d.steps, ai_kind: d.ai_kind, ai_label: d.ai_label,
+    result: d.result, lesson: days[idx].lesson, status: days[idx].status, note: S.run?.done[day]?.note ?? '', unlocked: dayUnlocked(d.week),
+    total: sameWeek.length, position: sameWeek.indexOf(day) + 1, total_days: days.length, next_day: C.days[idx + 1]?.day ?? null,
   }
 })
 
 on('challenge/(\\d+)/done', (_m, b, _q, [dayS]) => {
   requirePlan()
   const day = Number(dayS)
-  const idx = C.days.findIndex((d: any) => d.day === day)
-  if (idx < 0) err(404, 'not_found', 'Day not found.')
-  const week = C.days[idx].week
-  if (!dayUnlocked(week)) err(402, 'plan_required', 'This task is part of a paid plan.')
-  if (!['open', 'done'].includes(allDayStates()[idx].status)) err(409, 'day_locked', 'Finish the earlier days first.')
+  const state = pathDays().find((d: any) => d.day === day)
+  if (!state) err(404, 'not_found', 'Day not found.')
+  if (!dayUnlocked(state.week)) err(402, 'plan_required', 'This task is part of a paid plan.')
+  if (!['open', 'done'].includes(state.status)) err(409, 'day_locked', 'Finish the earlier days first.')
+  if (state.lesson && !state.lesson.completed) err(409, 'lesson_first', "Do today's short lesson first.", { slug: state.lesson.slug })
   S.run ??= { started_at: iso(), completed_at: null, done: {} }
   S.run.done[day] ??= { note: String(b.note ?? '').slice(0, 300), done_at: iso() }
-  track(week === 1 ? 'challenge_day_completed' : 'plan_task_completed')
+  track(state.week === 1 ? 'challenge_day_completed' : 'plan_task_completed')
   if (!S.run.completed_at && C.days.filter((d: any) => d.week === 1).every((d: any) => S.run!.done[d.day])) {
     S.run.completed_at = iso()
     track('challenge_completed')
   }
-  return week === 1 ? challengePayload() : planPayload()
+  return pathPayload()
 })
-
-on('plan/tasks', () => planPayload())
 
 const KINDS = ['posts', 'caption', 'offer', 'followup', 'replies', 'reel', 'description', 'complaint', 'profile', 'plan']
 

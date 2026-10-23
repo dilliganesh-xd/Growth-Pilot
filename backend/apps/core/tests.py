@@ -34,6 +34,16 @@ class JourneyTest(TestCase):
         self.assertEqual(r.status_code, 200, r.content)
         return r.json()
 
+    def do_day(self, day, note=""):
+        """One step of the path: the day's short lesson first (if it has one), then its task."""
+        d = self.client.get(f"/api/challenge/{day}").json()
+        if d["lesson"] and not d["lesson"]["completed"]:
+            r = self.post(f"/api/learn/{d['lesson']['slug']}/progress", {"step": 2, "complete": True})
+            self.assertEqual(r.status_code, 200, r.content)
+        r = self.post(f"/api/challenge/{day}/done", {"note": note})
+        self.assertEqual(r.status_code, 200, (day, r.content))
+        return r.json()
+
     def interview(self):
         data = self.client.get("/api/interview").json()
         for q in data["questions"]:
@@ -65,7 +75,7 @@ class JourneyTest(TestCase):
         self.assertFalse(res["challenge_unlocked"])
 
         # Nothing in the app is free: only the report.
-        self.assertEqual(self.post("/api/challenge/start").status_code, 402)
+        self.assertEqual(self.client.get("/api/path").status_code, 402)
         self.assertEqual(self.client.get("/api/learn/instagram-content").status_code, 402)
 
         plans = self.client.get("/api/plans").json()
@@ -75,19 +85,25 @@ class JourneyTest(TestCase):
         r = self.post("/api/checkout/verify", {"order_id": order["order_id"]})
         self.assertEqual(r.json()["tier"], "sprint")
 
-        # Challenge
-        ch = self.post("/api/challenge/start").json()
-        self.assertEqual(ch["current"]["day"], 1)
+        # The path: Day 1 is open; a day's lesson comes before its task; later lessons open with their day.
+        path = self.client.get("/api/path").json()
+        self.assertEqual(path["current"]["day"], 1)
+        self.assertEqual(path["current"]["lesson"]["slug"], "make-ai-understand")
+        self.assertEqual([w["unlocked"] for w in path["weeks"]], [True, False, False, False])
         self.assertEqual(self.post("/api/challenge/3/done").status_code, 409)
+        r = self.post("/api/challenge/1/done")
+        self.assertEqual(r.json()["error"]["code"], "lesson_first")
+        r = self.client.get("/api/learn/simple-reels")  # Day 4's lesson
+        self.assertEqual((r.status_code, r.json()["error"]["day"]), (409, 4))
         for day in range(1, 8):
-            ch = self.post(f"/api/challenge/{day}/done", {"note": "done"}).json()
-        self.assertTrue(ch["completed"])
-
-        # Lessons now open up to sprint tier
+            path = self.do_day(day, "done")
+        self.assertTrue(path["week1_done"])
         self.assertEqual(self.client.get("/api/learn/simple-reels").status_code, 200)
-        self.assertEqual(self.client.get("/api/learn/whatsapp-sell").status_code, 402)
-        r = self.post("/api/learn/instagram-content/progress", {"step": 4, "complete": True})
-        self.assertTrue(r.json()["completed"])
+        self.assertEqual(self.client.get("/api/learn/product-descriptions").status_code, 402)  # Growth plan
+        lessons = {l["slug"]: l for l in self.client.get("/api/learn").json()["lessons"]}
+        self.assertEqual((lessons["offers-that-sell"]["day"], lessons["offers-that-sell"]["completed"]), (6, True))
+        self.assertEqual(lessons["monthly-plan"]["lock"], "plan")
+        self.assertEqual(self.client.get("/api/home").json()["today"]["kind"], "upgrade")
 
         # AI generate + save to content plan
         gen = self.post("/api/ai/generate", {"kind": "posts", "topic": "Cotton kurti"}).json()
@@ -130,7 +146,7 @@ class JourneyTest(TestCase):
         self.interview()
         # The report stays free; the app needs a plan.
         self.assertEqual(self.client.get("/api/results").status_code, 200)
-        for url in ("/api/home", "/api/learn", "/api/challenge", "/api/plan/tasks", "/api/coach", "/api/content",
+        for url in ("/api/home", "/api/learn", "/api/path", "/api/coach", "/api/content",
                     "/api/checkin", "/api/reports/weekly", "/api/ai/quota"):
             self.assertEqual(self.client.get(url).status_code, 402, url)
         self.assertEqual(self.post("/api/ai/generate", {"kind": "offer", "topic": "saree"}).status_code, 402)
@@ -141,7 +157,7 @@ class JourneyTest(TestCase):
         self.assertEqual(set(plans["tiers"]), {"sprint", "growth"})
         self.buy()
         self.assertTrue(self.client.get("/api/me").json()["has_plan"])
-        self.assertEqual(self.client.get("/api/learn/instagram-content").status_code, 200)
+        self.assertEqual(self.client.get("/api/learn/make-ai-understand").status_code, 200)
         self.assertEqual(self.client.get("/api/home").status_code, 200)
 
     def test_limits_and_otp_guards(self):
@@ -211,28 +227,36 @@ class JourneyTest(TestCase):
         self.signup(phone="9000000005")
         self.interview()
         self.buy("sprint")
-        self.post("/api/challenge/start")
         for day in range(1, 8):
-            ch = self.post(f"/api/challenge/{day}/done").json()
-        self.assertEqual(ch["total"], 7)
-        self.assertTrue(ch["completed"])
+            path = self.do_day(day)
+        self.assertEqual((path["done_count"], path["total"]), (7, 22))
 
         # Weeks 2-4 need the Growth plan.
-        plan = self.client.get("/api/plan/tasks").json()
-        self.assertFalse(plan["unlocked"])
-        self.assertEqual([w["number"] for w in plan["weeks"]], [2, 3, 4])
-        self.assertEqual(plan["total"], 15)
+        self.assertEqual([w["number"] for w in path["weeks"]], [1, 2, 3, 4])
+        self.assertFalse(path["weeks"][1]["unlocked"])
         self.assertEqual(self.post("/api/challenge/8/done").status_code, 402)
 
-        order = self.post("/api/checkout", {"plan": "growth4"}).json()
-        self.post("/api/checkout/verify", {"order_id": order["order_id"]})
-        plan = self.client.get("/api/plan/tasks").json()
-        self.assertTrue(plan["unlocked"])
-        self.assertEqual(plan["current"]["day"], 8)
+        self.buy("growth4")
+        path = self.client.get("/api/path").json()
+        self.assertTrue(path["weeks"][1]["unlocked"])
+        self.assertEqual(path["current"]["day"], 8)
         self.assertEqual(self.post("/api/challenge/10/done").status_code, 409)
         day = self.client.get("/api/challenge/8").json()
-        self.assertEqual((day["week"], day["position"], day["total"], day["next_day"]), (2, 1, 5, 9))
-        plan = self.post("/api/challenge/8/done").json()
-        self.assertEqual(plan["done_count"], 1)
+        self.assertEqual((day["week"], day["position"], day["total"], day["next_day"], day["lesson"]), (2, 1, 5, 9, None))
+        self.do_day(8)
         home = self.client.get("/api/home").json()
-        self.assertEqual((home["today"]["kind"], home["today"]["day"]), ("plan_task", 9))
+        self.assertEqual((home["today"]["kind"], home["today"]["day"]), ("day", 9))
+        self.assertEqual(home["today"]["lesson"]["slug"], "product-descriptions")
+        self.assertEqual(self.post("/api/challenge/9/done").json()["error"]["code"], "lesson_first")
+        path = self.do_day(9)
+        self.assertEqual(path["done_count"], 9)
+
+    def test_post_ideas_come_with_photo_tips(self):
+        self.signup(phone="9000000006")
+        self.interview()
+        self.buy()
+        items = self.post("/api/ai/generate", {"kind": "posts", "topic": ""}).json()["items"]
+        self.assertEqual(len(items), 3)
+        self.assertTrue(all(i["photo"] for i in items))
+        replies = self.post("/api/ai/generate", {"kind": "replies", "topic": ""}).json()["items"]
+        self.assertTrue(all(i["photo"] == "" for i in replies))

@@ -31,7 +31,7 @@ function useCta() {
 }
 
 const TYPES = [
-  { icon: PTShirt, color: 'var(--a-social)', open: true },
+  { icon: PDress, color: 'var(--a-social)', open: true },
   { icon: PCoffee, color: 'var(--a-offers)', open: false },
   { icon: PScissors, color: 'var(--a-ai)', open: false },
   { icon: PCamera, color: 'var(--a-online)', open: false },
@@ -227,20 +227,15 @@ function HeroMarquee() {
     <div className="relative z-[1] pb-7 sm:pb-10" aria-label={t('landing.typesTitle')}>
       <p className="mb-4 text-center text-[12px] font-semibold uppercase tracking-[0.16em] text-subtle">{t('ds.builtFor')}</p>
       <div className="relative overflow-hidden py-2 [mask-image:linear-gradient(to_right,transparent,black_14%,black_86%,transparent)]">
-        {/* A logo row, not buttons: icon and name on the page itself, a small dot between each. */}
+        {/* A logo row: one icon style (duotone line, brand colour, same size), the name, a small spark between. */}
         <ul className="flex w-max animate-marquee items-center hover:[animation-play-state:paused]">
-          {[...row, ...row, ...row, ...row].map(({ icon, color, name, open }, i) => (
+          {[...row, ...row, ...row, ...row].map(({ icon: Icon, name }, i) => (
             <li key={i} aria-hidden={i >= row.length || undefined} className="flex shrink-0 items-center">
-              <span className="flex items-center gap-3 px-6 sm:px-8">
-                <IconTile icon={icon} color={color} size="md" className={cn(!open && 'opacity-70 saturate-[0.85]')} />
-                <span className="flex flex-col items-start leading-tight">
-                  <span className={cn('whitespace-nowrap text-[16px] font-semibold tracking-[-0.01em] sm:text-[17px]', open ? 'text-fg' : 'text-fg/60')}>{name}</span>
-                  <span className={cn('text-[11px] font-semibold uppercase tracking-[0.12em]', open ? 'text-success' : 'text-subtle')}>
-                    {open ? t('ds.openNow') : t('common.soon')}
-                  </span>
-                </span>
+              <span className="flex items-center gap-2.5 px-7 sm:px-9">
+                <Icon weight="duotone" className="h-7 w-7 shrink-0 text-primary" aria-hidden />
+                <span className="whitespace-nowrap text-[16px] font-semibold tracking-[-0.01em] text-fg/80 sm:text-[17px]">{name}</span>
               </span>
-              <span className="h-1.5 w-1.5 rounded-full bg-gradient-to-br from-[var(--logo-a)] to-[var(--logo-c)] opacity-60" aria-hidden />
+              <PSparkle weight="fill" className="h-3 w-3 shrink-0 text-[var(--logo-b)] opacity-70" aria-hidden />
             </li>
           ))}
         </ul>

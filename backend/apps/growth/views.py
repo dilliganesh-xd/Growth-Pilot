@@ -210,15 +210,19 @@ def score_payload(biz):
 
 
 def lesson_rows(user, segment):
+    """Lessons with their day in the path. `lock` says why one is closed: "plan" or "day" (not reached yet)."""
     from apps.learning.models import LessonProgress
+    from apps.learning.views import lesson_access, path_days
     done = {p.lesson_id: p for p in LessonProgress.objects.filter(user=user)}
+    days = path_days(user, segment) if has_tier(user, "sprint") else []
     rows = []
-    for les in Lesson.objects.filter(segment=segment, published=True):
+    for les in Lesson.objects.filter(segment=segment, published=True).prefetch_related("days"):
         prog = done.get(les.id)
+        state, day = lesson_access(user, les, days)
         rows.append({
             "slug": les.slug, "order": les.order, "title": tr(les, "title"), "summary": tr(les, "summary"),
             "minutes": les.minutes, "min_tier": les.min_tier, "week": les.week.number if les.week else None,
-            "locked": not has_tier(user, les.min_tier),
+            "day": day, "locked": state != "open", "lock": None if state == "open" else state,
             "completed": bool(prog and prog.completed_at), "started": bool(prog),
         })
     return rows

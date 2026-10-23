@@ -17,6 +17,7 @@ from .models import ChallengeDay, ChallengeDayDone, ChallengeRun, ContentItem, L
 
 @api_view(["GET"])
 def learn(request):
+    """The lesson library: every lesson, with the day it opens on in the path."""
     biz = require_plan(request.user)
     seg = biz.segment
     return Response({
@@ -27,23 +28,29 @@ def learn(request):
 
 
 def _lesson(user, slug):
+    """A lesson the owner may open: on their plan, and its day in the path has been reached."""
     biz = require_plan(user)
     les = Lesson.objects.filter(segment=biz.segment, slug=slug, published=True).first()
     if les is None:
         raise AppError("not_found", "Lesson not found.", status_code=404)
+    state, day = lesson_access(user, les)
+    if state == "plan":
+        raise AppError("plan_required", "This lesson is part of a paid plan.", status_code=402, min_tier=les.min_tier)
+    if state == "day":
+        raise AppError("lesson_not_open", f"This lesson opens on Day {day}.", status_code=409, day=day)
     return les
 
 
 @api_view(["GET"])
 def lesson_detail(request, slug):
     les = _lesson(request.user, slug)
-    if not has_tier(request.user, les.min_tier):
-        raise AppError("plan_required", "This lesson is part of a paid plan.", status_code=402, min_tier=les.min_tier)
     prog = LessonProgress.objects.filter(user=request.user, lesson=les).first()
     siblings = list(Lesson.objects.filter(segment=les.segment, published=True).values_list("slug", flat=True))
     idx = siblings.index(les.slug)
+    day = les.days.order_by("day").first()
     return Response({
         "slug": les.slug, "order": les.order, "minutes": les.minutes, "title": tr(les, "title"),
+        "day": day.day if day else None,
         "why": tr(les, "why"), "idea": tr(les, "idea"), "points": tr_lines(les, "points"),
         "image": les.image.url if les.image else "", "image_alt": tr(les, "image_alt"), "video_url": les.video_url,
         "examples": [{"tag": tr(e, "tag"), "text": tr(e, "text")} for e in les.examples.all()],
@@ -60,8 +67,6 @@ def lesson_detail(request, slug):
 @api_view(["POST"])
 def lesson_progress(request, slug):
     les = _lesson(request.user, slug)
-    if not has_tier(request.user, les.min_tier):
-        raise AppError("plan_required", "This lesson is part of a paid plan.", status_code=402)
     prog, _ = LessonProgress.objects.get_or_create(user=request.user, lesson=les)
     step = int(request.data.get("step", prog.step))
     prog.step = max(prog.step, min(step, 4))
@@ -74,148 +79,129 @@ def lesson_progress(request, slug):
     return Response({"step": prog.step, "completed": bool(prog.completed_at)})
 
 
-# --- Daily tasks: the 7-day challenge (week 1), then weeks 2-4 on the Growth plan ---
-
-def _day_states(user, run, days):
-    cfg = SiteConfig.get()
-    done = {d.day: d for d in run.days_done.all()} if run else {}
-    today = timezone.localdate()
-    states = []
-    prev_done_date = None
-    for d in days:
-        item = {"day": d.day, "title": tr(d, "title"), "minutes": d.minutes}
-        if d.day in done:
-            item["status"] = "done"
-            prev_done_date = timezone.localtime(done[d.day].done_at).date()
-        elif run is None:
-            item["status"] = "locked"
-        elif d.day == 1 or (d.day - 1) in done:
-            if cfg.challenge_daily_unlock and prev_done_date and prev_done_date >= today:
-                item["status"] = "tomorrow"
-            else:
-                item["status"] = "open"
-        else:
-            item["status"] = "locked"
-        states.append(item)
-    return states
-
-
-def _all_day_states(user, biz):
-    """Every daily task in order with its status. Tasks open one after another, across weeks."""
-    days = list(ChallengeDay.objects.filter(segment=biz.segment))
-    states = _day_states(user, getattr(user, "challenge", None), days)
-    for s, d in zip(states, days):
-        s["week"] = d.week
-    return days, states
-
+# --- The path: one step a day for 4 weeks. A day = its short lesson (if any), then its task. ---
+# Week 1 (days 1-7) comes with every plan; weeks 2-4 need the Growth plan.
 
 def day_unlocked(user, week):
     return challenge_unlocked(user) if week == 1 else has_tier(user, "growth")
 
 
-def challenge_payload(user):
+def lesson_minutes(les):
+    """In the path a lesson is Learn, See and Try only (the day's task is the "use it" part)."""
+    return max(2, les.minutes - 3)
+
+
+def path_days(user, segment):
+    """Every day in order with its status and lesson. Days open one after another, across weeks."""
+    cfg = SiteConfig.get()
+    run = getattr(user, "challenge", None)
+    done = {d.day: d for d in run.days_done.all()} if run else {}
+    lessons_done = set(LessonProgress.objects.filter(user=user, completed_at__isnull=False).values_list("lesson_id", flat=True))
+    today = timezone.localdate()
+    out = []
+    prev_done_date = None
+    for d in ChallengeDay.objects.filter(segment=segment).select_related("lesson"):
+        item = {"day": d.day, "week": d.week, "title": tr(d, "title"), "minutes": d.minutes, "lesson": None}
+        if d.lesson_id:
+            les = d.lesson
+            item["lesson"] = {"slug": les.slug, "title": tr(les, "title"), "minutes": lesson_minutes(les),
+                              "completed": les.id in lessons_done}
+            item["minutes"] = d.minutes + lesson_minutes(les)
+        if d.day in done:
+            item["status"] = "done"
+            prev_done_date = timezone.localtime(done[d.day].done_at).date()
+        elif d.day == 1 or (d.day - 1) in done:
+            tomorrow = cfg.challenge_daily_unlock and prev_done_date and prev_done_date >= today
+            item["status"] = "tomorrow" if tomorrow else "open"
+        else:
+            item["status"] = "locked"
+        if item["status"] != "done" and not day_unlocked(user, d.week):
+            item["status"] = "locked"
+            item["plan_locked"] = True
+        out.append(item)
+    return out
+
+
+def lesson_access(user, les, days=None):
+    """("open" | "plan" | "day", day number). A lesson opens with its day in the path."""
+    first = les.days.order_by("day").first()
+    if not has_tier(user, les.min_tier):
+        return "plan", first.day if first else None
+    if first is None:
+        return "open", None
+    days = days if days is not None else path_days(user, les.segment)
+    status = next((d["status"] for d in days if d["day"] == first.day), "locked")
+    return ("open" if status in ("open", "done") else "day"), first.day
+
+
+def path_payload(user):
     biz = require_plan(user)
     run = getattr(user, "challenge", None)
-    _, all_states = _all_day_states(user, biz)
-    states = [s for s in all_states if s["week"] == 1]
-    done_count = sum(1 for s in states if s["status"] == "done")
-    current = next((s for s in states if s["status"] in ("open", "tomorrow")), None)
+    days = path_days(user, biz.segment)
+    weeks = [{"number": w.number, "title": tr(w, "title"), "goal": tr(w, "goal"),
+              "unlocked": day_unlocked(user, w.number), "days": [d for d in days if d["week"] == w.number]}
+             for w in Week.objects.filter(segment=biz.segment)]
+    week1 = [d for d in days if d["week"] == 1]
     return {
-        "unlocked": challenge_unlocked(user),
         "started": run is not None,
-        "completed": bool(run and run.completed_at),
-        "done_count": done_count,
-        "total": len(states),
-        "current": current,
-        "days": states,
+        "done_count": sum(1 for d in days if d["status"] == "done"),
+        "total": len(days),
+        "current": next((d for d in days if d["status"] in ("open", "tomorrow")), None),
+        "week1_done": bool(week1) and all(d["status"] == "done" for d in week1),
+        "growth": has_tier(user, "growth"),
+        "weeks": weeks,
     }
 
 
 @api_view(["GET"])
-def challenge(request):
-    return Response(challenge_payload(request.user))
-
-
-@api_view(["POST"])
-def challenge_start(request):
-    if not challenge_unlocked(request.user):
-        raise AppError("plan_required", "Unlock the 7-day challenge to start.", status_code=402)
-    run, created = ChallengeRun.objects.get_or_create(user=request.user)
-    if created:
-        track("challenge_started", request.user)
-    return Response(challenge_payload(request.user))
+def learning_path(request):
+    return Response(path_payload(request.user))
 
 
 @api_view(["GET"])
 def challenge_day(request, day):
     biz = require_plan(request.user)
-    days, states = _all_day_states(request.user, biz)
-    idx = next((i for i, d in enumerate(days) if d.day == day), None)
+    days = path_days(request.user, biz.segment)
+    idx = next((i for i, d in enumerate(days) if d["day"] == day), None)
     if idx is None:
         raise AppError("not_found", "Day not found.", status_code=404)
-    d, state = days[idx], states[idx]
-    same_week = [x.day for x in days if x.week == d.week]
+    d = ChallengeDay.objects.get(segment=biz.segment, day=day)
+    state = days[idx]
+    same_week = [x["day"] for x in days if x["week"] == d.week]
     run = getattr(request.user, "challenge", None)
     done = run.days_done.filter(day=day).first() if run else None
     return Response({
-        "day": d.day, "week": d.week, "minutes": d.minutes, "title": tr(d, "title"), "why": tr(d, "why"),
+        "day": d.day, "week": d.week, "minutes": state["minutes"], "title": tr(d, "title"), "why": tr(d, "why"),
         "steps": tr_lines(d, "steps"), "ai_kind": d.ai_kind, "ai_label": tr(d, "ai_label"), "result": tr(d, "result"),
+        "lesson": state["lesson"],
         "status": state["status"], "note": done.note if done else "", "unlocked": day_unlocked(request.user, d.week),
-        "total": len(same_week), "position": same_week.index(d.day) + 1,
-        "next_day": days[idx + 1].day if idx + 1 < len(days) else None,
+        "total": len(same_week), "position": same_week.index(d.day) + 1, "total_days": len(days),
+        "next_day": days[idx + 1]["day"] if idx + 1 < len(days) else None,
     })
 
 
 @api_view(["POST"])
 def challenge_day_done(request, day):
     biz = require_plan(request.user)
-    days, states = _all_day_states(request.user, biz)
-    idx = next((i for i, d in enumerate(days) if d.day == day), None)
-    if idx is None:
+    days = path_days(request.user, biz.segment)
+    state = next((d for d in days if d["day"] == day), None)
+    if state is None:
         raise AppError("not_found", "Day not found.", status_code=404)
-    week = days[idx].week
-    if not day_unlocked(request.user, week):
+    if not day_unlocked(request.user, state["week"]):
         raise AppError("plan_required", "This task is part of a paid plan.", status_code=402)
-    if states[idx]["status"] not in ("open", "done"):
+    if state["status"] not in ("open", "done"):
         raise AppError("day_locked", "Finish the earlier days first.", status_code=409)
+    if state["lesson"] and not state["lesson"]["completed"]:
+        raise AppError("lesson_first", "Do today's short lesson first.", status_code=409, slug=state["lesson"]["slug"])
     run = getattr(request.user, "challenge", None) or ChallengeRun.objects.create(user=request.user)
     ChallengeDayDone.objects.get_or_create(run=run, day=day, defaults={"note": (request.data.get("note") or "")[:300]})
-    track("challenge_day_completed" if week == 1 else "plan_task_completed", request.user, day=day)
-    challenge_days = {d.day for d in days if d.week == 1}
-    if not run.completed_at and challenge_days <= set(run.days_done.values_list("day", flat=True)):
+    track("challenge_day_completed" if state["week"] == 1 else "plan_task_completed", request.user, day=day)
+    week1 = {d["day"] for d in days if d["week"] == 1}
+    if not run.completed_at and week1 <= set(run.days_done.values_list("day", flat=True)):
         run.completed_at = timezone.now()
         run.save(update_fields=["completed_at"])
         track("challenge_completed", request.user)
-    return Response(challenge_payload(request.user) if week == 1 else plan_payload(request.user))
-
-
-def plan_payload(user):
-    """Weeks 2-4: one small task a day after the challenge, for Growth plan owners."""
-    biz = require_plan(user)
-    run = getattr(user, "challenge", None)
-    _, states = _all_day_states(user, biz)
-    unlocked = has_tier(user, "growth")
-    if not unlocked:
-        for s in states:
-            if s["status"] != "done":
-                s["status"] = "locked"
-    weeks = [{"number": w.number, "title": tr(w, "title"), "goal": tr(w, "goal"),
-              "tasks": [s for s in states if s["week"] == w.number]}
-             for w in Week.objects.filter(segment=biz.segment, number__gte=2)]
-    tasks = [t for w in weeks for t in w["tasks"]]
-    return {
-        "unlocked": unlocked,
-        "challenge_completed": bool(run and run.completed_at),
-        "done_count": sum(1 for t in tasks if t["status"] == "done"),
-        "total": len(tasks),
-        "current": next((t for t in tasks if t["status"] in ("open", "tomorrow")), None),
-        "weeks": weeks,
-    }
-
-
-@api_view(["GET"])
-def plan_tasks(request):
-    return Response(plan_payload(request.user))
+    return Response(path_payload(request.user))
 
 
 # --- Content plan -------------------------------------------------------------
@@ -273,39 +259,37 @@ def content_item(request, pk):
 def home(request):
     user = request.user
     biz = require_plan(user)
-    ch = challenge_payload(user)
+    p = path_payload(user)
     lessons = lesson_rows(user, biz.segment)
-    next_lesson = next((l for l in lessons if not l["completed"] and not l["locked"]), None)
     score = score_payload(biz)
     focus = scoring.focus_items(biz, score["areas"] if score else {}, limit=1)
 
-    if ch["unlocked"] and not ch["started"]:
-        today = {"kind": "start_challenge"}
-    elif ch["unlocked"] and ch["current"] and ch["current"]["status"] == "open":
-        today = {"kind": "challenge_day", "day": ch["current"]["day"], "title": ch["current"]["title"]}
-    elif (plan := plan_payload(user))["current"] and plan["current"]["status"] == "open":
-        today = {"kind": "plan_task", "day": plan["current"]["day"], "title": plan["current"]["title"],
-                 "minutes": plan["current"]["minutes"], "week": plan["current"]["week"]}
-    elif next_lesson:
-        today = {"kind": "lesson", "slug": next_lesson["slug"], "title": next_lesson["title"], "minutes": next_lesson["minutes"]}
+    cur = p["current"]
+    if cur and cur["status"] == "open":
+        today = {"kind": "day", "day": cur["day"], "week": cur["week"], "title": cur["title"],
+                 "minutes": cur["minutes"], "lesson": cur["lesson"]}
+    elif cur and cur["status"] == "tomorrow":
+        today = {"kind": "tomorrow", "day": cur["day"], "title": cur["title"]}
+    elif p["week1_done"] and not p["growth"]:
+        today = {"kind": "upgrade"}
     else:
         today = {"kind": "focus", "focus": focus[0] if focus else None}
 
-    pending_content = user.content_items.filter(done=False).count()
     return Response({
         "streak": activity.streak(user),
         "weeks_available": activity.weeks_available(user),
         "name": user.first_name,
         "tier": tier(user),
         "today": today,
-        "challenge": ch,
-        "next_lesson": next_lesson,
+        "path": {k: p[k] for k in ("done_count", "total", "current", "week1_done", "growth")}
+                | {"weeks": [{"number": w["number"], "unlocked": w["unlocked"],
+                              "days": [{"day": d["day"], "status": d["status"]} for d in w["days"]]} for w in p["weeks"]]},
         "lessons_done": sum(1 for l in lessons if l["completed"]),
         "lessons_total": len(lessons),
         "score": score,
         "checkin_due": checkin_due(biz),
         "focus": focus[0] if focus else None,
-        "pending_content": pending_content,
+        "pending_content": user.content_items.filter(done=False).count(),
     })
 
 

@@ -163,3 +163,12 @@ WEEK_TASKS = [
      L("", "", ""),
      L("Your new Growth Score and 1 habit to keep", "புதிய Growth Score, தொடர 1 பழக்கம்", "नया Growth Score और 1 आदत")),
 ]
+
+
+# The short lesson done first on each day (Learn, See, Try), before that day's task.
+# Days without a lesson keep their one-line "why". Lessons open when their day opens.
+DAY_LESSONS = {
+    1: "make-ai-understand", 2: "instagram-content", 3: "whatsapp-sell", 4: "simple-reels", 6: "offers-that-sell",
+    9: "product-descriptions", 12: "digital-ads-basics", 16: "customer-complaints", 18: "online-presence",
+    20: "monthly-plan",
+}

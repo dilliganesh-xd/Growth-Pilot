@@ -11,7 +11,7 @@ import { AI_KIND_META } from '@/lib/icons'
 import type { AiKind } from '@/lib/types'
 import { useHome, type HomeData } from '@/lib/queries'
 import { cn } from '@/lib/utils'
-import { BookOpenText as PBookOpenText, ClipboardText as PClipboardText, Lock as PLock, TrendUp as PTrendUp } from '@phosphor-icons/react'
+import { BookOpenText as PBookOpenText, ClipboardText as PClipboardText, Confetti as PConfetti, Sun as PSun, TrendUp as PTrendUp } from '@phosphor-icons/react'
 
 function greetingKey() {
   const h = new Date().getHours()
@@ -23,29 +23,26 @@ function TodayCard({ data }: { data: HomeData }) {
   const today = data.today
   let title = ''
   let body = ''
-  let cta = { to: '/app/coach', label: t('home.focusCta') }
+  let cta: { to: string; label: string } | null = { to: '/app/coach', label: t('home.focusCta') }
   let Icon: AppIcon = PTarget
 
-  if (today.kind === 'start_challenge') {
-    title = t('home.startTitle')
-    body = t('home.startBody')
-    cta = { to: '/app/challenge', label: t('home.startCta') }
-    Icon = PCalendarCheck
-  } else if (today.kind === 'challenge_day') {
-    title = t('home.dayTitle', { day: today.day, title: pick(today.title) })
-    body = t('home.dayBody', { n: data.challenge.current?.minutes ?? 10 })
+  if (today.kind === 'day') {
+    title = t('path.homeTitle', { n: today.day, title: pick(today.title) })
+    body = today.lesson && !today.lesson.completed
+      ? t('path.homeLessonTask', { m: today.lesson.minutes, title: pick(today.lesson.title) })
+      : t('home.dayBody', { n: today.minutes })
     cta = { to: `/app/challenge/${today.day}`, label: t('home.dayCta', { day: today.day }) }
-    Icon = PCalendarCheck
-  } else if (today.kind === 'plan_task') {
-    title = t('plan.homeTitle', { week: today.week, title: pick(today.title) })
-    body = t('home.dayBody', { n: today.minutes ?? 10 })
-    cta = { to: `/app/challenge/${today.day}`, label: t('plan.homeCta') }
-    Icon = PCalendarCheck
-  } else if (today.kind === 'lesson') {
-    title = pick(today.title)
-    body = ''
-    cta = { to: `/app/learn/${today.slug}`, label: t('home.lessonCta', { n: today.minutes }) }
-    Icon = PBookOpenText
+    Icon = today.lesson && !today.lesson.completed ? PBookOpenText : PCalendarCheck
+  } else if (today.kind === 'tomorrow') {
+    title = t('home.tomorrow', { day: today.day })
+    body = t('path.tomorrowBody', { title: pick(today.title) })
+    cta = null
+    Icon = PSun
+  } else if (today.kind === 'upgrade') {
+    title = t('path.upgradeTitle')
+    body = t('path.upgradeBody')
+    cta = { to: '/plans', label: t('home.unlockCta') }
+    Icon = PConfetti
   } else if (today.focus) {
     title = pick(today.focus.title)
     body = pick(today.focus.body)
@@ -62,61 +59,48 @@ function TodayCard({ data }: { data: HomeData }) {
           {body && <p className="mt-1 text-muted">{body}</p>}
         </div>
       </div>
-      <ButtonLink to={cta.to} size="lg" className="relative mt-5">{cta.label} <ArrowRight className="h-5 w-5" /></ButtonLink>
+      {cta && <ButtonLink to={cta.to} size="lg" className="relative mt-5">{cta.label} <ArrowRight className="h-5 w-5" /></ButtonLink>}
     </Card>
   )
 }
 
-function ChallengeCard({ data }: { data: HomeData }) {
+/** Progress along the whole path: one bar per day, weeks the plan doesn't include shown faint. */
+function PathCard({ data }: { data: HomeData }) {
   const { t } = useT()
-  const ch = data.challenge
-  if (!ch.unlocked) {
-    return (
-      <Card className="flex items-center gap-4 p-5">
-        <IconTile icon={PLock} tone="brand" size="lg" />
-        <div className="flex-1">
-          <h3 className="font-bold">{t('home.lockedTitle')}</h3>
-          <p className="text-sm text-muted">{t('home.lockedBody')}</p>
-        </div>
-        <ButtonLink to="/plans" size="sm">{t('home.unlockCta')}</ButtonLink>
-      </Card>
-    )
-  }
-  const tomorrowDay = ch.current?.status === 'tomorrow' ? ch.current.day : null
+  const p = data.path
+  const days = p.weeks.flatMap((w) => w.days.map((d) => ({ ...d, unlocked: w.unlocked })))
+  const open = days.filter((d) => d.unlocked)
   return (
-    <Card className="p-5">
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="font-bold">{t('home.challengeCard')}</h3>
-        <span className="text-sm font-semibold text-muted">{t('challenge.daysDone', { n: ch.done_count, total: ch.total })}</span>
-      </div>
-      <div className="mt-3 flex gap-1.5" aria-hidden>
-        {ch.days.map((d) => (
-          <span key={d.day} className={cn('h-2.5 flex-1 rounded-full', d.status === 'done' ? 'bg-success' : d.status === 'open' ? 'bg-primary/50' : 'bg-primary-soft')} />
-        ))}
-      </div>
-      {ch.completed ? (
-        <p className="mt-3 flex items-center gap-2 font-semibold text-success"><PartyPopper className="h-5 w-5" />{t('home.challengeDone')}</p>
-      ) : tomorrowDay ? (
-        <p className="mt-3 text-sm font-medium text-success">{t('home.tomorrow', { day: tomorrowDay })}</p>
-      ) : null}
-      <div className="mt-3 flex flex-wrap gap-x-5">
-        <Link to="/app/challenge" className="inline-flex h-9 items-center gap-1 text-sm font-semibold text-primary hover:underline">
-          {t('home.seeDays')} <ChevronRight className="h-4 w-4" />
-        </Link>
-        {ch.completed && (
-          <Link to="/app/plan" className="inline-flex h-9 items-center gap-1 text-sm font-semibold text-primary hover:underline">
-            {t('plan.link')} <ChevronRight className="h-4 w-4" />
-          </Link>
-        )}
-      </div>
-    </Card>
+    <Link to="/app/plan" className="group block">
+      <Card className="h-full p-5 transition-shadow group-hover:shadow-pop">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="font-bold">{t('path.card')}</h3>
+          <span className="text-sm font-semibold text-muted">{t('path.progress', { n: open.filter((d) => d.status === 'done').length, total: open.length })}</span>
+        </div>
+        <div className="mt-3 flex gap-1" aria-hidden>
+          {days.map((d) => (
+            <span
+              key={d.day}
+              className={cn(
+                'h-2.5 flex-1 rounded-full',
+                d.status === 'done' ? 'bg-success' : d.status === 'open' ? 'bg-primary/60' : d.unlocked ? 'bg-primary-soft' : 'bg-surface-3',
+              )}
+            />
+          ))}
+        </div>
+        {p.week1_done && !p.growth && <p className="mt-3 flex items-center gap-2 text-sm font-semibold text-success"><PartyPopper className="h-4 w-4" />{t('home.challengeDone')}</p>}
+        <span className="mt-3 inline-flex h-9 items-center gap-1 text-sm font-semibold text-primary group-hover:underline">
+          {t('path.seeAll')} <ChevronRight className="h-4 w-4" />
+        </span>
+      </Card>
+    </Link>
   )
 }
 
 const QUICK: AiKind[] = ['posts', 'replies', 'offer', 'followup']
 
 export default function Home() {
-  const { t, pick, lang } = useT()
+  const { t, lang } = useT()
   const { data, isLoading, isError, refetch } = useHome()
 
   if (isLoading) {
@@ -158,7 +142,7 @@ export default function Home() {
       )}
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <ChallengeCard data={data} />
+        <PathCard data={data} />
         {score && (
           <Link to="/app/me" className="group block">
             <Card className="flex h-full items-center gap-4 p-5 transition-shadow group-hover:shadow-pop">
@@ -185,18 +169,6 @@ export default function Home() {
           <ChevronRight className="relative h-5 w-5 text-muted transition-transform group-hover:translate-x-0.5" />
         </Card>
       </Link>
-
-      {data.next_lesson && data.today.kind !== 'lesson' && (
-        <Card className="flex items-center gap-4 p-5">
-          <IconTile icon={PBookOpenText} tone="brand" size="lg" />
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-bold uppercase tracking-wide text-success">{t('home.learnNext')}</p>
-            <h3 className="truncate font-bold">{pick(data.next_lesson.title)}</h3>
-            <p className="text-sm text-muted">{t('home.lessonsDone', { n: data.lessons_done, total: data.lessons_total })}</p>
-          </div>
-          <ButtonLink to={`/app/learn/${data.next_lesson.slug}`} size="sm" variant="outline">{t('common.start')}</ButtonLink>
-        </Card>
-      )}
 
       <section>
         <h2 className="mb-3 text-lg font-bold">{t('home.quickTitle')}</h2>

@@ -21,6 +21,7 @@ What you know about this owner's business:
 GENERATE_SYSTEM = """You write marketing text for a small business owner in India. The text must be ready to copy and post or send.
 Rules: simple everyday words a customer understands at a glance; about the products and customers given; friendly and simple; no false claims; no hashtag walls (at most 3 hashtags on social posts); use 1 or 2 emojis at most where natural.
 Write in {language}. For Tamil or Hindi, use simple everyday words and keep words like Instagram, WhatsApp, offer and Reel in English.
+For posts, captions and offers, set "photo" to one short line saying exactly what photo to take with a phone (what to show, where, light, background). The owner makes the post from their own photo, so never describe things they may not have. For everything else, set "photo" to an empty string.
 Return only JSON matching the schema.
 
 Business:
@@ -46,8 +47,8 @@ GENERATE_SCHEMA = {
             "type": "array",
             "items": {
                 "type": "object",
-                "properties": {"label": {"type": "string"}, "text": {"type": "string"}},
-                "required": ["label", "text"],
+                "properties": {"label": {"type": "string"}, "text": {"type": "string"}, "photo": {"type": "string"}},
+                "required": ["label", "text", "photo"],
                 "additionalProperties": False,
             },
         }

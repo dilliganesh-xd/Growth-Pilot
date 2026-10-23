@@ -84,6 +84,11 @@ class Command(BaseCommand):
                 "week": week, "minutes": minutes, "ai_kind": ai_kind, **tr_fields("title", title), **tr_fields("why", why),
                 **tr_fields("steps", steps), **tr_fields("ai_label", ai_label), **tr_fields("result", result)})
 
+        ChallengeDay.objects.filter(segment=boutique).update(lesson=None)
+        for day, slug in WT.DAY_LESSONS.items():
+            ChallengeDay.objects.filter(segment=boutique, day=day).update(
+                lesson=Lesson.objects.get(segment=boutique, slug=slug))
+
         for p in LS.PLANS:
             Plan.objects.update_or_create(code=p["code"], defaults={
                 "tier": p["tier"], "price_inr": p["price"], "duration_days": p["days"], "is_default": p["default"],

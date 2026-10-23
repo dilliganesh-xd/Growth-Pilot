@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppLayout, PageLoader, RequireAuth, ScrollToTop } from './components/layout'
 import Landing from './pages/Landing'
 import Start from './pages/Start'
@@ -9,8 +9,7 @@ const Results = lazy(() => import('./pages/Results'))
 const Plans = lazy(() => import('./pages/Plans'))
 const Welcome = lazy(() => import('./pages/Welcome'))
 const Home = lazy(() => import('./pages/app/Home'))
-const Challenge = lazy(() => import('./pages/app/Challenge'))
-const PlanTasks = lazy(() => import('./pages/app/PlanTasks'))
+const Path = lazy(() => import('./pages/app/Path'))
 const ChallengeDay = lazy(() => import('./pages/app/ChallengeDay'))
 const Learn = lazy(() => import('./pages/app/Learn'))
 const Lesson = lazy(() => import('./pages/app/Lesson'))
@@ -37,9 +36,9 @@ export default function App() {
           <Route path="/welcome" element={<RequireAuth><Welcome /></RequireAuth>} />
           <Route path="/app" element={<RequireAuth needPlan><AppLayout /></RequireAuth>}>
             <Route index element={<Home />} />
-            <Route path="challenge" element={<Challenge />} />
+            <Route path="challenge" element={<Navigate to="/app/plan" replace />} />
             <Route path="challenge/:day" element={<ChallengeDay />} />
-            <Route path="plan" element={<PlanTasks />} />
+            <Route path="plan" element={<Path />} />
             <Route path="learn" element={<Learn />} />
             <Route path="learn/:slug" element={<Lesson />} />
             <Route path="coach" element={<Coach />} />

@@ -106,6 +106,9 @@ class ChallengeDay(models.Model):
     segment = models.ForeignKey(Segment, on_delete=models.CASCADE, related_name="challenge_days")
     day = models.PositiveSmallIntegerField()
     week = models.PositiveSmallIntegerField(default=1, help_text="Week 1 is the 7-day challenge. Weeks 2-4 need the Growth plan.")
+    lesson = models.ForeignKey(
+        "Lesson", null=True, blank=True, on_delete=models.SET_NULL, related_name="days",
+        help_text="The short lesson done first on this day. The lesson opens when this day opens.")
     minutes = models.PositiveSmallIntegerField(default=10)
     title = models.CharField(max_length=120)
     why = models.CharField(max_length=300)

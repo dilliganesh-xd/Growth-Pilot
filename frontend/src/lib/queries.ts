@@ -1,6 +1,6 @@
 import { QueryClient, useQuery } from '@tanstack/react-query'
 import { api, ApiError } from './api'
-import type { AreaKey, ChallengeState, ContentItem, LessonRow, Me, Plan, Quota, Results, Score, Tier, Tr, TrList, WeekRow } from './types'
+import type { AreaKey, ContentItem, DayLesson, DayStatus, LessonRow, Me, PathData, Plan, Quota, Results, Score, Tier, Tr, TrList, WeekRow } from './types'
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -32,10 +32,15 @@ export const useResults = () => useQuery({ queryKey: ['results'], queryFn: () =>
 export interface HomeData {
   name: string
   tier: Tier
-  arm: string
-  today: { kind: 'start_challenge' | 'challenge_day' | 'plan_task' | 'lesson' | 'focus'; day?: number; week?: number; title?: Tr; slug?: string; minutes?: number; focus?: Results['focus'][number] | null }
-  challenge: ChallengeState
-  next_lesson: LessonRow | null
+  /** The one thing to do now: the next day of the path, a wait, an upgrade, or a tip from the report. */
+  today:
+    | { kind: 'day'; day: number; week: number; title: Tr; minutes: number; lesson: DayLesson | null }
+    | { kind: 'tomorrow'; day: number; title: Tr }
+    | { kind: 'upgrade' }
+    | { kind: 'focus'; focus: Results['focus'][number] | null }
+  path: Pick<PathData, 'done_count' | 'total' | 'current' | 'week1_done' | 'growth'> & {
+    weeks: { number: number; unlocked: boolean; days: { day: number; status: DayStatus }[] }[]
+  }
   lessons_done: number
   lessons_total: number
   score: Score | null
@@ -60,32 +65,26 @@ export interface WeeklyReport {
 export const useWeeklyReport = (week?: number) =>
   useQuery({ queryKey: ['weekly', week ?? 'latest'], queryFn: () => api.get<WeeklyReport>(`reports/weekly${week ? `?week=${week}` : ''}`) })
 export const useHome = () => useQuery({ queryKey: ['home'], queryFn: () => api.get<HomeData>('home') })
-export const useChallenge = () => useQuery({ queryKey: ['challenge'], queryFn: () => api.get<ChallengeState>('challenge') })
+export const usePath = () => useQuery({ queryKey: ['path'], queryFn: () => api.get<PathData>('path') })
 
 export interface ChallengeDayData {
   day: number; minutes: number; title: Tr; why: Tr; steps: TrList; ai_kind: string; ai_label: Tr; result: Tr
-  status: ChallengeState['days'][number]['status']; note: string; unlocked: boolean
-  /** Week 1 is the 7-day challenge; weeks 2-4 are Growth plan tasks. Position and total are within the week. */
-  week: number; position: number; total: number; next_day: number | null
+  status: DayStatus; note: string; unlocked: boolean
+  /** The short lesson to do before the task, if this day has one. */
+  lesson: DayLesson | null
+  /** Position and total are within the week; total_days is the whole path. */
+  week: number; position: number; total: number; total_days: number; next_day: number | null
 }
 export const useChallengeDay = (day: number) =>
   useQuery({ queryKey: ['challenge', day], queryFn: () => api.get<ChallengeDayData>(`challenge/${day}`) })
-
-export interface PlanTasks {
-  unlocked: boolean
-  challenge_completed: boolean
-  done_count: number
-  total: number
-  current: (ChallengeState['days'][number] & { week: number }) | null
-  weeks: { number: number; title: Tr; goal: Tr; tasks: (ChallengeState['days'][number] & { week: number })[] }[]
-}
-export const usePlanTasks = () => useQuery({ queryKey: ['plan-tasks'], queryFn: () => api.get<PlanTasks>('plan/tasks') })
 
 export const useLearn = () =>
   useQuery({ queryKey: ['learn'], queryFn: () => api.get<{ weeks: WeekRow[]; lessons: LessonRow[]; tier: Tier }>('learn') })
 
 export interface LessonData {
   slug: string; order: number; minutes: number; title: Tr; why: Tr; idea: Tr; points: TrList
+  /** The path day this lesson belongs to. */
+  day: number | null
   /** Optional picture (Learn step) and video link (See step), set in the admin. */
   image: string; image_alt: Tr; video_url: string
   examples: { tag: Tr; text: Tr }[]; try_prompt: Tr; try_choices: TrList
