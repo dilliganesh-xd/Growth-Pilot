@@ -87,6 +87,23 @@ frontend/src
   i18n/           en, ta, hi UI strings
 ```
 
+## Static demo (no backend)
+
+A clickable demo of the full owner journey that runs on any static host (Netlify, Vercel, GitHub Pages,
+Cloudflare Pages, S3) with no server. The Django API is re-implemented in the browser (`frontend/src/demo/server.ts`)
+with the same rules and response shapes, and the owner's data is kept in the browser's localStorage.
+
+```bash
+cd backend && .venv/Scripts/python manage.py export_demo ../frontend/src/demo/content.json   # after content changes
+cd frontend && npm run build:demo                                                              # -> frontend/dist-demo/
+```
+
+Upload the contents of `frontend/dist-demo/`. It uses `#/` URLs and relative paths, so it works in any folder with no
+rewrite rules. In the demo: the sign-in code is shown on screen, payments are test payments, AI answers are the
+backend's template answers, daily tasks open one after another without waiting a day, and the weekly check-in
+can be tried once straight away. "Delete my account" in My Shop resets the demo. The normal build (`npm run build`)
+does not include any demo code.
+
 ## Deploy
 
 One Docker image serves the API, the admin and the built React app (WhiteNoise, compressed, hashed files cached).

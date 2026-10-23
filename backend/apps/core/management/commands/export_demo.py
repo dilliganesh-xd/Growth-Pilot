@@ -1,0 +1,82 @@
+"""Exports all content the app needs into one JSON file for the backend-free demo build.
+
+    python manage.py export_demo ../frontend/src/demo/content.json
+"""
+import json
+
+from django.core.management.base import BaseCommand
+
+from apps.billing.models import Plan
+from apps.billing.views import plan_row
+from apps.coach import mock
+from apps.coach.limits import DAILY_LIMITS
+from apps.core.i18n import tr, tr_lines
+from apps.core.models import SiteConfig
+from apps.growth import report
+from apps.growth.models import FocusItem, Question, Segment, Tool
+from apps.growth.views import _question_payload
+from apps.learning.models import ChallengeDay, Lesson, Week
+
+
+def lesson_payload(les):
+    return {
+        "slug": les.slug, "order": les.order, "minutes": les.minutes, "min_tier": les.min_tier,
+        "week": les.week.number if les.week else None,
+        "title": tr(les, "title"), "summary": tr(les, "summary"),
+        "why": tr(les, "why"), "idea": tr(les, "idea"), "points": tr_lines(les, "points"),
+        "examples": [{"tag": tr(e, "tag"), "text": tr(e, "text")} for e in les.examples.all()],
+        "try_prompt": tr(les, "try_prompt"),
+        "try_choices": {k: [c.strip() for c in v.split(",") if c.strip()] for k, v in tr(les, "try_choices").items()},
+        "quiz": [{"text": tr(q, "text"), "correct": q.correct, "explanation": tr(q, "explanation")} for q in les.quiz.all()],
+        "ai_kind": les.ai_kind, "use_prompt": tr(les, "use_prompt"), "use_input_label": tr(les, "use_input_label"),
+        "use_input_placeholder": tr(les, "use_input_placeholder"), "save_text": tr(les, "save_text"),
+    }
+
+
+class Command(BaseCommand):
+    help = "Export content for the static demo build"
+
+    def add_arguments(self, parser):
+        parser.add_argument("path")
+
+    def handle(self, *args, path, **opts):
+        seg = Segment.objects.get(slug="boutique")
+        questions = []
+        for q in Question.objects.filter(active=True).prefetch_related("options"):
+            row = _question_payload(q)
+            row["is_scored"] = q.is_scored
+            points = {o.value: o.points or {} for o in q.options.all()}
+            for o in row["options"]:
+                o["points"] = points[o["value"]]
+            questions.append(row)
+        cfg = SiteConfig.get()
+        data = {
+            "segment": {"slug": seg.slug, "name": tr(seg, "name")},
+            "segments": {s.slug: tr(s, "name") for s in Segment.objects.all()},
+            "questions": questions,
+            "focus": [{"key": f.key, "area": f.area, "threshold": f.threshold, "priority": f.priority,
+                       "challenges": [c.strip() for c in f.challenges.split(",") if c.strip()],
+                       "title": tr(f, "title"), "body": tr(f, "body")}
+                      for f in FocusItem.objects.filter(active=True)],
+            "tools": [{"name": t.name, "icon": t.icon, "url": t.url, "is_later": t.is_later,
+                       "best_for": tr(t, "best_for"), "description": tr(t, "description")}
+                      for t in Tool.objects.filter(segment=seg)],
+            "weeks": [{"number": w.number, "title": tr(w, "title"), "goal": tr(w, "goal")} for w in Week.objects.filter(segment=seg)],
+            "lessons": [lesson_payload(les) for les in Lesson.objects.filter(segment=seg, published=True).select_related("week")],
+            "days": [{"day": d.day, "week": d.week, "minutes": d.minutes, "title": tr(d, "title"), "why": tr(d, "why"),
+                      "steps": tr_lines(d, "steps"), "ai_kind": d.ai_kind, "ai_label": tr(d, "ai_label"), "result": tr(d, "result")}
+                     for d in ChallengeDay.objects.filter(segment=seg)],
+            "plans": [plan_row(p) for p in Plan.objects.filter(active=True)],
+            "limits": DAILY_LIMITS,
+            "benchmark": report.ESTIMATED_BENCHMARK.get(seg.slug, report.DEFAULT_ESTIMATE),
+            "refund_days": cfg.refund_window_days,
+            "support": {"whatsapp": cfg.support_whatsapp, "email": cfg.support_email},
+            "mock": {
+                "generate": {k: {lang: [list(r) for r in rows] for lang, rows in v.items()} for k, v in mock.T.items()},
+                "followup_q": mock.FOLLOWUP_Q, "followup_generic": mock.FOLLOWUP_GENERIC, "coach": mock.COACH,
+            },
+        }
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, ensure_ascii=False, separators=(",", ":"))
+        self.stdout.write(self.style.SUCCESS(
+            f"Exported {len(questions)} questions, {len(data['lessons'])} lessons, {len(data['days'])} tasks to {path}"))

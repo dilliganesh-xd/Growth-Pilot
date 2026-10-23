@@ -508,3 +508,18 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
     scroll-behavior: auto !important;
   }
 }
+
+/* Toasts: on phones keep them inside the screen (16px gutters) so they never add a sideways scroll. */
+@media (max-width: 600px) {
+  [data-sonner-toaster] {
+    left: 16px !important;
+    right: 16px !important;
+    width: calc(100vw - 32px) !important;
+    transform: none !important;
+  }
+  [data-sonner-toaster] [data-sonner-toast] {
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+  }
+}

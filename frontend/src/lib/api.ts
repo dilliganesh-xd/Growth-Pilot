@@ -21,6 +21,7 @@ function getCookie(name: string) {
 
 let csrfReady: Promise<void> | null = null
 export function ensureCsrf() {
+  if (import.meta.env.VITE_DEMO === '1') return Promise.resolve()
   if (!csrfReady) {
     csrfReady = fetch('/api/auth/csrf', { credentials: 'include' }).then(() => undefined).catch(() => {
       csrfReady = null
@@ -30,6 +31,11 @@ export function ensureCsrf() {
 }
 
 export async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+  // Static demo build: the API runs in the browser (src/demo). Removed from normal builds.
+  if (import.meta.env.VITE_DEMO === '1') {
+    const { demoRequest } = await import('@/demo/server')
+    return demoRequest(method, url, body) as Promise<T>
+  }
   if (method !== 'GET') await ensureCsrf()
   let res: Response
   try {
@@ -67,6 +73,10 @@ export async function streamPost(
   onEvent: (event: string, data: Record<string, unknown>) => void,
   signal?: AbortSignal,
 ) {
+  if (import.meta.env.VITE_DEMO === '1') {
+    const { demoStream } = await import('@/demo/server')
+    return demoStream(url, body, onEvent, signal)
+  }
   await ensureCsrf()
   let res: Response
   try {
