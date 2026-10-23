@@ -98,17 +98,11 @@ export function ChoiceCard({
       {icon && (
         <span
           className={cn(
-            'grid h-11 w-11 shrink-0 place-items-center rounded-[12px] border text-lg transition-[background-color,color,transform,box-shadow] duration-300',
-            !accent && (selected ? 'border-transparent bg-primary text-primary-fg' : 'border-line bg-surface-2 text-muted'),
-            selected && 'scale-105',
+            'grid h-11 w-11 shrink-0 place-items-center rounded-[13px] text-lg text-white transition-[transform,box-shadow] duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]',
+            'group-hover:-translate-y-px',
+            selected && 'scale-[1.08] -rotate-6',
           )}
-          style={
-            accent
-              ? selected
-                ? { background: `linear-gradient(180deg, color-mix(in oklab, ${accent} 72%, white) 0%, ${accent} 100%)`, color: '#fff', borderColor: 'transparent', boxShadow: `inset 0 1px 0 rgb(255 255 255 / 0.35), 0 8px 18px -8px ${accent}` }
-                : { color: accent, background: `color-mix(in oklab, ${accent} 11%, var(--surface))`, borderColor: `color-mix(in oklab, ${accent} 24%, transparent)` }
-              : undefined
-          }
+          style={solidTile(accent ?? 'var(--primary)', selected)}
         >
           {icon}
         </span>
@@ -175,6 +169,28 @@ export function Field({ label, htmlFor, hint, error, children }: { label: ReactN
   )
 }
 
+/**
+ * Apple-style app tile: a colour gradient lit from the top, a soft gloss on the upper half,
+ * a hairline inner edge and a coloured shadow. `lifted` adds a glow ring (selected state).
+ */
+export function solidTile(c: string, lifted = false): CSSProperties {
+  return {
+    background: [
+      'radial-gradient(120% 70% at 30% 0%, rgb(255 255 255 / 0.42) 0%, rgb(255 255 255 / 0) 60%)',
+      `linear-gradient(160deg, color-mix(in oklab, ${c} 62%, white) 0%, ${c} 55%, color-mix(in oklab, ${c} 82%, black) 100%)`,
+    ].join(', '),
+    boxShadow: [
+      'inset 0 1px 0 rgb(255 255 255 / 0.45)',
+      'inset 0 0 0 1px rgb(255 255 255 / 0.12)',
+      'inset 0 -2px 3px rgb(0 0 0 / 0.10)',
+      lifted ? `0 0 0 3px color-mix(in oklab, ${c} 28%, transparent)` : '',
+      `0 ${lifted ? 10 : 6}px ${lifted ? 20 : 14}px -7px color-mix(in oklab, ${c} 75%, transparent)`,
+    ].filter(Boolean).join(', '),
+    color: '#fff',
+    borderColor: 'transparent',
+  }
+}
+
 const toneColor: Record<Tone, string> = {
   brand: 'var(--primary)', leaf: 'var(--success)', sun: 'var(--warning)', rose: 'var(--danger)',
   muted: 'var(--fg-muted)', accent: 'var(--accent)', info: 'var(--info)',
@@ -202,12 +218,7 @@ export function IconTile({
   const [box, ico] = tileSize[size]
   const style: CSSProperties | undefined =
     variant === 'solid'
-      ? {
-          color: '#fff',
-          background: `linear-gradient(180deg, color-mix(in oklab, ${c} 72%, white) 0%, ${c} 100%)`,
-          boxShadow: `inset 0 1px 0 rgb(255 255 255 / 0.35), inset 0 -1px 0 rgb(0 0 0 / 0.08), 0 6px 14px -8px ${c}`,
-          borderColor: 'transparent',
-        }
+      ? solidTile(c)
       : variant === 'tint'
         ? { color: c, background: `color-mix(in oklab, ${c} 12%, var(--surface))`, borderColor: `color-mix(in oklab, ${c} 22%, transparent)` }
         : undefined
