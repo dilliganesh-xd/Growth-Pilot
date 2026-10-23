@@ -2,7 +2,8 @@ import { useSyncExternalStore } from 'react'
 import { storage } from './utils'
 
 export type ThemePref = 'system' | 'light' | 'dark'
-const store = storage<ThemePref>('ingage.theme', 'system')
+// Light by default; dark only when the owner picks it.
+const store = storage<ThemePref>('ingage.theme', 'light')
 const listeners = new Set<() => void>()
 const media = window.matchMedia('(prefers-color-scheme: dark)')
 
