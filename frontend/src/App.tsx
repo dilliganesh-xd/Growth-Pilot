@@ -14,6 +14,9 @@ const Campaign = lazy(() => import('./pages/app/Campaign'))
 const Month = lazy(() => import('./pages/app/Month'))
 const Posters = lazy(() => import('./pages/app/Posters'))
 const Pack = lazy(() => import('./pages/app/Pack'))
+const Packs = lazy(() => import('./pages/app/Packs'))
+const PackDetail = lazy(() => import('./pages/app/Packs').then((m) => ({ default: m.PackDetail })))
+const Help = lazy(() => import('./pages/app/Help'))
 const ChallengeDay = lazy(() => import('./pages/app/ChallengeDay'))
 const Learn = lazy(() => import('./pages/app/Learn'))
 const Lesson = lazy(() => import('./pages/app/Lesson'))
@@ -52,6 +55,9 @@ export default function App() {
             <Route path="studio" element={<Studio />} />
             <Route path="studio/posters" element={<Posters />} />
             <Route path="studio/pack" element={<Pack />} />
+            <Route path="packs" element={<Packs />} />
+            <Route path="packs/:code" element={<PackDetail />} />
+            <Route path="help" element={<Help />} />
             <Route path="content" element={<ContentPlan />} />
             <Route path="me" element={<MyBusiness />} />
             <Route path="checkin" element={<Checkin />} />

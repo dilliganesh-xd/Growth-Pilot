@@ -1,45 +1,25 @@
-import { useMutation } from '@tanstack/react-query'
-import { ArrowRight, BadgeCheck, Check, CreditCard, Minus, Smartphone } from 'lucide-react'
+import { ArrowRight, BadgeCheck, Check, Minus } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { useErrorText } from '@/components/generator'
 import { ErrorState, FlowLayout, PageLoader } from '@/components/layout'
 import { Button, ButtonLink } from '@/components/ui/button'
 import { Card, IconTile } from '@/components/ui/primitives'
-import { Sheet } from '@/components/ui/sheet'
 import { useT } from '@/i18n'
-import { api } from '@/lib/api'
-import { refreshAll, track, usePlans, type PlansData, type TierFacts } from '@/lib/queries'
-import type { Plan } from '@/lib/types'
+import { useCheckout } from '@/lib/checkout'
+import { track, usePlans, type PlansData, type TierFacts } from '@/lib/queries'
+import type { Plan, Tier } from '@/lib/types'
 import { cn, inr } from '@/lib/utils'
-import { ArrowCounterClockwise as PArrowCounterClockwise, CheckCircle as PCheckCircle, DeviceMobile as PDeviceMobile, ShieldCheck as PShieldCheck } from '@phosphor-icons/react'
+import {
+  ArrowCounterClockwise as PArrowCounterClockwise, CheckCircle as PCheckCircle, DeviceMobile as PDeviceMobile, ShieldCheck as PShieldCheck,
+  Sparkle as PSparkle,
+} from '@phosphor-icons/react'
 
-interface CheckoutResp {
-  order_id: number; mode: 'mock' | 'razorpay'; amount_inr: number; recurring: boolean
-  key_id?: string; razorpay_order_id?: string; razorpay_subscription_id?: string; prefill?: { name: string; contact: string }
-}
-
-declare global {
-  interface Window { Razorpay?: new (opts: Record<string, unknown>) => { open: () => void; on: (e: string, cb: (r: unknown) => void) => void } }
-}
-
-function loadRazorpay() {
-  return new Promise<boolean>((resolve) => {
-    if (window.Razorpay) return resolve(true)
-    const s = document.createElement('script')
-    s.src = 'https://checkout.razorpay.com/v1/checkout.js'
-    s.onload = () => resolve(true)
-    s.onerror = () => resolve(false)
-    document.body.appendChild(s)
-  })
-}
-
-/** The challenge stands alone; monthly and yearly Growth share one card with a switch. */
+/** The challenge stands alone; each tier's monthly and yearly plans share one card with a switch. */
 function groupPlans(plans: Plan[]) {
   const once = plans.filter((p) => p.billing === 'once')
-  const recurring = plans.filter((p) => p.billing !== 'once')
-  return [...once.map((p) => [p]), ...(recurring.length ? [recurring] : [])]
+  const tiers = [...new Set(plans.filter((p) => p.billing !== 'once').map((p) => p.tier))]
+  return [...once.map((p) => [p]), ...tiers.map((tier) => plans.filter((p) => p.billing !== 'once' && p.tier === tier))]
 }
 
 function PriceLine({ plan }: { plan: Plan }) {
@@ -134,7 +114,7 @@ function CompareTable({ data, groups, selected, onSelect }: { data: PlansData; g
   const cols: Col[] = groups.map((g) => {
     const p = g.find((x) => x.code === selected) ?? g.find((x) => x.billing === 'monthly') ?? g[0]
     const price = p.billing === 'once' ? inr(p.price_inr) : `${inr(p.price_inr)}${p.billing === 'monthly' ? t('plans.perMonthShort') : t('plans.perYearShort')}`
-    return { key: p.code, code: p.code, name: pick(p.name), price, once: p.billing === 'once', days: p.duration_days, facts: data.tiers[p.tier as Exclude<typeof p.tier, 'free'>] }
+    return { key: p.code, code: p.code, name: pick(p.name), price, once: p.billing === 'once', days: p.duration_days, facts: data.tiers[(p.tier || 'sprint') as Exclude<Tier, 'free'>] }
   })
   const yes = <Check className="mx-auto h-5 w-5 text-success" strokeWidth={3} aria-label={t('plans.yes')} />
   const no = <Minus className="mx-auto h-5 w-5 text-subtle" aria-label={t('plans.no')} />
@@ -145,6 +125,8 @@ function CompareTable({ data, groups, selected, onSelect }: { data: PlansData; g
     { label: t('plans.rows.everyWeek'), cell: (c) => (c.once ? no : yes) },
     { label: t('plans.rows.lessons'), cell: (c) => t('plans.nOfTotal', { n: c.facts.lessons, total: c.facts.lessons_total }) },
     { label: t('plans.rows.helpers'), cell: (c) => c.facts.helpers_per_day },
+    { label: t('plans.rows.images'), cell: (c) => c.facts.images_per_month || no },
+    { label: t('plans.rows.packs'), cell: (c) => c.facts.packs_included || no },
     { label: t('plans.rows.coach'), cell: (c) => c.facts.coach_per_day },
     { label: t('plans.rows.length'), cell: (c) => (c.once ? t('plans.days', { n: c.days }) : t('plans.untilCancel')) },
   ]
@@ -185,60 +167,21 @@ function CompareTable({ data, groups, selected, onSelect }: { data: PlansData; g
 }
 
 export default function Plans() {
-  const { t, pick } = useT()
-  const errText = useErrorText()
+  const { t, pick, lang } = useT()
   const nav = useNavigate()
   const { data, isLoading, isError, refetch } = usePlans()
   const [selected, setSelected] = useState<string>()
-  const [mockOrder, setMockOrder] = useState<CheckoutResp | null>(null)
+  const fmt = (d: string) => new Date(d).toLocaleDateString(`${lang}-IN`, { day: 'numeric', month: 'long' })
+  const checkout = useCheckout((r) => {
+    if (r.starts_at) {
+      toast.success(t('plans.switched', { date: fmt(r.starts_at) }))
+      nav('/app/me', { replace: true })
+    } else nav(`/welcome?tier=${r.tier}`, { replace: true })
+  })
 
   useEffect(() => {
     if (data && !selected) setSelected((data.plans.find((p) => p.is_default) ?? data.plans[0])?.code)
   }, [data, selected])
-
-  const verify = useMutation({
-    mutationFn: (body: Record<string, unknown>) => api.post<{ paid: boolean; tier: string; plan: string }>('checkout/verify', body),
-    onSuccess: async (r) => {
-      await refreshAll()
-      nav(`/welcome?tier=${r.tier}`, { replace: true })
-    },
-    onError: (e) => toast.error(errText(e)),
-  })
-
-  const checkout = useMutation({
-    mutationFn: () => api.post<CheckoutResp>('checkout', { plan: selected }),
-    onSuccess: async (o) => {
-      if (o.mode === 'mock') {
-        setMockOrder(o)
-        return
-      }
-      const ok = await loadRazorpay()
-      if (!ok || !window.Razorpay) {
-        toast.error(t('plans.failed'))
-        return
-      }
-      const plan = data?.plans.find((p) => p.code === selected)
-      // Growth is a subscription (UPI autopay / card mandate); the challenge is a one-time order.
-      const target = o.recurring ? { subscription_id: o.razorpay_subscription_id } : { order_id: o.razorpay_order_id, amount: o.amount_inr * 100, currency: 'INR' }
-      const rzp = new window.Razorpay({
-        key: o.key_id,
-        ...target,
-        name: 'InGage AI',
-        description: plan ? pick(plan.name) : '',
-        prefill: o.prefill,
-        theme: { color: '#7C5CFF' },
-        config: { display: { preferences: { show_default_blocks: true } } },
-        handler: (r: Record<string, string>) => verify.mutate({ order_id: o.order_id, ...r }),
-      })
-      rzp.on('payment.failed', (r) => {
-        const reason = (r as { error?: { reason?: string } })?.error?.reason ?? 'failed'
-        api.post('checkout/failed', { reason }).catch(() => undefined)
-        toast.error(t('plans.failed'))
-      })
-      rzp.open()
-    },
-    onError: (e) => toast.error(errText(e)),
-  })
 
   if (isLoading) return <FlowLayout><PageLoader /></FlowLayout>
   if (isError || !data) return <FlowLayout><ErrorState onRetry={() => refetch()} /></FlowLayout>
@@ -248,8 +191,8 @@ export default function Plans() {
       <FlowLayout>
         <Card className="mx-auto max-w-md p-8 text-center">
           <IconTile icon={PCheckCircle} tone="leaf" size="xl" className="mx-auto" />
-          <h1 className="mt-4 text-2xl font-extrabold">{t('plans.onGrowth')}</h1>
-          <p className="mt-1 text-muted">{t('plans.onGrowthBody')}</p>
+          <h1 className="mt-4 text-2xl font-extrabold">{data.scheduled ? t('plans.switchSet', { plan: pick(data.scheduled.name) }) : t('plans.onGrowth')}</h1>
+          <p className="mt-1 text-muted">{data.scheduled ? t('plans.switchSetBody', { date: fmt(data.scheduled.starts_at) }) : t('plans.onGrowthBody')}</p>
           <ButtonLink to="/app" size="lg" className="mt-5">{t('results.toApp')} <ArrowRight className="h-5 w-5" /></ButtonLink>
         </Card>
       </FlowLayout>
@@ -258,6 +201,8 @@ export default function Plans() {
 
   const groups = groupPlans(data.plans)
   const plan = data.plans.find((p) => p.code === selected)
+  const cur = data.current
+  const launch = data.launch && data.plans.some((p) => p.launch_price)
   const priceText = plan ? `${inr(plan.price_inr)}${plan.billing === 'monthly' ? t('plans.perMonthShort') : plan.billing === 'yearly' ? t('plans.perYearShort') : ''}` : ''
   function choose(code: string) {
     setSelected(code)
@@ -269,12 +214,19 @@ export default function Plans() {
       <div className="mx-auto max-w-4xl pb-32">
         <div className="text-center">
           <h1 className="mx-auto max-w-2xl text-[1.75rem] font-extrabold leading-tight text-balance sm:text-4xl">
-            {data.score !== null ? t('plans.title', { name: data.name, score: data.score }) : t('plans.titleNoScore')}
+            {cur ? t('plans.switchTitle') : data.score !== null ? t('plans.title', { name: data.name, score: data.score }) : t('plans.titleNoScore')}
           </h1>
-          <p className="mx-auto mt-3 max-w-xl text-muted">{t('plans.sub')}</p>
+          <p className="mx-auto mt-3 max-w-xl text-muted">
+            {cur ? t('plans.switchSub', { plan: pick(cur.name), date: cur.renews_at ? fmt(cur.renews_at) : '' }) : t('plans.sub')}
+          </p>
+          {launch && !cur && (
+            <p className="mx-auto mt-4 inline-flex max-w-xl items-center gap-2 rounded-full bg-success-soft px-4 py-2 text-sm font-semibold text-success">
+              <PSparkle weight="fill" className="h-4 w-4 shrink-0" /> {t('plans.launchNote')}
+            </p>
+          )}
         </div>
 
-        <div className={cn('mx-auto mt-9 grid max-w-3xl gap-5', groups.length > 1 && 'md:grid-cols-2')} role="radiogroup">
+        <div className={cn('mx-auto mt-9 grid gap-5', groups.length > 2 ? 'max-w-5xl md:grid-cols-3' : groups.length > 1 ? 'max-w-3xl md:grid-cols-2' : 'max-w-md')} role="radiogroup">
           {groups.map((g) => <PlanCard key={g[0].code} plans={g} selected={selected} onSelect={choose} />)}
         </div>
 
@@ -300,37 +252,18 @@ export default function Plans() {
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line/70 bg-surface/95 pb-safe backdrop-blur">
         <div className="mx-auto flex max-w-2xl flex-col gap-1.5 px-4 py-3">
-          <Button size="lg" block disabled={!plan} loading={checkout.isPending || verify.isPending} onClick={() => checkout.mutate()}>
-            {plan && <span className="min-w-0 truncate">{t('plans.choose', { plan: pick(plan.name) })} · {priceText}</span>}
+          <Button size="lg" block disabled={!plan} loading={checkout.busy}
+            onClick={() => plan && checkout.buy(plan.code, pick(plan.name), plan.billing === 'once' ? undefined : t(plan.billing === 'yearly' ? 'plans.renewsYearly' : 'plans.renewsMonthly'))}>
+            {plan && <span className="min-w-0 truncate">{t(cur ? 'plans.switchTo' : 'plans.choose', { plan: pick(plan.name) })} · {priceText}</span>}
             <ArrowRight className="h-5 w-5 shrink-0" />
           </Button>
-          <button onClick={() => { track('paywall_dismissed'); nav('/results') }} className="h-9 text-sm font-semibold text-muted hover:text-primary">
-            {t('plans.backToReport')}
+          <button onClick={() => { track('paywall_dismissed'); nav(cur ? '/app/me' : '/results') }} className="h-9 text-sm font-semibold text-muted hover:text-primary">
+            {cur ? t('plans.keepPlan') : t('plans.backToReport')}
           </button>
         </div>
       </div>
 
-      <Sheet open={!!mockOrder} onOpenChange={(o) => !o && setMockOrder(null)} title={t('plans.demoTitle')} description={t('plans.demoBody')}>
-        <div className="space-y-4">
-          <div className="flex items-center justify-between rounded-2xl bg-surface-2 p-4">
-            <div>
-              <p className="font-bold text-fg">{plan && pick(plan.name)}</p>
-              <p className="text-sm text-muted">{mockOrder?.recurring ? t(plan?.billing === 'yearly' ? 'plans.renewsYearly' : 'plans.renewsMonthly') : 'InGage AI'}</p>
-            </div>
-            <p className="text-2xl font-extrabold text-fg">{mockOrder && inr(mockOrder.amount_inr)}</p>
-          </div>
-          <div className="grid grid-cols-3 gap-2 text-center text-xs font-semibold text-muted">
-            {['UPI', 'Card', 'Netbanking'].map((m, i) => (
-              <div key={m} className={cn('rounded-xl border-2 p-3', i === 0 ? 'border-primary bg-primary-soft text-primary' : 'border-line')}>
-                {i === 0 ? <Smartphone className="mx-auto mb-1 h-5 w-5" /> : <CreditCard className="mx-auto mb-1 h-5 w-5" />}{m}
-              </div>
-            ))}
-          </div>
-          <Button size="lg" block variant="success" loading={verify.isPending} onClick={() => mockOrder && verify.mutate({ order_id: mockOrder.order_id })}>
-            {verify.isPending ? t('plans.paying') : t('plans.demoPay', { price: mockOrder ? inr(mockOrder.amount_inr) : '' })}
-          </Button>
-        </div>
-      </Sheet>
+      {checkout.sheet}
     </FlowLayout>
   )
 }

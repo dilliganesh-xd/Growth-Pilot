@@ -21,7 +21,7 @@ const en = {
   scoreLabel: {
     just_starting: 'Just starting', getting_traction: 'Good start', growing_well: 'Growing well', strong: 'Strong',
   },
-  tiers: { free: 'No plan yet', sprint: '7-Day Challenge', growth: 'Growth plan' },
+  tiers: { free: 'No plan yet', sprint: '7-Day Challenge', growth: 'Growth plan', pro: 'Growth Pro' },
   landing: {
     showLabel: 'Sample report', showTitle: 'See what you get in 3 minutes',
     showSub: 'This is a sample for a small boutique. Yours is made from your own answers, free.',
@@ -101,6 +101,7 @@ const en = {
     network: 'No internet. Please check and try again.',
     limit_reached: 'You have used today\'s limit. It starts again at midnight.',
     generic: 'Something went wrong. Please try again.',
+    images_used: 'This month\'s AI backgrounds are used. Colour layouts are always free.', bad_style: 'Please pick a background style.', pack_locked: 'Get this pack to use it.', expert_later: 'Expert help opens after your first week of results.',
   },
   interview: {
     progress: 'Question {{n}} of {{total}}', otherPlaceholder: 'Type your answer', multiHint: 'Pick all that are true, then tap Continue',
@@ -150,6 +151,7 @@ const en = {
       everyWeek: 'A new campaign every month',
       report: 'Growth Report and weekly check-in', challenge: '7-day challenge', weeklyTasks: 'Daily tasks for weeks 2 to 4',
       lessons: 'Lessons', helpers: 'AI helpers a day', coach: 'Coach questions a day', length: 'How long',
+      images: 'AI poster backgrounds a month', packs: 'Business Packs included',
     },
     backToReport: 'Not now, back to my report',
     
@@ -164,10 +166,12 @@ const en = {
     demoPay: 'Pay {{price}} (test)', paying: 'Checking your payment…',
     failed: 'Payment did not work. No money was taken. Please try again.',
     current: 'You are on the {{plan}} until {{date}}.', included: 'What you get',
+    switched: 'Done. Your new plan starts on {{date}}.', switchSet: 'You are switching to {{plan}}', switchSetBody: 'It starts on {{date}}, when your current plan ends.', switchTitle: 'Change your plan', switchSub: 'Your {{plan}} runs until {{date}}. A new plan starts then, so you never pay twice.', launchNote: 'Launch price for early users: Growth at ₹499 a month, for as long as you stay.', switchTo: 'Switch to {{plan}}', keepPlan: 'Keep my plan', colours: 'Colours',
   },
   welcome: {
     title: 'You are in, {{name}}!', sprint: 'Your 7-day challenge is open. Day 1 is ready.', growth: 'Your full Growth plan is open.',
     cta: 'Start Day 1', home: 'Go to my home page', install: 'Add InGage AI to your home screen. Open it with one tap.',
+    pro: 'Growth Pro is open: 75 AI backgrounds a month and every Business Pack.',
   },
   nav: { home: 'Home', learn: 'Learn', coach: 'Coach', studio: 'AI Studio', me: 'My Business', meShort: 'Business' },
   home: {
@@ -185,6 +189,7 @@ const en = {
     checkinTitle: 'Your weekly check-in is ready', checkinBody: '2 minutes. See how much you have grown.', checkinCta: 'Start check-in',
     
     contentPending: '{{n}} posts and messages ready to use', quickTitle: 'Quick AI helpers', lessonsDone: '{{n}} of {{total}} lessons done',
+    yearlyTitle: 'Save {{save}} a year', yearlyBody: 'Switch to yearly: {{price}} a year (about {{month}} a month). It starts when this month ends.',
   },
   challenge: {
     daysDone: '{{n}} of {{total}} days done',
@@ -195,6 +200,32 @@ const en = {
     allDoneTitle: 'You finished the 7-day challenge!', allDoneBody: 'Your posts, replies and offer are saved for you. Keep going with the Growth plan.',
     nextDay: 'Go to Day {{day}}', back: 'All 7 days', lockedDay: 'Finish the days before this one first.',
     tomorrowNote: 'This day opens tomorrow. One step every day is the best way.',
+  },
+  packs: {
+    title: 'Business Packs', sub: 'Ready step-by-step packs for one goal. Buy once, keep them.',
+    included: 'In your plan', owned: 'Yours', steps: '{{n}} ready steps', proNote: 'Growth includes the Festival pack. Growth Pro includes every pack.',
+    progress: '{{n}} of {{total}} done', buy: 'Get this pack · {{price}}', inside: 'What is inside ({{n}} steps)', oneTime: 'One-time · yours to keep',
+    bought: 'The pack is yours. Start with step 1.', back: 'Back to the pack',
+  },
+  help: {
+    title: 'Expert help', sub: 'A real marketing expert looks at your business with you.',
+    kinds: {
+      expert_review: { t: 'Expert review of your campaign', d: 'An expert checks your month\'s posts and offers and sends you 5 clear fixes.', price: '₹999' },
+      expert_call: { t: '1-hour call with an expert', d: 'Ask anything: ads, pricing, WhatsApp, Instagram. In Tamil, Hindi or English.', price: '₹1,999' },
+      expert_setup: { t: 'Expert sets up your profiles', d: 'Instagram, WhatsApp Business and Google set up properly for you.', price: '₹4,999–7,500' },
+      difm: { t: 'Do it for me', d: 'Our team makes and posts your content every month. Join the waitlist to be first.', price: '₹999–1,499/mo' },
+    },
+    request: 'Ask for a call back', join: 'Join the waitlist', notePh: 'Anything we should know? (you can skip)',
+    sent: 'Got it. We will WhatsApp you within 1 working day.', requested: 'Requested. We will WhatsApp you soon.', onList: 'You are on the waitlist.',
+    later: 'Opens after your first week of results.', difmTitle: 'Do it for me', noPayNow: 'Nothing to pay now. We call you first to agree the details.',
+  },
+  bg: {
+    styles: { festive_lights: 'Festive lights', wedding_floral: 'Wedding flowers', soft_studio: 'Soft studio', pastel_flowers: 'Pastel flowers', temple_gold: 'Temple gold', kolam_pongal: 'Pongal kolam', summer_bright: 'Summer bright', monsoon_green: 'Monsoon green' },
+    growthOnly: 'AI backgrounds come with Growth (20 a month) and Growth Pro (75 a month). Colour layouts are always free.',
+    left: '{{n}} AI backgrounds left this month.', fewLeft: 'Only {{n}} AI backgrounds left this month.', eachUses: 'Each new one uses 1.',
+    usedUp: 'This month\'s AI backgrounds are used. Colour layouts are always free.', buy20: 'Get 20 more · ₹199',
+    creditsName: '20 more AI backgrounds', creditsNote: 'One-time · they do not expire', creditsAdded: '20 AI backgrounds added.',
+    failed: 'The background did not work. It was not counted. Please try again.',
   },
   week: {
     numbersTitle: 'Your numbers', numbersSub: 'From your weekly check-in. They shape your next campaign.',
@@ -239,6 +270,7 @@ const en = {
     shareOne: 'Share this poster', readyTitle: 'Your 3 posters are ready', shareAll: 'Share all on WhatsApp', downloadAll: 'Save all to phone',
     save: 'Save captions to My posts', saveTask: 'Save and tick this task', saved: 'Saved to My posts.', savedTask: 'Saved. Task done!', savedShort: 'Saved',
     again: 'Create again', change: 'Change choices', checkNote: 'Check prices, sizes and dates before you post.',
+    colours: 'Colours',
   },
   pack: {
     title: 'Festival pack', titleFor: '{{f}} campaign pack',
@@ -336,6 +368,7 @@ const en = {
     tiles: {
       campaign: { t: 'This month\'s campaign', d: 'Your 4-week plan' }, posters: { t: 'Create 3 posters', d: 'Ready to post' },
       pack: { t: '{{f}} pack', d: 'Posts, poster, broadcast' }, month: { t: 'My month', d: 'Numbers and review' },
+      packs: { t: 'Business Packs', d: 'Ready step-by-step packs' }, help: { t: 'Expert help', d: 'A real expert, with you' },
     },
     writeIn: 'Write in',
     title: 'AI Studio', sub: 'Posts and messages for your business, ready in seconds.',
@@ -379,6 +412,7 @@ const en = {
     deleteBody: 'This deletes your profile, answers, score, chats and saved posts forever. You cannot get them back.',
     deleteLabel: 'Type DELETE to confirm', deleteBtn: 'Delete my account', deleted: 'Your account and data are deleted.',
     contentLink: 'My posts', legal: 'Terms and privacy',
+    changePlan: 'Change plan', switching: 'Switching to {{plan}} on {{date}}.',
   },
   checkin: {
     numbersTitle: 'Your numbers for the last 7 days', numbersSub: 'Rough numbers are fine. They shape your campaign and monthly review. You can skip.',

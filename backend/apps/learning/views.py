@@ -289,6 +289,8 @@ def home(request):
         "level": owner_level(biz),
         "today": today,
         "campaign": home_campaign(user),
+        "upsell": home_upsell(user),
+        "images": images_left(user),
         "path": {k: p[k] for k in ("done_count", "total", "current", "week1_done", "growth")}
                 | {"weeks": [{"number": w["number"], "unlocked": w["unlocked"],
                               "days": [{"day": d["day"], "status": d["status"]} for d in w["days"]]} for w in p["weeks"]]},
@@ -299,6 +301,24 @@ def home(request):
         "focus": focus[0] if focus else None,
         "pending_content": user.content_items.filter(done=False).count(),
     })
+
+
+def home_upsell(user):
+    """After the first success, monthly owners see the yearly plan once it is on offer to them."""
+    from apps.billing.views import first_success, live_subscription, plans_for, scheduled_subscription
+    live = live_subscription(user)
+    if not live or live.plan.billing != "monthly" or scheduled_subscription(user) or not first_success(user):
+        return None
+    yearly = next((p for p in plans_for(user) if p.billing == "yearly" and p.tier == live.plan.tier), None)
+    if yearly is None:
+        return None
+    return {"code": yearly.code, "price_inr": yearly.price_inr, "per_month_inr": yearly.per_month_inr,
+            "save_inr": max(0, live.plan.price_inr * 12 - yearly.price_inr)}
+
+
+def images_left(user):
+    from apps.coach.images import quota
+    return quota(user) if has_tier(user, "growth") else None
 
 
 def home_campaign(user):

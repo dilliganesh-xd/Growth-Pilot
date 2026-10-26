@@ -190,8 +190,15 @@ function PlanCard() {
             </p>
           ) : data.current && <p className="text-sm text-muted">{t('me.endsOn', { date: fmt(data.current.ends_at) })}</p>}
         </div>
-        {data.tier !== 'growth' && <ButtonLink to="/plans" size="sm">{t('me.upgrade')}</ButtonLink>}
+        {data.tier === 'free' || data.tier === 'sprint'
+          ? <ButtonLink to="/plans" size="sm">{t('me.upgrade')}</ButtonLink>
+          : sub && !data.scheduled && <ButtonLink to="/plans" size="sm" variant="secondary">{t('me.changePlan')}</ButtonLink>}
       </div>
+      {data.scheduled?.starts_at && (
+        <p className="mt-2 rounded-2xl bg-primary-soft px-4 py-3 text-sm font-semibold text-primary">
+          {t('me.switching', { plan: pick(data.scheduled.plan), date: fmt(data.scheduled.starts_at) })}
+        </p>
+      )}
       {sub && !sub.cancel_at_period_end && <CancelSubscription />}
       {data.orders.length > 0 && (
         <>

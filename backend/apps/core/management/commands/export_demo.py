@@ -21,7 +21,8 @@ from apps.growth.models import FocusItem, Question, Segment, Tool
 from apps.growth.views import _question_payload
 from apps.growth.scoring import INTERMEDIATE_FROM
 from apps.learning import campaign
-from apps.learning.models import ChallengeDay, Festival, Lesson, Week, WeekAction
+from apps.coach import images
+from apps.learning.models import ChallengeDay, Festival, Lesson, Pack, Week, WeekAction
 
 
 def copy_media(field, media_dir):
@@ -101,6 +102,13 @@ class Command(BaseCommand):
             "actions": [{"key": a.key, "area": a.area, "ai_kind": a.ai_kind, "tool": a.tool, "title": tr(a, "title"), "why": tr(a, "why"),
                          "topic": tr(a, "topic") if a.topic_en else None, "message": tr(a, "message") if a.message_en else None}
                         for a in WeekAction.objects.filter(active=True)],
+            "packs": [{"code": pk.code, "icon": pk.icon, "included_in": pk.included_in, "festivals": pk.festivals,
+                       "coming_soon": pk.coming_soon, "name": tr(pk, "name"), "summary": tr(pk, "summary"),
+                       "tasks": [{"id": str(t.pk), "tool": t.tool, "ai_kind": t.ai_kind, "title": tr(t, "title"), "why": tr(t, "why"),
+                                  "topic": tr(t, "topic") if t.topic_en else None, "message": tr(t, "message") if t.message_en else None}
+                                 for t in pk.tasks.all()]}
+                      for pk in Pack.objects.filter(active=True)],
+            "images": {"allowance": images.ALLOWANCE, "styles": {k: v[1] for k, v in images.STYLES.items()}, "variants": images.VARIANTS},
             "campaign": {"layouts": campaign.LAYOUTS, "review_week": campaign.REVIEW_WEEK, "size": campaign.SIZE,
                          "intermediate_from": INTERMEDIATE_FROM},
             "festivals": [{"id": f.pk, "date": f.date.isoformat(), "name": tr(f, "name"), "offer_topic": tr(f, "offer_topic")}

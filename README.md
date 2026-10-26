@@ -6,8 +6,9 @@ Pilot build: Boutique & Fashion owners in Tamil Nadu.
 **Owner journey:** 14 tap questions with insight screens (no account needed; answers stay on the phone) →
 mobile OTP sign-up (name + consent), which moves the answers to the account → one AI follow-up question →
 Growth Report (score across 6 areas, comparison with other shops, 3 things to fix, 4-week projection, AI help,
-tools, plan, PDF, share card) → 7-Day Growth Challenge (₹149, one-time) or Growth (₹699/month or ₹4,999/year,
-renews until cancelled; there is no free plan, "Not now" goes back to the report) → app: Home (streak and today's step),
+tools, plan, PDF, share card) → 7-Day Growth Challenge (₹149, one-time), Growth (₹699/month, ₹499 launch price for
+early users, ₹4,999/year after the first success) or Growth Pro (₹1,299/month, ₹8,999/year after the first success);
+plans renew until cancelled; there is no free plan, "Not now" goes back to the report → app: Home (streak and today's step),
 My plan: one path of 22 days over 4 weeks, each day a short lesson (where one fits) then a task with an AI helper
 (week 1 on every plan, weeks 2-4 on the Growth plan; lessons open with their day), a post maker that turns the
 owner's photo and the AI caption into a ready Instagram post, "one photo → a week of marketing", a "Write in"
@@ -82,10 +83,15 @@ Copy `backend/.env.example` to `backend/.env`. Key switches:
 - `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET` — real payments
   (webhook URL: `/api/webhooks/razorpay`).
 - `OTP_PROVIDER=msg91` + `MSG91_AUTH_KEY` + `MSG91_TEMPLATE_ID` — real SMS.
-- `DATABASE_URL=postgres://…`, `REDIS_URL=redis://…` — production data and workers.
+- `DATABASE_URL=postgres://…`, `REDIS_URL=redis://…` — production data and workers. With Redis, AI backgrounds
+  are made by a Celery worker (`celery -A config worker`); without it they run inside the request.
+- `IMAGE_PROVIDER=gemini` + `GEMINI_API_KEY`, or `IMAGE_PROVIDER=openai` + `OPENAI_API_KEY` — real AI poster
+  backgrounds (default `mock`: drawn patterns, no cost). `IMAGE_MODEL` overrides the model; `IMAGE_COST_INR` is the
+  cost logged per new image. Check model names and prices before launch. Everything goes through
+  `apps/coach/images.py`, so the provider can change without touching the app.
 
 Pilot switches live in the admin under **Site settings**: one-challenge-day-per-calendar-day, refund window,
-support WhatsApp/email.
+support WhatsApp/email, and the launch offer (on/off and an optional end date).
 
 ## Layout
 
@@ -114,6 +120,20 @@ frontend/src
   `subscription.completed`. Each renewal charge becomes an order and extends access by one period.
 - Test mode (no keys): payments are test payments. Run `python manage.py renew_mock_subscriptions` daily to simulate
   renewals of test subscriptions.
+- Pricing ladder (`apps/core/seed/pricing.py`): the launch price plan (`growth_launch`, ₹499) replaces Growth monthly
+  while Site settings > launch offer is on; owners keep it while they stay subscribed. Yearly plans (`after_success`)
+  are offered after the owner's first success: finished the 7-day challenge, did 4 campaign tasks, or read a monthly
+  review; Home then shows the yearly saving to monthly owners. Create Razorpay plans for `growth_launch`,
+  `growth_monthly`, `growth_yearly`, `pro_monthly` and `pro_yearly`.
+- Switching plans: the new subscription is created with `start_at` = the end of the paid period (no overlap, no
+  proration); the old one is set to stop at its cycle end. One switch at a time; cancelling also drops the switch.
+- Business Packs (₹199-499, one-time Razorpay orders): content in Admin > Packs (tasks with a tool, AI helper or fixed
+  message). Festival is included in Growth; Growth Pro includes every pack.
+- AI backgrounds: 20 a month on Growth, 75 on Pro (`ALLOWANCE` in `apps/coach/images.py`), then bought credits
+  (`images_20`, ₹199 for 20, no expiry). Warning at 80%. Owners pick a style, never free text; a style has 4 variants
+  shared by everyone, so repeats cost nothing but still count. Admin > Image jobs shows cost per image.
+- Expert help (review ₹999, call ₹1,999, setup ₹4,999-7,500) and the Do-it-for-me waitlist are requests in Admin >
+  Service requests: call the owner back, confirm, then take payment. Expert help opens after the first success.
 - Campaigns pick their tasks from Admin > Week actions (the template library; tool, topic and fixed message per task)
   and Festivals. Task order per goal is `LAYOUTS` in `apps/learning/campaign.py`. Check moving festival dates
   (Diwali) every year.

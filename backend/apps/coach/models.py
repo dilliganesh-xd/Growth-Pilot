@@ -34,3 +34,26 @@ class LLMUsage(models.Model):
         ordering = ["-created_at"]
         verbose_name = "LLM usage"
         verbose_name_plural = "LLM usage"
+
+
+class ImageJob(models.Model):
+    """One AI background. A style and variant are the same for every owner (no text, nothing personal),
+    so a cached one costs nothing; every request still counts against the owner's allowance."""
+
+    STATUS_CHOICES = [("queued", "Queued"), ("done", "Done"), ("failed", "Failed")]
+    PAID_CHOICES = [("allowance", "Monthly allowance"), ("credit", "Bought credits")]
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="image_jobs")
+    style = models.CharField(max_length=30)
+    variant = models.PositiveSmallIntegerField(default=1)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="queued")
+    paid_with = models.CharField(max_length=10, choices=PAID_CHOICES, default="allowance")
+    provider = models.CharField(max_length=20, blank=True)
+    cached = models.BooleanField(default=False)
+    cost_inr = models.DecimalField(max_digits=8, decimal_places=2, default=0)
+    file = models.FileField(upload_to="backgrounds/", blank=True)
+    error = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]

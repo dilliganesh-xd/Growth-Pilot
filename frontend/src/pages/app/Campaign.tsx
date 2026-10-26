@@ -1,71 +1,24 @@
-import { ChartLineUp as PChartLineUp, Lock as PLock, Sparkle as PSparkle } from '@phosphor-icons/react'
+import { ChartLineUp as PChartLineUp, Lock as PLock } from '@phosphor-icons/react'
 import { useMutation } from '@tanstack/react-query'
-import { ArrowRight, Check, ChevronDown, Copy, MessageCircle } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { Generator, useErrorText } from '@/components/generator'
+import { useErrorText } from '@/components/generator'
 import { ErrorState, PageHeader } from '@/components/layout'
 import { Button, ButtonLink } from '@/components/ui/button'
 import { Badge, Card, IconTile, Progress, Skeleton } from '@/components/ui/primitives'
 import { useT } from '@/i18n'
 import { api } from '@/lib/api'
 import { queryClient, useCampaign } from '@/lib/queries'
-import type { AiKind, CampaignData, CampaignGoal, CampaignItem, CampaignRow } from '@/lib/types'
-import { cn, copyText, shareOnWhatsApp } from '@/lib/utils'
-import { FestivalAlert, GOALS, GoalPicker, useDateRange } from '@/components/campaign'
+import type { CampaignData, CampaignGoal, CampaignItem, CampaignRow } from '@/lib/types'
+import { cn } from '@/lib/utils'
+import { FestivalAlert, GOALS, GoalPicker, TaskAction, useDateRange } from '@/components/campaign'
 
-const OPTIONAL_TOPIC: AiKind[] = ['profile', 'plan', 'replies']
 
 function refresh(data: CampaignData) {
   queryClient.setQueryData(['campaign'], data)
   queryClient.invalidateQueries({ queryKey: ['home'] })
   queryClient.invalidateQueries({ queryKey: ['review'] })
-}
-
-function TaskAction({ item }: { item: CampaignItem }) {
-  const { t, pick } = useT()
-  const [open, setOpen] = useState(false)
-  const [copied, setCopied] = useState(false)
-  const topic = item.topic ? pick(item.topic) : ''
-  if (item.done && item.tool !== 'message') return null
-  if (item.tool === 'posters') {
-    return <ButtonLink size="sm" className="mt-3" to={`/app/studio/posters?task=${item.key}${topic ? `&product=${encodeURIComponent(topic)}` : ''}`}>{t('campaign.open.posters')} <ArrowRight className="h-4 w-4" /></ButtonLink>
-  }
-  if (item.tool === 'pack') {
-    return <ButtonLink size="sm" className="mt-3" to={`/app/studio/pack?task=${item.key}&festival=${item.festival}`}>{t('campaign.open.pack')} <ArrowRight className="h-4 w-4" /></ButtonLink>
-  }
-  if (item.tool === 'numbers') return <ButtonLink size="sm" variant="soft" className="mt-3" to="/app/checkin">{t('campaign.open.numbers')}</ButtonLink>
-  if (item.tool === 'review') return <ButtonLink size="sm" variant="soft" className="mt-3" to="/app/month">{t('campaign.open.review')}</ButtonLink>
-  if (item.tool === 'message' && item.message) {
-    const text = pick(item.message)
-    return (
-      <div className="mt-3 rounded-2xl bg-surface-2 p-3">
-        <p className="whitespace-pre-line text-sm leading-relaxed text-fg">{text}</p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <Button size="sm" variant="secondary" onClick={async () => { if (await copyText(text)) { setCopied(true); setTimeout(() => setCopied(false), 1600) } }}>
-            {copied ? <Check className="h-4 w-4 text-success" /> : <Copy className="h-4 w-4" />} {copied ? t('common.copied') : t('studio.copy')}
-          </Button>
-          <Button size="sm" variant="secondary" onClick={() => shareOnWhatsApp(text)}><MessageCircle className="h-4 w-4 text-[#1F9D55]" /> {t('studio.shareWa')}</Button>
-        </div>
-        <p className="mt-2 text-xs text-muted">{t('campaign.messageHint')}</p>
-      </div>
-    )
-  }
-  const kind = item.ai_kind as AiKind | ''
-  if (!kind) return null
-  return (
-    <>
-      <button type="button" onClick={() => setOpen((o) => !o)} className="mt-2 inline-flex h-9 items-center gap-1.5 text-sm font-semibold text-primary">
-        <PSparkle weight="fill" className="h-4 w-4" /> {t('campaign.useAi')}
-        <ChevronDown className={cn('h-4 w-4 transition-transform', open && 'rotate-180')} />
-      </button>
-      {open && (
-        <div className="mt-3 border-t border-line pt-4">
-          <Generator kind={kind} source={`campaign:${item.action}`} placeholder={t(`studio.kinds.${kind}.p`)} optional={OPTIONAL_TOPIC.includes(kind)} initialTopic={topic} />
-        </div>
-      )}
-    </>
-  )
 }
 
 function TaskCard({ item, onToggle, busy }: { item: CampaignItem; onToggle: () => void; busy: boolean }) {
@@ -81,7 +34,7 @@ function TaskCard({ item, onToggle, busy }: { item: CampaignItem; onToggle: () =
         <div className="min-w-0 flex-1">
           <p className={cn('font-bold', item.done ? 'text-success line-through decoration-2' : 'text-fg')}>{pick(item.title)}</p>
           <p className="mt-0.5 text-sm text-muted">{pick(item.why)}</p>
-          <TaskAction item={item} />
+          <TaskAction item={item} params={`task=${item.key}`} source={`campaign:${item.action}`} />
         </div>
       </div>
     </Card>

@@ -4,8 +4,8 @@ from django.db import models
 
 from apps.growth.models import Segment
 
-TIER_CHOICES = [("free", "Free"), ("sprint", "1-week Sprint"), ("growth", "Growth plan")]
-TIER_RANK = {"free": 0, "sprint": 1, "growth": 2}
+TIER_CHOICES = [("free", "Free"), ("sprint", "1-week Sprint"), ("growth", "Growth plan"), ("pro", "Growth Pro")]
+TIER_RANK = {"free": 0, "sprint": 1, "growth": 2, "pro": 3}
 
 AI_KIND_CHOICES = [
     ("", "None"),
@@ -258,3 +258,61 @@ class WeekResult(models.Model):
     class Meta:
         ordering = ["-week_start"]
         unique_together = [("user", "week_start")]
+
+
+# --- Business Packs: one-time template sets (Festival, 30-Day Instagram, Google Booster, ...) ---
+
+class Pack(models.Model):
+    """A set of ready tasks sold once. Its price lives on the Plan with the same code (kind "pack")."""
+
+    code = models.SlugField(unique=True, help_text="Same as the Plan code that sells it")
+    icon = models.CharField(max_length=30, blank=True)
+    name = models.CharField(max_length=80)
+    summary = models.CharField(max_length=200)
+    included_in = models.CharField(max_length=10, choices=TIER_CHOICES, blank=True,
+                                   help_text="Plans from this tier up get it without buying")
+    festivals = models.BooleanField(default=False, help_text="Adds a festival pack task for each festival in the next 120 days")
+    coming_soon = models.BooleanField(default=False)
+    order = models.PositiveSmallIntegerField(default=0)
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["order"]
+
+    def __str__(self):
+        return self.name
+
+
+class PackTask(models.Model):
+    pack = models.ForeignKey(Pack, on_delete=models.CASCADE, related_name="tasks")
+    order = models.PositiveSmallIntegerField(default=0)
+    tool = models.CharField(max_length=10, choices=WeekAction.TOOL_CHOICES, blank=True)
+    ai_kind = models.CharField(max_length=20, choices=AI_KIND_CHOICES, blank=True)
+    title = models.CharField(max_length=140)
+    why = models.CharField(max_length=240)
+    topic = models.CharField(max_length=160, blank=True)
+    message = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["order"]
+
+
+class PackOwnership(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="packs")
+    pack = models.ForeignKey(Pack, on_delete=models.CASCADE, related_name="owners")
+    order = models.ForeignKey("billing.Order", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [("user", "pack")]
+
+
+class PackProgress(models.Model):
+    """Ticked pack tasks, kept for owners who bought the pack or have it in their plan."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="pack_progress")
+    pack = models.ForeignKey(Pack, on_delete=models.CASCADE, related_name="+")
+    done = models.JSONField(default=list)
+
+    class Meta:
+        unique_together = [("user", "pack")]

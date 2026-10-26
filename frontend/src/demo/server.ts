@@ -12,13 +12,13 @@ import { ApiError } from '@/lib/api'
 import raw from './content.json'
 
 type Tr = Record<string, string>
-type Tier = 'free' | 'sprint' | 'growth'
+type Tier = 'free' | 'sprint' | 'growth' | 'pro'
 type Lang = 'en' | 'ta' | 'hi'
 type Answer = { values: string[]; text: string }
 
 const C = raw as any
 const AREA_KEYS = ['online_presence', 'social_media', 'customer_followup', 'offers_promotions', 'repeat_business', 'ai_usage']
-const TIER_RANK: Record<Tier, number> = { free: 0, sprint: 1, growth: 2 }
+const TIER_RANK: Record<Tier, number> = { free: 0, sprint: 1, growth: 2, pro: 3 }
 const DEFAULT_AREA_SCORE = 30
 const ACTIVE_EVENTS = ['interview_completed', 'challenge_day_completed', 'lesson_completed', 'content_saved', 'coach_message', 'ai_generate', 'checkin_completed', 'plan_task_completed', 'campaign_task_done']
 const DAY = 86_400_000
@@ -27,8 +27,8 @@ const KEY = 'ingage.demo.v1'
 // --- State --------------------------------------------------------------------
 
 interface Ent { plan: string; tier: Tier; starts_at: string; ends_at: string; revoked: boolean; order_id: number }
-interface Order { id: number; plan: string; amount_inr: number; status: 'created' | 'paid' | 'refunded'; paid_at: string | null; refund: { status: string; reason: string } | null; sub?: boolean }
-interface Sub { plan: string; status: 'created' | 'active' | 'cancelled'; current_end: string | null; cancel_at_period_end: boolean }
+interface Order { id: number; plan: string; amount_inr: number; status: 'created' | 'paid' | 'refunded'; paid_at: string | null; refund: { status: string; reason: string } | null; sub?: boolean; next?: boolean }
+interface Sub { plan: string; status: 'created' | 'active' | 'cancelled'; current_end: string | null; cancel_at_period_end: boolean; starts_at?: string | null }
 type Numbers = { enquiries: number | null; sales: number | null; repeat_customers: number | null }
 interface Camp { id: number; start: string; goal: string; festival: number | null; weeks: any[][]; orders_inr: number | null; reviewed_at: string | null }
 interface State {
@@ -50,6 +50,12 @@ interface State {
   campaigns: Camp[]
   results: Record<string, Numbers>
   level: '' | 'beginner' | 'intermediate'
+  nextSub: Sub | null
+  packsOwned: string[]
+  packDone: Record<string, string[]>
+  credits: number
+  imageJobs: { id: number; style: string; variant: number; paid_with: 'allowance' | 'credit'; at: string }[]
+  services: { id: number; kind: string; status: string; created_at: string; note: string }[]
 }
 
 const EDITABLE_FIELDS = ['shop_name', 'city', 'products', 'customers', 'price_range', 'best_sellers', 'slow_movers', 'channels', 'posting_frequency', 'brand_voice', 'goal', 'notes']
@@ -60,6 +66,7 @@ function fresh(): State {
     biz: { answers: {}, followup_question: '', notes: '', fields: Object.fromEntries(EDITABLE_FIELDS.map((f) => [f, ''])), segment: null, completed_at: null },
     scores: [], ents: [], orders: [], events: [], lessons: {}, run: null, content: [], messages: [], usage: [],
     sub: null, campaigns: [], results: {}, level: '',
+    nextSub: null, packsOwned: [], packDone: {}, credits: 0, imageJobs: [], services: [],
   }
 }
 
@@ -622,7 +629,7 @@ on('home', () => {
   else today = { kind: 'focus', focus: focus[0] ?? null }
   return {
     streak: streak(), weeks_available: weeksAvailable(), name: S.user!.name.split(' ')[0], tier: tier(), today,
-    level: level(), campaign: homeCampaign(),
+    level: level(), campaign: homeCampaign(), upsell: homeUpsell(), images: hasTier('growth') ? imageQuota() : null,
     path: {
       done_count: p.done_count, total: p.total, current: p.current, week1_done: p.week1_done, growth: p.growth,
       weeks: p.weeks.map((w: any) => ({ number: w.number, unlocked: w.unlocked, days: w.days.map((d: any) => ({ day: d.day, status: d.status })) })),
@@ -1057,55 +1064,110 @@ on('content/(\\d+)', (m, b, _q, [idS]) => {
   return item
 })
 
-const livePlan = () => (S.sub && S.sub.status === 'active' ? S.sub : null)
+// --- Plans, switches, Business Packs and image credits (same rules as apps/billing/views.py) ---
+
+/** A switch becomes the running plan once its start date has come. */
+function rollSubs() {
+  if (S.nextSub && S.nextSub.starts_at && new Date(S.nextSub.starts_at) <= now()) {
+    S.sub = { ...S.nextSub }
+    S.nextSub = null
+  }
+}
+const livePlan = () => {
+  rollSubs()
+  return S.sub && S.sub.status === 'active' ? S.sub : null
+}
+const planOf = (code: string) => C.plans.find((p: any) => p.code === code)
+
+function firstSuccess() {
+  if (S.run?.completed_at) return true
+  return S.campaigns.some((c) => !!c.reviewed_at || campRow(c).done_count >= 4)
+}
 
 function plansFor() {
-  if (livePlan()) return []
-  const skipChallenge = hasTier('growth') || S.ents.some((e) => e.tier === 'sprint' && C.plans.find((p: any) => p.code === e.plan)?.billing === 'once')
-  return C.plans.filter((p: any) => !(p.billing === 'once' && p.tier === 'sprint' && skipChallenge))
+  const live = livePlan()
+  if (S.nextSub) return []
+  let plans = C.plans.filter((p: any) => p.kind === 'access')
+  const boughtChallenge = S.ents.some((e) => e.tier === 'sprint' && planOf(e.plan)?.billing === 'once')
+  if (live || boughtChallenge || hasTier('growth')) plans = plans.filter((p: any) => p.billing !== 'once')
+  // The demo runs with the launch offer on: a tier's launch price replaces its normal monthly plan.
+  const cheap = new Set(plans.filter((p: any) => p.launch_price).map((p: any) => p.tier))
+  plans = plans.filter((p: any) => !(p.billing === 'monthly' && !p.launch_price && cheap.has(p.tier) && p.code !== live?.plan))
+  if (!(firstSuccess() || (live && planOf(live.plan).billing === 'yearly'))) plans = plans.filter((p: any) => !p.after_success)
+  if (live) {
+    const cur = planOf(live.plan)
+    plans = plans.filter((p: any) => p.tier !== cur.tier || p.billing !== cur.billing)
+  }
+  return plans
+}
+
+function extrasFor() {
+  if (!hasTier('sprint')) return []
+  return C.plans.filter((p: any) => (p.kind === 'credits' && hasTier('growth')) || (p.kind === 'pack' && packState(p.code) === 'buy'))
 }
 
 on('plans', () => {
   requireUser()
+  const all = C.packs.filter((p: any) => !p.coming_soon)
   const facts = (t: Tier) => ({
     lessons: C.lessons.filter((l: any) => TIER_RANK[l.min_tier as Tier] <= TIER_RANK[t]).length, lessons_total: C.lessons.length,
-    challenge: true, weekly_tasks: t === 'growth' ? C.days.filter((d: any) => d.week >= 2).length : 0,
-    coach_per_day: C.limits.coach[t], helpers_per_day: C.limits.generate[t],
+    challenge: true, weekly_tasks: TIER_RANK[t] >= TIER_RANK.growth ? C.days.filter((d: any) => d.week >= 2).length : 0,
+    coach_per_day: C.limits.coach[t], helpers_per_day: C.limits.generate[t], images_per_month: C.images.allowance[t] ?? 0,
+    packs_included: t === 'pro' ? all.length : all.filter((p: any) => p.included_in && TIER_RANK[p.included_in as Tier] <= TIER_RANK[t]).length,
   })
   track('paywall_viewed')
+  const live = livePlan()
   return {
     plans: plansFor(), name: S.user!.name.split(' ')[0], score: S.scores[0]?.overall ?? null, tier: tier(), mode: 'mock',
-    refund_days: C.refund_days, tiers: { sprint: facts('sprint'), growth: facts('growth') },
+    refund_days: C.refund_days, tiers: { sprint: facts('sprint'), growth: facts('growth'), pro: facts('pro') },
+    current: live ? { code: live.plan, name: planOf(live.plan).name, renews_at: live.current_end, cancel_at_period_end: live.cancel_at_period_end } : null,
+    scheduled: S.nextSub ? { code: S.nextSub.plan, name: planOf(S.nextSub.plan).name, starts_at: S.nextSub.starts_at } : null,
+    launch: true,
   }
 })
 
 on('checkout', (_m, b) => {
   requireUser()
-  const plan = plansFor().find((p: any) => p.code === b.plan)
+  const plan = [...plansFor(), ...extrasFor()].find((p: any) => p.code === b.plan)
   if (!plan) err(400, 'plan_unavailable', 'This plan is not available.')
   const recurring = plan.billing !== 'once'
-  const order: Order = { id: id(), plan: plan.code, amount_inr: plan.price_inr, status: 'created', paid_at: null, refund: null, sub: recurring }
+  const live = livePlan()
+  const startsAt = recurring && live?.current_end ? live.current_end : null
+  const order: Order = { id: id(), plan: plan.code, amount_inr: plan.price_inr, status: 'created', paid_at: null, refund: null, sub: recurring, next: !!startsAt }
   S.orders.push(order)
-  if (recurring) S.sub = { plan: plan.code, status: 'created', current_end: null, cancel_at_period_end: false }
   track('checkout_started')
-  return { order_id: order.id, mode: 'mock', amount_inr: plan.price_inr, recurring }
+  return { order_id: order.id, mode: 'mock', amount_inr: plan.price_inr, recurring, starts_at: startsAt }
 })
 
 on('checkout/verify', (_m, b) => {
   requireUser()
   const order = S.orders.find((o) => o.id === Number(b.order_id))
   if (!order) err(404, 'not_found', 'Order not found.')
+  const plan = planOf(order.plan)
+  let startsAt: string | null = null
   if (order.status !== 'paid') {
-    const plan = C.plans.find((p: any) => p.code === order.plan)
     order.status = 'paid'
     order.paid_at = iso()
-    const start = now()
-    const ends = new Date(start.getTime() + plan.duration_days * DAY)
-    S.ents.push({ plan: plan.code, tier: plan.tier, starts_at: iso(start), ends_at: iso(ends), revoked: false, order_id: order.id })
-    if (order.sub && S.sub) Object.assign(S.sub, { status: 'active', current_end: iso(ends) })
+    if (plan.kind === 'pack') {
+      if (!S.packsOwned.includes(plan.code)) S.packsOwned.push(plan.code)
+    } else if (plan.kind === 'credits') {
+      S.credits += plan.images
+    } else {
+      const live = livePlan()
+      const start = order.next && live?.current_end ? new Date(live.current_end) : now()
+      const ends = new Date(start.getTime() + plan.duration_days * DAY)
+      S.ents.push({ plan: plan.code, tier: plan.tier, starts_at: iso(start), ends_at: iso(ends), revoked: false, order_id: order.id })
+      const sub: Sub = { plan: plan.code, status: 'active', current_end: iso(ends), cancel_at_period_end: false, starts_at: order.next ? iso(start) : null }
+      if (order.next && live) {
+        // A switch: the running plan stops renewing; the new one starts when it ends.
+        live.cancel_at_period_end = true
+        S.nextSub = sub
+        startsAt = sub.starts_at ?? null
+      } else if (order.sub) S.sub = sub
+    }
     track('payment_success')
   }
-  return { paid: true, tier: tier(), plan: order.plan }
+  return { paid: true, tier: tier(), plan: order.plan, kind: plan.kind, starts_at: startsAt }
 })
 
 on('billing/subscription/cancel', () => {
@@ -1113,14 +1175,17 @@ on('billing/subscription/cancel', () => {
   const sub = livePlan()
   if (!sub) err(404, 'no_subscription', "You don't have a plan that renews.")
   sub.cancel_at_period_end = true
-  return { subscription: subRow() }
+  S.nextSub = null // cancelling also drops a switch that has not started
+  return { subscription: subRow(sub) }
 })
 
-function subRow() {
-  const sub = livePlan()
+function subRow(sub: Sub | null) {
   if (!sub) return null
-  const plan = C.plans.find((p: any) => p.code === sub.plan)
-  return { plan: plan.name, code: plan.code, billing: plan.billing, price_inr: plan.price_inr, status: sub.status, current_end: sub.current_end, cancel_at_period_end: sub.cancel_at_period_end }
+  const plan = planOf(sub.plan)
+  return {
+    plan: plan.name, code: plan.code, billing: plan.billing, price_inr: plan.price_inr, tier: plan.tier, status: sub.status,
+    current_end: sub.current_end, cancel_at_period_end: sub.cancel_at_period_end, starts_at: sub.starts_at ?? null,
+  }
 }
 
 on('checkout/failed', () => ({ ok: true }))
@@ -1128,7 +1193,7 @@ on('checkout/failed', () => ({ ok: true }))
 on('billing', () => {
   requireUser()
   const ent = activeEnt()
-  const planName = (code: string) => C.plans.find((p: any) => p.code === code)?.name
+  const planName = (code: string) => planOf(code)?.name
   return {
     tier: tier(),
     current: ent ? { plan: planName(ent.plan), tier: ent.tier, ends_at: ent.ends_at } : null,
@@ -1137,8 +1202,141 @@ on('billing', () => {
       refund_eligible: o.status === 'paid' && !!o.paid_at && daysBetween(new Date(o.paid_at), now()) < C.refund_days && !o.refund,
     })),
     refund_days: C.refund_days,
-    subscription: subRow(),
+    subscription: subRow(livePlan()),
+    scheduled: subRow(S.nextSub),
   }
+})
+
+function homeUpsell() {
+  const live = livePlan()
+  if (!live || planOf(live.plan).billing !== 'monthly' || S.nextSub || !firstSuccess()) return null
+  const cur = planOf(live.plan)
+  const yearly = plansFor().find((p: any) => p.billing === 'yearly' && p.tier === cur.tier)
+  return yearly ? { code: yearly.code, price_inr: yearly.price_inr, per_month_inr: yearly.per_month_inr, save_inr: Math.max(0, cur.price_inr * 12 - yearly.price_inr) } : null
+}
+
+// --- Business Packs (apps/learning/packs.py) ---
+
+function packState(code: string) {
+  const pack = C.packs.find((p: any) => p.code === code)
+  if (!pack || pack.coming_soon) return 'soon'
+  if ((pack.included_in && hasTier(pack.included_in)) || hasTier('pro')) return 'included'
+  return S.packsOwned.includes(code) ? 'owned' : 'buy'
+}
+
+function packTasks(pack: any) {
+  if (!pack.festivals) return pack.tasks
+  const t = today()
+  const fest = C.festivals.filter((f: any) => f.date >= t && f.date <= addDays(t, 120)).map((f: any) => {
+    const n = f.name
+    const d = shortDate(f.date)
+    return {
+      id: `festival-${f.id}`, tool: 'pack', ai_kind: 'offer', festival: f.id, topic: f.offer_topic, message: null,
+      title: { en: `${n.en} campaign pack`, ta: `${n.ta} campaign pack`, hi: `${n.hi} campaign pack` },
+      why: { en: `${n.en} is on ${d.en}. Make it a week or two before.`, ta: `${n.ta} ${d.ta} அன்று. ஒன்று அல்லது இரண்டு வாரம் முன்பே தயார் செய்யுங்கள்.`, hi: `${n.hi} ${d.hi} को है। एक-दो हफ्ते पहले बना लें।` },
+    }
+  })
+  return [...fest, ...pack.tasks]
+}
+
+function packRow(pack: any, detail = false) {
+  const state = packState(pack.code)
+  const tasks = packTasks(pack)
+  const row: any = {
+    code: pack.code, icon: pack.icon, name: pack.name, summary: pack.summary, price_inr: planOf(pack.code)?.price_inr ?? null,
+    state, included_in: pack.included_in, tasks_count: tasks.length,
+  }
+  if (detail) {
+    const done = new Set(S.packDone[pack.code] ?? [])
+    const unlocked = state === 'included' || state === 'owned'
+    row.tasks = tasks.map((t: any) => (unlocked ? { ...t, done: done.has(t.id) } : { id: t.id, title: t.title, tool: t.tool }))
+    row.done_count = tasks.filter((t: any) => done.has(t.id)).length
+  }
+  return row
+}
+
+const packBy = (code: string) => {
+  requirePlan()
+  const pack = C.packs.find((p: any) => p.code === code)
+  if (!pack) err(404, 'not_found', 'Pack not found.')
+  return pack
+}
+
+on('packs', () => {
+  requirePlan()
+  return { packs: C.packs.map((p: any) => packRow(p)) }
+})
+
+on('packs/([a-z0-9_-]+)', (_m, _b, _q, [code]) => packRow(packBy(code), true))
+
+on('packs/([a-z0-9_-]+)/done', (_m, b, _q, [code]) => {
+  const pack = packBy(code)
+  if (!['included', 'owned'].includes(packState(code))) err(402, 'pack_locked', 'Get this pack to use it.')
+  const task = String(b.task ?? '')
+  if (!packTasks(pack).some((t: any) => t.id === task)) err(404, 'not_found', 'This task is not in the pack.')
+  const done = new Set(S.packDone[code] ?? [])
+  if (b.done ?? true) done.add(task)
+  else done.delete(task)
+  S.packDone[code] = [...done].sort()
+  return packRow(pack, true)
+})
+
+// --- AI poster backgrounds (apps/coach/images.py, mock provider: a drawn pattern) ---
+
+function imageQuota() {
+  const allowance = C.images.allowance[tier()] ?? 0
+  const month = new Date(now().getFullYear(), now().getMonth(), 1).getTime()
+  const used = S.imageJobs.filter((j) => j.paid_with === 'allowance' && new Date(j.at).getTime() >= month).length
+  const credits = Math.max(0, S.credits - S.imageJobs.filter((j) => j.paid_with === 'credit').length)
+  const left = Math.max(0, allowance - used) + credits
+  return { allowance, used, credits, left, warn: !!allowance && used >= allowance * 0.8 && left > 0 }
+}
+
+function mockSvg(style: string, variant: number) {
+  const [top, bottom, accent] = C.images.styles[style]
+  const spots = [[140, 160], [930, 220], [120, 1180], [960, 1200], [540, 90], [540, 1290]]
+  const rings = spots.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${60 + ((i + variant) % 4) * 45}" fill="${accent}" opacity="${(0.10 + 0.05 * ((i + variant) % 3)).toFixed(2)}"/>`).join('')
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350"><defs><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient><radialGradient id="g"><stop offset="0" stop-color="${accent}"/><stop offset="1" stop-color="${accent}" stop-opacity="0"/></radialGradient></defs><rect width="1080" height="1350" fill="url(#b)"/><circle cx="${300 + variant * 120}" cy="${420 + variant * 90}" r="420" fill="url(#g)" opacity="0.35"/>${rings}</svg>`
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+}
+
+const jobRow = (j: State['imageJobs'][number]) => ({ id: j.id, style: j.style, status: 'done', url: mockSvg(j.style, j.variant), quota: imageQuota() })
+
+on('ai/backgrounds', (m, b) => {
+  requirePlan()
+  if (m === 'GET') return { styles: Object.keys(C.images.styles), quota: imageQuota() }
+  if (!hasTier('growth')) err(402, 'plan_required', 'AI backgrounds are part of the Growth plan.', { min_tier: 'growth' })
+  if (!C.images.styles[b.style]) err(400, 'bad_style', 'Please pick a background style.')
+  const q = imageQuota()
+  if (q.left <= 0) err(429, 'images_used', "You have used this month's AI backgrounds. Colour layouts are always free.", { quota: q })
+  const variant = (S.imageJobs.filter((j) => j.style === b.style).length % C.images.variants) + 1
+  const job = { id: id(), style: b.style, variant, paid_with: (q.allowance - q.used > 0 ? 'allowance' : 'credit') as 'allowance' | 'credit', at: iso() }
+  S.imageJobs.push(job)
+  track('ai_background')
+  return jobRow(job)
+})
+
+on('ai/backgrounds/(\\d+)', (_m, _b, _q, [jid]) => {
+  const job = S.imageJobs.find((j) => j.id === Number(jid))
+  if (!job) err(404, 'not_found', 'Not found.')
+  return jobRow(job)
+})
+
+// --- Expert help and Do-it-for-me (apps/core/views.services) ---
+
+on('services', (m, b) => {
+  requirePlan()
+  const open = firstSuccess()
+  if (m === 'POST') {
+    const kinds = ['expert_review', 'expert_call', 'expert_setup', 'difm']
+    if (!kinds.includes(b.kind)) err(400, 'bad_kind', 'Please pick what you need.')
+    if (b.kind !== 'difm' && !open) err(409, 'expert_later', 'Expert help opens after your first week of results.')
+    if (!S.services.some((r) => r.kind === b.kind && ['new', 'contacted'].includes(r.status))) {
+      S.services.unshift({ id: id(), kind: b.kind, status: 'new', created_at: iso(), note: String(b.note ?? '').slice(0, 500) })
+      track('service_requested')
+    }
+  }
+  return { expert_open: open, requests: S.services.slice(0, 20).map(({ id: rid, kind, status, created_at }) => ({ id: rid, kind, status, created_at })) }
 })
 
 on('billing/refund', (_m, b) => {

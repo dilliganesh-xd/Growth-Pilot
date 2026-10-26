@@ -12,7 +12,8 @@ export default function Welcome() {
   const { t } = useT()
   const { data: me } = useMe()
   const [params] = useSearchParams()
-  const tier = params.get('tier') === 'growth' ? 'growth' : 'sprint'
+  const p = params.get('tier')
+  const tier = p === 'growth' || p === 'pro' ? p : 'sprint'
 
 
   return (

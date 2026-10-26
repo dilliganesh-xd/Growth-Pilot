@@ -7,9 +7,16 @@ from apps.learning.models import TIER_CHOICES
 class Plan(models.Model):
     ARM_CHOICES = [("both", "Both arms"), ("paywall", "Paywall arm only"), ("free_first", "Free-first arm only")]
     BILLING_CHOICES = [("once", "One-time"), ("monthly", "Every month"), ("yearly", "Every year")]
+    KIND_CHOICES = [("access", "Plan (gives a tier)"), ("pack", "Business Pack"), ("credits", "AI image credits")]
 
     code = models.SlugField(unique=True)
-    tier = models.CharField(max_length=10, choices=[t for t in TIER_CHOICES if t[0] != "free"])
+    kind = models.CharField(max_length=10, choices=KIND_CHOICES, default="access")
+    tier = models.CharField(max_length=10, choices=[t for t in TIER_CHOICES if t[0] != "free"], blank=True,
+                            help_text="For plans only")
+    images = models.PositiveSmallIntegerField(default=0, help_text="For image credits: how many AI backgrounds")
+    launch_price = models.BooleanField(default=False, help_text="Early-user price: offered instead of the normal monthly plan "
+                                                                "of its tier while the launch offer is on (Site settings)")
+    after_success = models.BooleanField(default=False, help_text="Offered only after the owner's first success (yearly plans)")
     name = models.CharField(max_length=80)
     tagline = models.CharField(max_length=160, blank=True)
     features = models.TextField(blank=True, help_text="One feature per line")
@@ -56,6 +63,7 @@ class Subscription(models.Model):
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="created", db_index=True)
     provider = models.CharField(max_length=20, default="razorpay")
     provider_subscription_id = models.CharField(max_length=60, blank=True, db_index=True)
+    starts_at = models.DateTimeField(null=True, blank=True, help_text="Set when it replaces another plan at that plan's period end")
     current_end = models.DateTimeField(null=True, blank=True, help_text="Paid access runs until here; it renews just before")
     cancel_at_period_end = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -119,3 +127,12 @@ class RefundRequest(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class ImageCredit(models.Model):
+    """Extra AI backgrounds bought on top of the monthly allowance. They do not expire."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="image_credits")
+    order = models.OneToOneField(Order, null=True, blank=True, on_delete=models.SET_NULL, related_name="image_credit")
+    images = models.PositiveSmallIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)

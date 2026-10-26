@@ -26,6 +26,8 @@ export interface PosterSpec {
   cta: string
   shop: string
   photo: HTMLImageElement | null
+  /** Optional AI background (style only, no words in it). Without it: the colour layout. */
+  background?: HTMLImageElement | null
 }
 
 export const W = 1080
@@ -53,7 +55,9 @@ function photoBlock(ctx: CanvasRenderingContext2D, s: PosterSpec, x: number, y: 
   ctx.roundRect(x, y, w, h, r)
   ctx.clip()
   ctx.fillStyle = t.panel
+  if (s.background) ctx.globalAlpha = 0.55
   ctx.fillRect(x, y, w, h)
+  ctx.globalAlpha = 1
   ctx.strokeStyle = t.accent
   ctx.globalAlpha = 0.18
   ctx.lineWidth = 6
@@ -128,6 +132,18 @@ export async function renderPoster(s: PosterSpec): Promise<Blob> {
   const t = THEMES[s.theme]
   ctx.fillStyle = t.bg
   ctx.fillRect(0, 0, W, H)
+  if (s.background) {
+    // The AI picture sits under everything; a soft wash in the theme's colour keeps the words easy to read.
+    drawCover(ctx, s.background, 0, 0, W, H)
+    const light = s.theme === 'cream'
+    const g = ctx.createLinearGradient(0, 0, 0, H)
+    const c = light ? '255,250,240' : '10,10,30'
+    g.addColorStop(0, `rgba(${c},0.25)`)
+    g.addColorStop(0.55, `rgba(${c},0.15)`)
+    g.addColorStop(1, `rgba(${c},0.72)`)
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, W, H)
+  }
   ctx.textBaseline = 'alphabetic'
 
   const shop = () => {
@@ -210,6 +226,15 @@ export async function sharePosters(blobs: Blob[], caption: string, name = 'poste
   }
   files.forEach((f) => downloadFile(f))
   return 'downloaded'
+}
+
+export function loadImageUrl(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    img.onload = () => resolve(img)
+    img.onerror = reject
+    img.src = url
+  })
 }
 
 export function downloadFile(file: File | Blob, name = (file as File).name || 'poster.png') {

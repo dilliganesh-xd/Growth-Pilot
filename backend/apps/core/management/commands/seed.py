@@ -9,10 +9,11 @@ from apps.billing.models import Plan
 from apps.core.models import SiteConfig
 from apps.core.seed import interview as I
 from apps.core.seed import learning as LS
+from apps.core.seed import pricing as PR
 from apps.core.seed import weekly_actions as WA
 from apps.core.seed import weekly_tasks as WT
 from apps.growth.models import FocusItem, Option, Question, Segment, Tool
-from apps.learning.models import ChallengeDay, Festival, Lesson, LessonExample, QuizItem, Week, WeekAction
+from apps.learning.models import ChallengeDay, Festival, Lesson, LessonExample, Pack, PackTask, QuizItem, Week, WeekAction
 
 
 def tr_fields(field, values):
@@ -101,15 +102,26 @@ class Command(BaseCommand):
             Festival.objects.update_or_create(name_en=name["en"], date=date, defaults={
                 **tr_fields("name", name), **tr_fields("offer_topic", WA.offer_topic(name))})
 
-        for p in LS.PLANS:
+        for p in PR.PLANS:
             Plan.objects.update_or_create(code=p["code"], defaults={
-                "tier": p["tier"], "billing": p["billing"], "price_inr": p["price"], "duration_days": p["days"],
+                "kind": p["kind"], "tier": p["tier"], "billing": p["billing"], "price_inr": p["price"], "duration_days": p["days"],
                 "compare_at_inr": p["compare"], "is_default": p["default"], "order": p["order"], "active": True,
+                "images": p["images"], "launch_price": p["launch"], "after_success": p["after_success"],
                 **tr_fields("name", p["name"]), **tr_fields("tagline", p["tagline"]),
                 **tr_fields("badge", p["badge"]), **tr_fields("features", p["features"])})
 
         # Older plans stay in the database for past orders, but are no longer sold.
-        Plan.objects.exclude(code__in=[p["code"] for p in LS.PLANS]).update(active=False, is_default=False)
+        Plan.objects.exclude(code__in=[p["code"] for p in PR.PLANS]).update(active=False, is_default=False)
+
+        blank = {"en": "", "ta": "", "hi": ""}
+        for order, (code, _price, icon, included, festivals, soon, name, summary, tasks) in enumerate(PR.PACKS):
+            pack, _ = Pack.objects.update_or_create(code=code, defaults={
+                "icon": icon, "included_in": included, "festivals": festivals, "coming_soon": soon, "order": order, "active": True,
+                **tr_fields("name", name), **tr_fields("summary", summary)})
+            pack.tasks.all().delete()
+            for i, (tool, kind, title, why, topic, message) in enumerate(tasks):
+                PackTask.objects.create(pack=pack, order=i, tool=tool, ai_kind=kind, **tr_fields("title", title), **tr_fields("why", why),
+                                        **tr_fields("topic", topic or blank), **tr_fields("message", message or blank))
 
         self.stdout.write(self.style.SUCCESS(
             f"Seeded {Question.objects.count()} questions, {Lesson.objects.count()} lessons, "

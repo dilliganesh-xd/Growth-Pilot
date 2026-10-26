@@ -1,20 +1,20 @@
 from django.contrib import admin, messages
 from modeltranslation.admin import TranslationAdmin
 
-from .models import Entitlement, Order, Plan, RefundRequest, Subscription
+from .models import Entitlement, ImageCredit, Order, Plan, RefundRequest, Subscription
 from .views import approve_refund
 
 
 @admin.register(Plan)
 class PlanAdmin(TranslationAdmin):
-    list_display = ("name", "code", "tier", "billing", "price_inr", "duration_days", "is_default", "active", "order")
+    list_display = ("name", "code", "kind", "tier", "billing", "price_inr", "launch_price", "after_success", "is_default", "active", "order")
     list_editable = ("price_inr", "is_default", "active", "order")
     exclude = ("show_to",)
 
 
 @admin.register(Subscription)
 class SubscriptionAdmin(admin.ModelAdmin):
-    list_display = ("user", "plan", "status", "current_end", "cancel_at_period_end", "provider", "created_at")
+    list_display = ("user", "plan", "status", "starts_at", "current_end", "cancel_at_period_end", "provider", "created_at")
     list_filter = ("status", "plan", "provider", "cancel_at_period_end")
     search_fields = ("user__phone", "provider_subscription_id")
     readonly_fields = [f.name for f in Subscription._meta.fields]
@@ -62,3 +62,9 @@ class RefundRequestAdmin(admin.ModelAdmin):
         from django.utils import timezone
         n = queryset.filter(status="pending").update(status="rejected", decided_at=timezone.now(), decided_by=request.user)
         self.message_user(request, f"{n} request(s) rejected.")
+
+
+@admin.register(ImageCredit)
+class ImageCreditAdmin(admin.ModelAdmin):
+    list_display = ("user", "images", "order", "created_at")
+    search_fields = ("user__phone",)

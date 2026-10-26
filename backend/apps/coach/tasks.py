@@ -12,3 +12,12 @@ def refresh_memory(user_id):
         except Exception:  # noqa: BLE001 - memory is best effort
             import logging
             logging.getLogger("ingage").exception("memory update failed")
+
+
+@shared_task(ignore_result=True)
+def make_background(job_id):
+    from . import images
+    from .models import ImageJob
+    job = ImageJob.objects.filter(pk=job_id, status="queued").first()
+    if job is not None:
+        images.make(job)

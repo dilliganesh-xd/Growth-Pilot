@@ -3,10 +3,12 @@ import { Check, Copy, Download, ImagePlus, Loader2, RefreshCw, Share2, Sparkles,
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
+import { BackgroundPicker } from '@/components/background-picker'
+import { backTo, tickTask } from '@/components/campaign'
 import { useErrorText, useWriteLang, WriteIn } from '@/components/generator'
 import { PageHeader } from '@/components/layout'
 import { Button } from '@/components/ui/button'
-import { Badge, Card, Field, Input } from '@/components/ui/primitives'
+import { Card, Field, Input } from '@/components/ui/primitives'
 import i18n, { useT } from '@/i18n'
 import { api } from '@/lib/api'
 import { downloadFile, renderPoster, sharePosters, THEMES, type PosterLayout, type PosterTheme } from '@/lib/poster'
@@ -77,7 +79,7 @@ export default function Posters() {
   const errText = useErrorText()
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const task = params.get('task')
+  const back = backTo(params)
   const products = useProductChoices()
   const { data: biz } = useBusiness()
   const [writeLang, setWriteLang] = useWriteLang()
@@ -88,6 +90,7 @@ export default function Posters() {
   const [ownOffer, setOwnOffer] = useState('')
   const [theme, setTheme] = useState<PosterTheme>('navy')
   const [photo, setPhoto] = useState<HTMLImageElement | null>(null)
+  const [bg, setBg] = useState<HTMLImageElement | null>(null)
   const [photoName, setPhotoName] = useState('')
   const [words, setWords] = useState<PosterWords[] | null>(null)
   const [blobs, setBlobs] = useState<Blob[]>([])
@@ -118,13 +121,13 @@ export default function Posters() {
     const product1 = product.trim() || products[0] || ''
     Promise.all(words.map((w, i) => renderPoster({
       layout: LAYOUTS[i], theme, headline: w.headline, product: product1, offer: LAYOUTS[i] === 'offer' ? offer : '',
-      cta: w.cta, shop, photo,
+      cta: w.cta, shop, photo, background: bg,
     }))).then((b) => alive && setBlobs(b)).catch(() => undefined)
     return () => {
       alive = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [words, theme, photo, shop])
+  }, [words, theme, photo, shop, bg])
 
   async function pickPhoto(file?: File) {
     if (!file) return
@@ -139,11 +142,11 @@ export default function Posters() {
   const save = useMutation({
     mutationFn: async () => {
       await api.post('content', { kind: 'posts', source: 'posters', items: words!.map((w) => ({ label: w.headline, text: w.caption })) })
-      if (task) await api.post('campaign/done', { key: task, done: true }).catch(() => undefined)
+      await tickTask(params)
     },
     onSuccess: () => {
       setSaved(true)
-      toast.success(task ? t('posters.savedTask') : t('posters.saved'))
+      toast.success(back ? t('posters.savedTask') : t('posters.saved'))
       queryClient.invalidateQueries({ queryKey: ['content'] })
       queryClient.invalidateQueries({ queryKey: ['campaign'] })
       queryClient.invalidateQueries({ queryKey: ['home'] })
@@ -185,12 +188,8 @@ export default function Posters() {
           </div>
 
           <div>
-            <p className="mb-2 text-sm font-semibold text-fg">{t('posters.background')}</p>
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge tone="leaf">{t('posters.colourLayout')}</Badge>
-              <span className="inline-flex h-8 items-center rounded-full border border-dashed border-line-strong px-3 text-xs font-semibold text-subtle">{t('posters.aiBackgroundSoon')}</span>
-            </div>
-            <div className="mt-3 flex gap-2" role="radiogroup" aria-label={t('post.color')}>
+            <p className="mb-2 text-sm font-semibold text-fg">{t('posters.colours')}</p>
+            <div className="flex gap-2" role="radiogroup" aria-label={t('post.color')}>
               {THEME_KEYS.map((k) => (
                 <button key={k} type="button" role="radio" aria-checked={theme === k} aria-label={t(`posters.themes.${k}`)} onClick={() => setTheme(k)}
                   className={cn('grid h-11 w-11 place-items-center rounded-full border border-line ring-offset-2 ring-offset-surface', theme === k && 'ring-2 ring-primary')}
@@ -234,7 +233,11 @@ export default function Posters() {
           </div>
 
           <Card className="space-y-3 p-5">
-            <h2 className="font-bold">{t('posters.readyTitle')}</h2>
+            <div>
+              <p className="mb-2 text-sm font-semibold text-fg">{t('posters.background')}</p>
+              <BackgroundPicker onChange={setBg} />
+            </div>
+            <h2 className="pt-2 font-bold">{t('posters.readyTitle')}</h2>
             <div className="grid gap-2 sm:grid-cols-2">
               <Button size="lg" variant="success" disabled={blobs.length < 3} onClick={async () => { await copyText(allCaptions); await sharePosters(blobs, allCaptions) }}>
                 <Share2 className="h-5 w-5" /> {t('posters.shareAll')}
@@ -244,12 +247,12 @@ export default function Posters() {
               </Button>
             </div>
             <Button size="lg" block variant={saved ? 'soft' : 'primary'} disabled={saved || save.isPending} onClick={() => save.mutate()}>
-              {saved ? <><Check className="h-5 w-5" /> {t('posters.savedShort')}</> : t(task ? 'posters.saveTask' : 'posters.save')}
+              {saved ? <><Check className="h-5 w-5" /> {t('posters.savedShort')}</> : t(back ? 'posters.saveTask' : 'posters.save')}
             </Button>
             <div className="flex flex-wrap gap-2">
               <Button variant="ghost" size="sm" onClick={() => create.mutate()} disabled={create.isPending}><RefreshCw className="h-4 w-4" /> {t('posters.again')}</Button>
               <Button variant="ghost" size="sm" onClick={() => setWords(null)}>{t('posters.change')}</Button>
-              {task && saved && <Button variant="ghost" size="sm" onClick={() => navigate('/app/campaign')}>{t('campaign.back')}</Button>}
+              {back && saved && <Button variant="ghost" size="sm" onClick={() => navigate(back)}>{t(params.get('pack') ? 'packs.back' : 'campaign.back')}</Button>}
             </div>
             <p className="text-xs text-muted">{t('posters.checkNote')}</p>
           </Card>

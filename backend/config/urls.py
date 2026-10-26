@@ -8,6 +8,7 @@ from apps.billing import views as billing
 from apps.coach import views as coach
 from apps.core import views as core
 from apps.growth import views as growth
+from apps.learning import packs
 from apps.learning import views as learning
 
 admin.site.site_header = "InGage AI admin"
@@ -65,6 +66,12 @@ api = [
     path("ai/generate", coach.generate),
     path("ai/photo", coach.photo),
     path("ai/posters", coach.posters),
+    path("ai/backgrounds", coach.backgrounds),
+    path("ai/backgrounds/<int:pk>", coach.background),
+    path("packs", packs.packs),
+    path("packs/<slug:code>", packs.pack_detail),
+    path("packs/<slug:code>/done", packs.pack_done),
+    path("services", core.services),
     path("ai/pack", coach.pack),
     path("ai/quota", coach.quotas),
 ]

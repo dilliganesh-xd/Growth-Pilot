@@ -18,7 +18,7 @@ const hi: Dict = {
     offers_promotions: 'Offers और promotions', repeat_business: 'Repeat बिज़नेस', ai_usage: 'AI का इस्तेमाल',
   },
   scoreLabel: { just_starting: 'शुरुआत', getting_traction: 'आगे बढ़ रहे हैं', growing_well: 'अच्छी ग्रोथ', strong: 'मज़बूत' },
-  tiers: { free: 'अभी कोई plan नहीं', sprint: '7 दिन का Challenge', growth: 'Growth plan' },
+  tiers: { free: 'अभी कोई plan नहीं', sprint: '7 दिन का Challenge', growth: 'Growth plan', pro: 'Growth Pro' },
   landing: {
     showLabel: 'नमूना report', showTitle: 'देखें 3 मिनट में आपको क्या मिलता है',
     showSub: 'यह एक छोटे boutique का नमूना है। आपकी report आपके अपने जवाबों से, मुफ़्त बनेगी।',
@@ -97,6 +97,7 @@ const hi: Dict = {
     network: 'Internet connection नहीं है। जाँचकर फिर कोशिश करें।',
     limit_reached: 'आज की सीमा पूरी हो गई। आधी रात को फिर मिलेगी।',
     generic: 'कुछ गलत हो गया। फिर से कोशिश करें।',
+    images_used: 'इस महीने के AI backgrounds खत्म। Colour layouts हमेशा मुफ़्त।', bad_style: 'कृपया background style चुनें।', pack_locked: 'इस्तेमाल के लिए यह pack लें।', expert_later: 'आपके पहले हफ्ते के नतीजों के बाद expert मदद खुलेगी।',
   },
   interview: {
     progress: 'सवाल {{n}} / {{total}}', otherPlaceholder: 'अपना जवाब लिखें', multiHint: 'जो भी लागू हों सब चुनें, फिर आगे बढ़ें पर tap करें',
@@ -146,6 +147,7 @@ const hi: Dict = {
       everyWeek: 'हर महीने नया campaign',
       report: 'Growth Report और weekly check-in', challenge: '7 दिन का challenge', weeklyTasks: 'हफ्ता 2-4 के रोज़ के काम',
       lessons: 'पाठ', helpers: 'रोज़ AI helpers', coach: 'रोज़ coach से सवाल', length: 'कितने समय',
+      images: 'हर महीने AI poster backgrounds', packs: 'Business Packs शामिल',
     },
     backToReport: 'अभी नहीं, मेरी report पर वापस',
     
@@ -160,10 +162,12 @@ const hi: Dict = {
     demoPay: '{{price}} भुगतान करें (test)', paying: 'आपका भुगतान पक्का कर रहे हैं…',
     failed: 'भुगतान नहीं हुआ। कोई पैसा नहीं कटा। फिर से कोशिश करें।',
     current: 'आप {{date}} तक {{plan}} पर हैं।', included: 'इसमें क्या मिलता है',
+    switched: 'हो गया। आपका नया plan {{date}} को शुरू होगा।', switchSet: 'आप {{plan}} पर जा रहे हैं', switchSetBody: 'यह {{date}} को शुरू होगा, जब आपका मौजूदा plan खत्म होगा।', switchTitle: 'अपना plan बदलें', switchSub: 'आपका {{plan}} {{date}} तक चलेगा। नया plan तभी शुरू होगा, दो बार भुगतान नहीं।', launchNote: 'शुरुआती users के लिए launch price: Growth ₹499 महीना, जब तक आप जुड़े रहें।', switchTo: '{{plan}} पर जाएँ', keepPlan: 'मेरा plan रहने दें', colours: 'रंग',
   },
   welcome: {
     title: 'स्वागत है, {{name}}!', sprint: 'आपका 7 दिन का challenge खुल गया। दिन 1 तैयार है।', growth: 'आपका पूरा Growth plan खुल गया।',
     cta: 'दिन 1 शुरू करें', home: 'मेरे dashboard पर जाएँ', install: 'एक tap में खोलने के लिए InGage AI को home screen पर जोड़ें।',
+    pro: 'Growth Pro खुल गया: हर महीने 75 AI backgrounds और सभी Business Packs।',
   },
   nav: { home: 'Home', learn: 'सीखें', coach: 'Coach', studio: 'AI Studio', me: 'मेरा बिज़नेस', meShort: 'बिज़नेस' },
   home: {
@@ -181,6 +185,7 @@ const hi: Dict = {
     checkinTitle: 'आपका साप्ताहिक check-in तैयार है', checkinBody: '2 मिनट। देखें आप कितना बढ़े।', checkinCta: 'Check-in शुरू करें',
     
     contentPending: '{{n}} posts और messages इस्तेमाल के लिए तैयार', quickTitle: 'तुरंत AI मदद', lessonsDone: '{{total}} में से {{n}} पाठ पूरे',
+    yearlyTitle: 'साल में {{save}} बचाएँ', yearlyBody: 'सालाना plan लें: {{price}} साल (लगभग {{month}} महीना)। यह महीना खत्म होने पर शुरू होगा।',
   },
   challenge: {
     daysDone: '{{total}} में से {{n}} दिन पूरे',
@@ -191,6 +196,32 @@ const hi: Dict = {
     allDoneTitle: 'आपने 7 दिन का challenge पूरा किया!', allDoneBody: 'आपकी posts, replies और offer आपके content plan में saved हैं। Growth plan के साथ आगे बढ़ें।',
     nextDay: 'दिन {{day}} पर जाएँ', back: 'सभी 7 दिन', lockedDay: 'इसे खोलने के लिए पहले के दिन पूरे करें।',
     tomorrowNote: 'यह दिन कल खुलेगा। रोज़ एक कदम से आदत बनती है।',
+  },
+  packs: {
+    title: 'Business Packs', sub: 'एक लक्ष्य के लिए कदम-दर-कदम तैयार packs। एक बार खरीदें, हमेशा आपके।',
+    included: 'आपके plan में', owned: 'आपका', steps: '{{n}} तैयार कदम', proNote: 'Growth में त्योहार pack शामिल है। Growth Pro में सभी packs शामिल हैं।',
+    progress: '{{total}} में से {{n}} पूरे', buy: 'यह pack लें · {{price}}', inside: 'अंदर क्या है ({{n}} कदम)', oneTime: 'एक बार · हमेशा आपका',
+    bought: 'Pack आपका है। कदम 1 से शुरू करें।', back: 'Pack पर वापस',
+  },
+  help: {
+    title: 'विशेषज्ञ मदद', sub: 'एक असली marketing विशेषज्ञ आपके साथ आपके बिज़नेस को देखेगा।',
+    kinds: {
+      expert_review: { t: 'आपके campaign का expert review', d: 'Expert आपके महीने की posts और offers देखकर 5 साफ़ सुधार भेजेगा।', price: '₹999' },
+      expert_call: { t: 'Expert के साथ 1 घंटे की call', d: 'कुछ भी पूछें: ads, दाम, WhatsApp, Instagram। तमिल, हिंदी या अंग्रेज़ी में।', price: '₹1,999' },
+      expert_setup: { t: 'Expert आपके profiles सेट करेगा', d: 'Instagram, WhatsApp Business और Google आपके लिए ठीक से सेट।', price: '₹4,999–7,500' },
+      difm: { t: 'मेरे लिए कर दो', d: 'हमारी टीम हर महीने आपका content बनाकर post करेगी। सबसे पहले पाने के लिए waitlist में जुड़ें।', price: '₹999–1,499/महीना' },
+    },
+    request: 'Call back माँगें', join: 'Waitlist में जुड़ें', notePh: 'कुछ बताना चाहें? (वैकल्पिक)',
+    sent: 'ठीक है। 1 कामकाजी दिन में WhatsApp करेंगे।', requested: 'माँग भेजी गई। जल्द WhatsApp करेंगे।', onList: 'आप waitlist में हैं।',
+    later: 'आपके पहले हफ्ते के नतीजों के बाद खुलेगा।', difmTitle: 'मेरे लिए कर दो', noPayNow: 'अभी कुछ नहीं देना। पहले हम call करके बात तय करेंगे।',
+  },
+  bg: {
+    styles: { festive_lights: 'त्योहार की रोशनी', wedding_floral: 'शादी के फूल', soft_studio: 'सॉफ्ट studio', pastel_flowers: 'Pastel फूल', temple_gold: 'मंदिर सुनहरा', kolam_pongal: 'पोंगल कोलम', summer_bright: 'गर्मी के रंग', monsoon_green: 'बारिश का हरा' },
+    growthOnly: 'AI backgrounds Growth (महीने में 20) और Growth Pro (महीने में 75) के साथ आते हैं। Colour layouts हमेशा मुफ़्त।',
+    left: 'इस महीने {{n}} AI backgrounds बचे हैं।', fewLeft: 'इस महीने सिर्फ़ {{n}} AI backgrounds बचे हैं।', eachUses: 'हर नया 1 इस्तेमाल करता है।',
+    usedUp: 'इस महीने के AI backgrounds खत्म। Colour layouts हमेशा मुफ़्त।', buy20: '20 और लें · ₹199',
+    creditsName: '20 और AI backgrounds', creditsNote: 'एक बार · खत्म नहीं होते', creditsAdded: '20 AI backgrounds जुड़ गए।',
+    failed: 'Background नहीं बना। इसे गिना नहीं गया। फिर कोशिश करें।',
   },
   week: {
     numbersTitle: 'आपके नंबर', numbersSub: 'Weekly check-in से। इनसे आपका campaign और monthly review बनता है।', enquiries: 'पूछने वाले', sales: 'बिक्री', repeat: 'वापस आए',
@@ -234,6 +265,7 @@ const hi: Dict = {
     shareOne: 'यह poster share करें', readyTitle: 'आपके 3 posters तैयार हैं', shareAll: 'सब WhatsApp पर share करें', downloadAll: 'सब phone में save करें',
     save: 'Captions My posts में save करें', saveTask: 'Save करें और task पूरा करें', saved: 'My posts में save हो गया।', savedTask: 'Save हो गया। Task पूरा!', savedShort: 'Save हो गया',
     again: 'फिर से बनाएँ', change: 'चुनाव बदलें', checkNote: 'Post करने से पहले दाम, size और तारीखें जाँच लें।',
+    colours: 'रंग',
   },
   pack: {
     title: 'त्योहार pack', titleFor: '{{f}} campaign pack',
@@ -331,6 +363,7 @@ const hi: Dict = {
     tiles: {
       campaign: { t: 'इस महीने का campaign', d: 'आपका 4 हफ्ते का plan' }, posters: { t: '3 posters बनाएँ', d: 'Post के लिए तैयार' },
       pack: { t: '{{f}} pack', d: 'Posts, poster, broadcast' }, month: { t: 'मेरा महीना', d: 'नंबर और review' },
+      packs: { t: 'Business Packs', d: 'कदम-दर-कदम तैयार packs' }, help: { t: 'विशेषज्ञ मदद', d: 'असली expert, आपके साथ' },
     },
     writeIn: 'किस भाषा में',
     title: 'AI Studio', sub: 'आपके बिज़नेस के लिए तैयार posts और messages, सेकंडों में।',
@@ -374,6 +407,7 @@ const hi: Dict = {
     deleteBody: 'इससे आपकी profile, जवाब, score, chats और saved content हमेशा के लिए हट जाएँगे। यह वापस नहीं होगा।',
     deleteLabel: 'पक्का करने के लिए DELETE लिखें', deleteBtn: 'मेरा account delete करें', deleted: 'आपका account और data delete हो गया।',
     contentLink: 'मेरा content plan', legal: 'शर्तें और privacy',
+    changePlan: 'Plan बदलें', switching: '{{date}} को {{plan}} पर बदल रहा है।',
   },
   checkin: {
     numbersTitle: 'पिछले 7 दिनों के आपके नंबर', numbersSub: 'अंदाज़े के नंबर भी ठीक हैं। इनसे आपका campaign और monthly review बनता है। छोड़ भी सकते हैं।',

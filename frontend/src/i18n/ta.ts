@@ -18,7 +18,7 @@ const ta: Dict = {
     offers_promotions: 'Offers & promotions', repeat_business: 'மீண்டும் வரும் வணிகம்', ai_usage: 'AI பயன்பாடு',
   },
   scoreLabel: { just_starting: 'தொடக்க நிலை', getting_traction: 'முன்னேறுகிறது', growing_well: 'நன்றாக வளர்கிறது', strong: 'வலுவானது' },
-  tiers: { free: 'இன்னும் plan இல்லை', sprint: '7 நாள் Challenge', growth: 'Growth plan' },
+  tiers: { free: 'இன்னும் plan இல்லை', sprint: '7 நாள் Challenge', growth: 'Growth plan', pro: 'Growth Pro' },
   landing: {
     showLabel: 'மாதிரி report', showTitle: '3 நிமிடத்தில் உங்களுக்கு என்ன கிடைக்கும் என்று பாருங்கள்',
     showSub: 'இது ஒரு சிறிய boutique-க்கான மாதிரி. உங்களுடையது உங்கள் பதில்களிலிருந்து, இலவசமாக உருவாகும்.',
@@ -97,6 +97,7 @@ const ta: Dict = {
     network: 'இணைய இணைப்பு இல்லை. சரிபார்த்து மீண்டும் முயற்சிக்கவும்.',
     limit_reached: 'இன்றைய வரம்பை பயன்படுத்திவிட்டீர்கள். நள்ளிரவில் மீண்டும் கிடைக்கும்.',
     generic: 'ஏதோ தவறு நடந்தது. மீண்டும் முயற்சிக்கவும்.',
+    images_used: 'இந்த மாத AI பின்னணிகள் தீர்ந்துவிட்டன. Colour layouts எப்போதும் இலவசம்.', bad_style: 'ஒரு பின்னணி style தேர்ந்தெடுங்கள்.', pack_locked: 'பயன்படுத்த இந்த pack-ஐ வாங்குங்கள்.', expert_later: 'உங்கள் முதல் வார முடிவுகளுக்குப் பிறகு நிபுணர் உதவி திறக்கும்.',
   },
   interview: {
     progress: 'கேள்வி {{n}} / {{total}}', otherPlaceholder: 'உங்கள் பதிலை type செய்யுங்கள்', multiHint: 'பொருந்தும் அனைத்தையும் தேர்ந்தெடுத்து, தொடரவும் தொடுங்கள்',
@@ -146,6 +147,7 @@ const ta: Dict = {
       everyWeek: 'ஒவ்வொரு மாதமும் புதிய campaign',
       report: 'Growth Report, weekly check-in', challenge: '7 நாள் challenge', weeklyTasks: 'வாரம் 2-4 தினசரி வேலைகள்',
       lessons: 'பாடங்கள்', helpers: 'தினமும் AI helpers', coach: 'தினமும் coach கேள்விகள்', length: 'எவ்வளவு காலம்',
+      images: 'மாதம் AI poster பின்னணிகள்', packs: 'Business Packs சேர்த்து',
     },
     backToReport: 'இப்போது வேண்டாம், என் report-க்குத் திரும்பு',
     
@@ -160,10 +162,12 @@ const ta: Dict = {
     demoPay: '{{price}} செலுத்து (சோதனை)', paying: 'உங்கள் கட்டணத்தை உறுதிசெய்கிறது…',
     failed: 'கட்டணம் நடக்கவில்லை. பணம் எடுக்கப்படவில்லை. மீண்டும் முயற்சிக்கவும்.',
     current: '{{date}} வரை நீங்கள் {{plan}}-ல் உள்ளீர்கள்.', included: 'இதில் உள்ளவை',
+    switched: 'முடிந்தது. உங்கள் புதிய plan {{date}} அன்று தொடங்கும்.', switchSet: 'நீங்கள் {{plan}}-க்கு மாறுகிறீர்கள்', switchSetBody: 'உங்கள் தற்போதைய plan முடியும் {{date}} அன்று தொடங்கும்.', switchTitle: 'உங்கள் plan-ஐ மாற்றுங்கள்', switchSub: 'உங்கள் {{plan}} {{date}} வரை உள்ளது. புதிய plan அப்போது தொடங்கும், இரண்டு முறை கட்ட வேண்டாம்.', launchNote: 'முதல் பயனர்களுக்கான அறிமுக விலை: Growth மாதம் ₹499, நீங்கள் தொடரும் வரை.', switchTo: '{{plan}}-க்கு மாறு', keepPlan: 'என் plan-ஐயே வைத்திரு', colours: 'வண்ணங்கள்',
   },
   welcome: {
     title: 'வரவேற்கிறோம், {{name}}!', sprint: 'உங்கள் 7 நாள் challenge திறக்கப்பட்டது. நாள் 1 தயார்.', growth: 'உங்கள் முழு Growth plan திறக்கப்பட்டது.',
     cta: 'நாள் 1 தொடங்கு', home: 'என் dashboard-க்கு செல்', install: 'ஒரு தொடுதலில் திறக்க InGage AI-ஐ home screen-ல் சேர்க்கவும்.',
+    pro: 'Growth Pro திறந்துவிட்டது: மாதம் 75 AI பின்னணிகள், அனைத்து Business Packs.',
   },
   nav: { home: 'முகப்பு', learn: 'கற்க', coach: 'Coach', studio: 'AI Studio', me: 'என் வணிகம்', meShort: 'வணிகம்' },
   home: {
@@ -181,6 +185,7 @@ const ta: Dict = {
     checkinTitle: 'உங்கள் வாராந்திர check-in தயார்', checkinBody: '2 நிமிடம். எவ்வளவு வளர்ந்தீர்கள் என்று பாருங்கள்.', checkinCta: 'Check-in தொடங்கு',
     
     contentPending: '{{n}} posts & messages பயன்படுத்தத் தயார்', quickTitle: 'விரைவு AI உதவிகள்', lessonsDone: '{{total}}-ல் {{n}} பாடங்கள் முடிந்தன',
+    yearlyTitle: 'வருடத்துக்கு {{save}} மிச்சம்', yearlyBody: 'வருட plan-க்கு மாறுங்கள்: வருடம் {{price}} (மாதம் சுமார் {{month}}). இந்த மாதம் முடிந்ததும் தொடங்கும்.',
   },
   challenge: {
     daysDone: '{{total}}-ல் {{n}} நாட்கள் முடிந்தன',
@@ -191,6 +196,32 @@ const ta: Dict = {
     allDoneTitle: '7 நாள் challenge-ஐ முடித்தீர்கள்!', allDoneBody: 'உங்கள் posts, replies, offer உங்கள் content plan-ல் சேமிக்கப்பட்டுள்ளன. Growth plan உடன் தொடருங்கள்.',
     nextDay: 'நாள் {{day}}-க்கு செல்', back: '7 நாட்களும்', lockedDay: 'இதைத் திறக்க முந்தைய நாட்களை முடியுங்கள்.',
     tomorrowNote: 'இந்த நாள் நாளை திறக்கும். தினமும் ஒரு படி பழக்கத்தை உருவாக்கும்.',
+  },
+  packs: {
+    title: 'Business Packs', sub: 'ஒரு இலக்குக்கான படிப்படியான தயார் packs. ஒருமுறை வாங்குங்கள், உங்களுடையதாக வைத்திருங்கள்.',
+    included: 'உங்கள் plan-ல் உள்ளது', owned: 'உங்களுடையது', steps: '{{n}} தயார் படிகள்', proNote: 'Growth-ல் விழா pack உள்ளது. Growth Pro-ல் அனைத்து packs-ம் உள்ளன.',
+    progress: '{{total}}-ல் {{n}} முடிந்தது', buy: 'இந்த pack வாங்கு · {{price}}', inside: 'உள்ளே என்ன ({{n}} படிகள்)', oneTime: 'ஒருமுறை கட்டணம் · உங்களுடையது',
+    bought: 'Pack உங்களுடையது. படி 1-லிருந்து தொடங்குங்கள்.', back: 'Pack-க்குத் திரும்பு',
+  },
+  help: {
+    title: 'நிபுணர் உதவி', sub: 'உண்மையான marketing நிபுணர் உங்களுடன் உங்கள் வணிகத்தைப் பார்ப்பார்.',
+    kinds: {
+      expert_review: { t: 'உங்கள் campaign-க்கு நிபுணர் review', d: 'உங்கள் மாத posts, offers-ஐ நிபுணர் பார்த்து 5 தெளிவான திருத்தங்கள் அனுப்புவார்.', price: '₹999' },
+      expert_call: { t: 'நிபுணருடன் 1 மணி நேர call', d: 'எதையும் கேளுங்கள்: ads, விலை, WhatsApp, Instagram. தமிழ், இந்தி அல்லது ஆங்கிலத்தில்.', price: '₹1,999' },
+      expert_setup: { t: 'நிபுணர் உங்கள் profiles அமைப்பார்', d: 'Instagram, WhatsApp Business, Google சரியாக அமைத்துத் தருவோம்.', price: '₹4,999–7,500' },
+      difm: { t: 'எனக்காகச் செய்யுங்கள்', d: 'எங்கள் குழு ஒவ்வொரு மாதமும் உங்கள் content உருவாக்கி post செய்யும். முதலில் பெற waitlist-ல் சேருங்கள்.', price: '₹999–1,499/மாதம்' },
+    },
+    request: 'திரும்ப அழைக்கச் சொல்லுங்கள்', join: 'Waitlist-ல் சேர்', notePh: 'நாங்கள் தெரிந்துகொள்ள வேண்டியது? (விருப்பம்)',
+    sent: 'சரி. 1 வேலை நாளுக்குள் WhatsApp செய்கிறோம்.', requested: 'கேட்கப்பட்டது. விரைவில் WhatsApp செய்கிறோம்.', onList: 'நீங்கள் waitlist-ல் உள்ளீர்கள்.',
+    later: 'உங்கள் முதல் வார முடிவுகளுக்குப் பிறகு திறக்கும்.', difmTitle: 'எனக்காகச் செய்யுங்கள்', noPayNow: 'இப்போது கட்டணம் இல்லை. விவரங்களை ஒப்புக்கொள்ள முதலில் அழைக்கிறோம்.',
+  },
+  bg: {
+    styles: { festive_lights: 'விழா விளக்குகள்', wedding_floral: 'திருமணப் பூக்கள்', soft_studio: 'மென்மையான studio', pastel_flowers: 'Pastel பூக்கள்', temple_gold: 'கோயில் தங்கம்', kolam_pongal: 'பொங்கல் கோலம்', summer_bright: 'கோடை வண்ணம்', monsoon_green: 'மழைக்காலப் பச்சை' },
+    growthOnly: 'AI பின்னணிகள் Growth (மாதம் 20), Growth Pro (மாதம் 75)-உடன் வரும். Colour layouts எப்போதும் இலவசம்.',
+    left: 'இந்த மாதம் {{n}} AI பின்னணிகள் மீதம்.', fewLeft: 'இந்த மாதம் {{n}} AI பின்னணிகள் மட்டுமே மீதம்.', eachUses: 'ஒவ்வொரு புதியதும் 1 பயன்படுத்தும்.',
+    usedUp: 'இந்த மாத AI பின்னணிகள் தீர்ந்துவிட்டன. Colour layouts எப்போதும் இலவசம்.', buy20: 'மேலும் 20 · ₹199',
+    creditsName: 'மேலும் 20 AI பின்னணிகள்', creditsNote: 'ஒருமுறை கட்டணம் · காலாவதி ஆகாது', creditsAdded: '20 AI பின்னணிகள் சேர்க்கப்பட்டன.',
+    failed: 'பின்னணி வரவில்லை. அது கணக்கில் சேர்க்கப்படவில்லை. மீண்டும் முயற்சிக்கவும்.',
   },
   week: {
     numbersTitle: 'உங்கள் எண்கள்', numbersSub: 'Weekly check-in-லிருந்து. அடுத்த campaign இதைப் பொறுத்தது.', enquiries: 'கேட்டவர்கள்', sales: 'விற்பனை', repeat: 'மீண்டும் வந்தவர்கள்',
@@ -234,6 +265,7 @@ const ta: Dict = {
     shareOne: 'இந்த poster-ஐப் பகிர்', readyTitle: 'உங்கள் 3 posters தயார்', shareAll: 'அனைத்தையும் WhatsApp-ல் பகிர்', downloadAll: 'அனைத்தையும் phone-ல் சேமி',
     save: 'Captions-ஐ My posts-ல் சேமி', saveTask: 'சேமித்து task-ஐ முடி', saved: 'My posts-ல் சேமிக்கப்பட்டது.', savedTask: 'சேமிக்கப்பட்டது. Task முடிந்தது!', savedShort: 'சேமிக்கப்பட்டது',
     again: 'மீண்டும் உருவாக்கு', change: 'தேர்வுகளை மாற்று', checkNote: 'Post செய்யும் முன் விலை, size, தேதிகளைச் சரிபாருங்கள்.',
+    colours: 'வண்ணங்கள்',
   },
   pack: {
     title: 'விழா pack', titleFor: '{{f}} campaign pack',
@@ -331,6 +363,7 @@ const ta: Dict = {
     tiles: {
       campaign: { t: 'இந்த மாத campaign', d: 'உங்கள் 4 வார plan' }, posters: { t: '3 posters உருவாக்கு', d: 'Post செய்யத் தயார்' },
       pack: { t: '{{f}} pack', d: 'Posts, poster, broadcast' }, month: { t: 'என் மாதம்', d: 'எண்களும் review-ம்' },
+      packs: { t: 'Business Packs', d: 'படிப்படியான தயார் packs' }, help: { t: 'நிபுணர் உதவி', d: 'உண்மையான நிபுணர், உங்களுடன்' },
     },
     writeIn: 'எந்த மொழியில்',
     title: 'AI Studio', sub: 'உங்கள் வணிகத்திற்கு பயன்படுத்தத் தயாரான posts, messages, சில விநாடிகளில்.',
@@ -374,6 +407,7 @@ const ta: Dict = {
     deleteBody: 'இது உங்கள் profile, பதில்கள், score, chats, சேமித்த content அனைத்தையும் நிரந்தரமாக நீக்கும். திரும்பப் பெற முடியாது.',
     deleteLabel: 'உறுதிப்படுத்த DELETE என type செய்யுங்கள்', deleteBtn: 'என் account-ஐ நீக்கு', deleted: 'உங்கள் account, தகவல்கள் நீக்கப்பட்டன.',
     contentLink: 'என் content plan', legal: 'விதிமுறைகள் & தனியுரிமை',
+    changePlan: 'Plan மாற்று', switching: '{{date}} அன்று {{plan}}-க்கு மாறுகிறது.',
   },
   checkin: {
     numbersTitle: 'கடந்த 7 நாட்களின் உங்கள் எண்கள்', numbersSub: 'தோராயமான எண்கள் போதும். அடுத்த campaign இதைப் பொறுத்தது. தவிர்க்கலாம்.',

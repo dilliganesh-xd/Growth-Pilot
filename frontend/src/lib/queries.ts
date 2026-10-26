@@ -1,6 +1,6 @@
 import { QueryClient, useQuery } from '@tanstack/react-query'
 import { api, ApiError } from './api'
-import type { AreaKey, CampaignData, CampaignGoal, CampaignItem, ContentItem, DayLesson, DayStatus, FestivalInfo, LessonRow, Level, Me, PathData, Plan, Quota, Results, ReviewData, Score, Tier, Tr, TrList, WeekNumbers, WeekRow } from './types'
+import type { AreaKey, CampaignData, CampaignGoal, CampaignItem, ContentItem, DayLesson, DayStatus, FestivalInfo, ImageQuota, LessonRow, Level, Me, PackRow, ServicesData, PathData, Plan, Quota, Results, ReviewData, Score, Tier, Tr, TrList, WeekNumbers, WeekRow } from './types'
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -51,6 +51,10 @@ export interface HomeData {
   streak: Streak
   weeks_available: number
   level: Level
+  /** After the first success, monthly owners are offered the yearly plan. */
+  upsell: { code: string; price_inr: number; per_month_inr: number; save_inr: number } | null
+  /** AI backgrounds left this month (Growth and up). */
+  images: ImageQuota | null
   /** Growth only: this campaign's progress and next task, or an invitation to plan one. */
   campaign:
     | { planned: false; festival: FestivalInfo | null }
@@ -106,10 +110,15 @@ export const useLesson = (slug: string) => useQuery({ queryKey: ['lesson', slug]
 
 export interface TierFacts {
   lessons: number; lessons_total: number; challenge: boolean; weekly_tasks: number; coach_per_day: number; helpers_per_day: number
+  images_per_month: number; packs_included: number
 }
 export interface PlansData {
   plans: Plan[]; name: string; score: number | null; tier: Tier; mode: 'mock' | 'razorpay'; refund_days: number
   tiers: Record<Exclude<Tier, 'free'>, TierFacts>
+  /** The running plan (switches start when it ends) and a switch already made. */
+  current: { code: string; name: Tr; renews_at: string | null; cancel_at_period_end: boolean } | null
+  scheduled: { code: string; name: Tr; starts_at: string } | null
+  launch: boolean
 }
 export const usePlans = () => useQuery({ queryKey: ['plans'], queryFn: () => api.get<PlansData>('plans'), staleTime: 0 })
 
@@ -119,10 +128,14 @@ export interface BillingData {
   orders: { id: number; plan: Tr; amount_inr: number; status: string; paid_at: string | null; refund_status: string | null; refund_eligible: boolean }[]
   refund_days: number
   /** The running monthly/yearly plan, if any. */
-  subscription: {
-    plan: Tr; code: string; billing: 'monthly' | 'yearly'; price_inr: number
-    status: 'active' | 'halted' | 'created' | 'cancelled' | 'completed'; current_end: string | null; cancel_at_period_end: boolean
-  } | null
+  subscription: SubscriptionRow | null
+  /** A plan switch that starts when the running plan ends. */
+  scheduled: SubscriptionRow | null
+}
+export interface SubscriptionRow {
+  plan: Tr; code: string; billing: 'monthly' | 'yearly'; price_inr: number; tier: Tier
+  status: 'active' | 'halted' | 'created' | 'cancelled' | 'completed'; current_end: string | null; cancel_at_period_end: boolean
+  starts_at: string | null
 }
 export const useBilling = () => useQuery({ queryKey: ['billing'], queryFn: () => api.get<BillingData>('billing') })
 
@@ -132,6 +145,12 @@ export interface BusinessData {
   level: Level; level_choice: '' | Level
 }
 export const useBusiness = () => useQuery({ queryKey: ['business'], queryFn: () => api.get<BusinessData>('business') })
+
+export const usePacks = () => useQuery({ queryKey: ['packs'], queryFn: () => api.get<{ packs: PackRow[] }>('packs') })
+export const usePack = (code: string) => useQuery({ queryKey: ['pack', code], queryFn: () => api.get<PackRow>(`packs/${code}`) })
+export const useServices = () => useQuery({ queryKey: ['services'], queryFn: () => api.get<ServicesData>('services') })
+export const useBackgrounds = (enabled = true) =>
+  useQuery({ queryKey: ['backgrounds'], queryFn: () => api.get<{ styles: string[]; quota: ImageQuota }>('ai/backgrounds'), enabled, staleTime: 0 })
 
 export const useContent = () => useQuery({ queryKey: ['content'], queryFn: () => api.get<{ items: ContentItem[] }>('content') })
 

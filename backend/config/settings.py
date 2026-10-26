@@ -151,6 +151,15 @@ LLM_SMALL_MODEL = os.environ.get("LLM_SMALL_MODEL", "claude-haiku-5-5")
 LLM_LARGE_MODEL = os.environ.get("LLM_LARGE_MODEL", "claude-sonnet-5-5")
 USD_TO_INR = float(os.environ.get("USD_TO_INR", "88"))
 
+# AI poster backgrounds: "mock" (drawn patterns, no cost), "gemini" or "openai". The app only talks to
+# apps/coach/images.py, so the provider can change without touching anything else. Check model names and
+# prices before launch; IMAGE_COST_INR is the estimate logged per new image (cached ones cost nothing).
+IMAGE_PROVIDER = os.environ.get("IMAGE_PROVIDER", "mock")
+IMAGE_MODEL = os.environ.get("IMAGE_MODEL", "")
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
+OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
+IMAGE_COST_INR = float(os.environ.get("IMAGE_COST_INR", "4"))
+
 # Payments: with no keys, checkout runs in mock mode (no money moves).
 RAZORPAY_KEY_ID = os.environ.get("RAZORPAY_KEY_ID", "")
 RAZORPAY_KEY_SECRET = os.environ.get("RAZORPAY_KEY_SECRET", "")

@@ -1,7 +1,7 @@
 export type Lang = 'en' | 'ta' | 'hi'
 export type Tr = Record<Lang, string>
 export type TrList = Record<Lang, string[]>
-export type Tier = 'free' | 'sprint' | 'growth'
+export type Tier = 'free' | 'sprint' | 'growth' | 'pro'
 export type Arm = 'paywall' | ''
 
 export type AreaKey = 'online_presence' | 'social_media' | 'customer_followup' | 'offers_promotions' | 'repeat_business' | 'ai_usage'
@@ -89,7 +89,9 @@ export interface PathData {
 }
 
 export interface Plan {
-  code: string; tier: Tier; name: Tr; tagline: Tr; features: TrList; badge: Tr | null
+  code: string; tier: Tier | ''; name: Tr; tagline: Tr; features: TrList; badge: Tr | null
+  /** "access" gives a tier; "pack" is a Business Pack; "credits" adds AI backgrounds. */
+  kind: 'access' | 'pack' | 'credits'; images: number; launch_price: boolean
   price_inr: number; compare_at_inr: number | null; duration_days: number; per_day_inr: number; is_default: boolean
   /** "once": one-time (the 7-day challenge); "monthly" / "yearly": renews by itself until cancelled. */
   billing: 'once' | 'monthly' | 'yearly'; per_month_inr: number
@@ -148,3 +150,20 @@ export interface ContentItem {
   id: number; kind: AiKind; label: string; text: string; source: string
   planned_for: string | null; done: boolean; worked?: boolean; created_at: string
 }
+
+/** AI poster backgrounds: monthly allowance (20 Growth, 75 Pro) plus bought credits. */
+export interface ImageQuota { allowance: number; used: number; credits: number; left: number; warn: boolean }
+export interface BackgroundJob { id: number; style: string; status: 'queued' | 'done' | 'failed'; url: string; quota: ImageQuota }
+
+export type PackState = 'included' | 'owned' | 'buy' | 'soon'
+export interface PackTaskRow {
+  id: string; tool: CampaignTool; title: Tr; done?: boolean
+  ai_kind?: AiKind | ''; why?: Tr; topic?: Tr | null; message?: Tr | null; festival?: number
+}
+export interface PackRow {
+  code: string; icon: string; name: Tr; summary: Tr; price_inr: number | null; state: PackState; included_in: Tier | ''; tasks_count: number
+  tasks?: PackTaskRow[]; done_count?: number
+}
+
+export type ServiceKind = 'expert_review' | 'expert_call' | 'expert_setup' | 'difm'
+export interface ServicesData { expert_open: boolean; requests: { id: number; kind: ServiceKind; status: string; created_at: string }[] }

@@ -1,4 +1,6 @@
 """End-to-end API journey: sign up, interview, score, pay, challenge, learn, coach, refund, delete."""
+import tempfile
+
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 
@@ -79,7 +81,7 @@ class JourneyTest(TestCase):
         self.assertEqual(self.client.get("/api/learn/instagram-content").status_code, 402)
 
         plans = self.client.get("/api/plans").json()
-        self.assertEqual([p["code"] for p in plans["plans"]], ["sprint", "growth_monthly", "growth_yearly"])
+        self.assertEqual([p["code"] for p in plans["plans"]], ["sprint", "growth_launch", "pro_monthly"])
         self.assertEqual(plans["mode"], "mock")
         order = self.post("/api/checkout", {"plan": "sprint"}).json()
         r = self.post("/api/checkout/verify", {"order_id": order["order_id"]})
@@ -153,8 +155,8 @@ class JourneyTest(TestCase):
         r = self.client.post("/api/coach/send", {"message": "Hi"}, content_type="application/json")
         self.assertEqual(r.status_code, 402)
         plans = self.client.get("/api/plans").json()
-        self.assertEqual([p["code"] for p in plans["plans"]], ["sprint", "growth_monthly", "growth_yearly"])
-        self.assertEqual(set(plans["tiers"]), {"sprint", "growth"})
+        self.assertEqual([p["code"] for p in plans["plans"]], ["sprint", "growth_launch", "pro_monthly"])
+        self.assertEqual(set(plans["tiers"]), {"sprint", "growth", "pro"})
         self.buy()
         self.assertTrue(self.client.get("/api/me").json()["has_plan"])
         self.assertEqual(self.client.get("/api/learn/make-ai-understand").status_code, 200)
@@ -236,7 +238,7 @@ class JourneyTest(TestCase):
         self.assertFalse(path["weeks"][1]["unlocked"])
         self.assertEqual(self.post("/api/challenge/8/done").status_code, 402)
 
-        self.buy("growth_monthly")
+        self.buy("growth_launch")
         path = self.client.get("/api/path").json()
         self.assertTrue(path["weeks"][1]["unlocked"])
         self.assertEqual(path["current"]["day"], 8)
@@ -264,27 +266,102 @@ class JourneyTest(TestCase):
     def test_growth_subscription_cancel_and_renew(self):
         from apps.billing.models import Subscription
         from apps.billing.views import renew_mock
+        from apps.core.models import SiteConfig
         self.signup(phone="9000000007")
         self.interview()
         self.buy("sprint")
-        # The challenge is a one-time first step.
-        self.assertEqual([p["code"] for p in self.client.get("/api/plans").json()["plans"]], ["growth_monthly", "growth_yearly"])
-        order = self.post("/api/checkout", {"plan": "growth_monthly"}).json()
+        # The challenge is a one-time first step; the launch price replaces Growth's normal monthly price.
+        self.assertEqual([p["code"] for p in self.client.get("/api/plans").json()["plans"]], ["growth_launch", "pro_monthly"])
+        cfg = SiteConfig.get()
+        cfg.launch_offer = False
+        cfg.save()
+        self.assertEqual([p["code"] for p in self.client.get("/api/plans").json()["plans"]], ["growth_monthly", "pro_monthly"])
+        cfg.launch_offer = True
+        cfg.save()
+        order = self.post("/api/checkout", {"plan": "growth_launch"}).json()
         self.assertTrue(order["recurring"])
         self.assertEqual(self.post("/api/checkout/verify", {"order_id": order["order_id"]}).json()["tier"], "growth")
         sub = self.client.get("/api/billing").json()["subscription"]
-        self.assertEqual((sub["code"], sub["status"], sub["cancel_at_period_end"]), ("growth_monthly", "active", False))
-        self.assertEqual(self.client.get("/api/plans").json()["plans"], [])  # nothing more to buy
+        self.assertEqual((sub["code"], sub["status"], sub["cancel_at_period_end"]), ("growth_launch", "active", False))
+        # Yearly plans come after the first success: here, finishing the 7-day challenge.
+        self.assertEqual([p["code"] for p in self.client.get("/api/plans").json()["plans"]], ["pro_monthly"])
+        self.assertIsNone(self.client.get("/api/home").json()["upsell"])
+        for day in range(1, 8):
+            self.do_day(day)
+        self.assertEqual([p["code"] for p in self.client.get("/api/plans").json()["plans"]], ["growth_yearly", "pro_monthly", "pro_yearly"])
+        self.assertEqual(self.client.get("/api/home").json()["upsell"]["code"], "growth_yearly")
         # A renewal continues from the end of the paid period.
         row = Subscription.objects.get()
         first_end = row.current_end
         renew_mock(row)
         row.refresh_from_db()
         self.assertEqual((row.current_end - first_end).days, 30)
-        # Cancelling stops renewal; access stays until the period ends.
+
+        # Switching to Pro starts when the paid Growth period ends; Growth stops renewing.
+        order = self.post("/api/checkout", {"plan": "pro_monthly"}).json()
+        self.assertIsNotNone(order["starts_at"])
+        self.post("/api/checkout/verify", {"order_id": order["order_id"]})
+        bill = self.client.get("/api/billing").json()
+        self.assertEqual((bill["tier"], bill["subscription"]["code"], bill["subscription"]["cancel_at_period_end"]), ("growth", "growth_launch", True))
+        self.assertEqual(bill["scheduled"]["code"], "pro_monthly")
+        self.assertEqual(self.client.get("/api/plans").json()["plans"], [])  # one switch at a time
+        # Cancelling stops renewal (and drops the switch); access stays until the period ends.
         r = self.post("/api/billing/subscription/cancel").json()
         self.assertTrue(r["subscription"]["cancel_at_period_end"])
+        self.assertIsNone(self.client.get("/api/billing").json()["scheduled"])
         self.assertEqual(self.client.get("/api/me").json()["tier"], "growth")
+
+    @override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+    def test_packs_images_and_expert_help(self):
+        self.signup(phone="9000000011")
+        self.interview()
+        self.buy("sprint")
+        packs = {p["code"]: p for p in self.client.get("/api/packs").json()["packs"]}
+        self.assertEqual(packs["pack_google"]["state"], "buy")
+        self.assertEqual(packs["pack_salon"]["state"], "soon")
+        detail = self.client.get("/api/packs/pack_google").json()
+        self.assertNotIn("why", detail["tasks"][0])  # a preview only, until bought
+        self.assertEqual(self.post("/api/packs/pack_google/done", {"task": detail["tasks"][0]["id"]}).status_code, 402)
+        self.buy("pack_google")
+        detail = self.client.get("/api/packs/pack_google").json()
+        self.assertEqual(detail["state"], "owned")
+        detail = self.post("/api/packs/pack_google/done", {"task": detail["tasks"][0]["id"]}).json()
+        self.assertEqual(detail["done_count"], 1)
+        self.assertEqual(self.post("/api/checkout", {"plan": "pack_google"}).json()["error"]["code"], "plan_unavailable")
+        # Image credits and AI backgrounds are for Growth and up.
+        self.assertEqual(self.post("/api/checkout", {"plan": "images_20"}).json()["error"]["code"], "plan_unavailable")
+        self.assertEqual(self.post("/api/ai/backgrounds", {"style": "festive_lights"}).status_code, 402)
+        self.buy("growth_launch")
+        self.assertEqual(self.client.get("/api/packs/pack_festival").json()["state"], "included")
+        q = self.client.get("/api/ai/backgrounds").json()["quota"]
+        self.assertEqual((q["allowance"], q["left"]), (20, 20))
+        job = self.post("/api/ai/backgrounds", {"style": "festive_lights"}).json()
+        self.assertEqual(job["status"], "done")
+        self.assertTrue(job["url"].endswith(".svg"))
+        self.assertEqual(job["quota"]["left"], 19)
+        self.assertEqual(self.post("/api/ai/backgrounds", {"style": "nope"}).json()["error"]["code"], "bad_style")
+        # The 5th request for a style reuses variant 1 at no cost, but still counts.
+        for _ in range(4):
+            job = self.post("/api/ai/backgrounds", {"style": "festive_lights"}).json()
+        from apps.coach.models import ImageJob
+        self.assertTrue(ImageJob.objects.get(pk=job["id"]).cached)
+        for _ in range(11):
+            self.post("/api/ai/backgrounds", {"style": "soft_studio"})
+        q = self.client.get("/api/home").json()["images"]
+        self.assertEqual((q["used"], q["left"], q["warn"]), (16, 4, True))
+        for _ in range(4):
+            self.post("/api/ai/backgrounds", {"style": "soft_studio"})
+        self.assertEqual(self.post("/api/ai/backgrounds", {"style": "soft_studio"}).json()["error"]["code"], "images_used")
+        self.buy("images_20")
+        job = self.post("/api/ai/backgrounds", {"style": "soft_studio"}).json()
+        self.assertEqual((job["quota"]["credits"], job["quota"]["left"]), (19, 19))
+        # Expert help opens after the first success; the Do-it-for-me waitlist is open now.
+        self.assertFalse(self.client.get("/api/services").json()["expert_open"])
+        self.assertEqual(self.post("/api/services", {"kind": "expert_review"}).json()["error"]["code"], "expert_later")
+        r = self.post("/api/services", {"kind": "difm", "note": "Instagram for me"}).json()
+        self.assertEqual([x["kind"] for x in r["requests"]], ["difm"])
+        self.post("/api/services", {"kind": "difm"})
+        self.assertEqual(len(self.client.get("/api/services").json()["requests"]), 1)
 
     def test_campaign_studio_plan_run_and_review(self):
         import base64
@@ -300,7 +377,7 @@ class JourneyTest(TestCase):
         self.buy("sprint")
         self.assertFalse(self.client.get("/api/campaign").json()["available"])
         self.assertEqual(self.post("/api/campaign", {"goal": "orders"}).status_code, 402)
-        self.buy("growth_monthly")
+        self.buy("growth_launch")
         c = self.client.get("/api/campaign").json()
         self.assertTrue(c["available"])
         self.assertIsNone(c["current"])

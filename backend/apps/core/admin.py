@@ -1,7 +1,7 @@
 from django.contrib import admin
 from modeltranslation.admin import TranslationAdmin
 
-from .models import Event, SiteConfig, Story
+from .models import Event, ServiceRequest, SiteConfig, Story
 
 
 @admin.register(SiteConfig)
@@ -32,3 +32,12 @@ class StoryAdmin(TranslationAdmin):
         ("Result (owner stories)", {"fields": ("result_label", "result_before", "result_after", "result_period")}),
         ("Publish", {"fields": ("consent", "published", "order")}),
     )
+
+
+@admin.register(ServiceRequest)
+class ServiceRequestAdmin(admin.ModelAdmin):
+    """Call the owner back, confirm, then take payment. Mark the status as you go."""
+    list_display = ("created_at", "user", "kind", "status", "note")
+    list_filter = ("kind", "status")
+    list_editable = ("status",)
+    search_fields = ("user__phone", "note")

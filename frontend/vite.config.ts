@@ -37,7 +37,7 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/api\//, /^\/admin\//, /^\/static\//],
+          navigateFallbackDenylist: [/^\/api\//, /^\/admin\//, /^\/static\//, /^\/media\//],
           globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
           // PDF export libraries load only when someone downloads a report; don't make every visitor cache them.
           globIgnores: ['**/brand/**', '**/jspdf*.js', '**/html2canvas*.js', '**/purify*.js', '**/index.es-*.js' /* jsPDF's polyfill chunk */],

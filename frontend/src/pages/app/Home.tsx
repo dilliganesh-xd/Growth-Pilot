@@ -11,8 +11,8 @@ import { useT } from '@/i18n'
 import { AI_KIND_META } from '@/lib/icons'
 import type { AiKind } from '@/lib/types'
 import { useHome, type HomeData } from '@/lib/queries'
-import { cn } from '@/lib/utils'
-import { BookOpenText as PBookOpenText, ClipboardText as PClipboardText, Confetti as PConfetti, Megaphone as PMegaphone, Sun as PSun, TrendUp as PTrendUp } from '@phosphor-icons/react'
+import { cn, inr } from '@/lib/utils'
+import { BookOpenText as PBookOpenText, ClipboardText as PClipboardText, Confetti as PConfetti, Megaphone as PMegaphone, PiggyBank as PPiggyBank, Sun as PSun, TrendUp as PTrendUp } from '@phosphor-icons/react'
 
 function greetingKey() {
   const h = new Date().getHours()
@@ -188,6 +188,17 @@ export default function Home() {
           <div className="min-w-0 flex-1">
             <p className="font-bold text-fg">{t('campaign.previewTitle')}</p>
             <p className="text-sm text-muted">{t('campaign.previewBody')}</p>
+          </div>
+          <ChevronRight className="h-5 w-5 text-muted" />
+        </Link>
+      )}
+
+      {data.upsell && (
+        <Link to="/plans" className="flex items-center gap-4 rounded-card border border-success/30 bg-success-soft/50 p-5 hover:border-success/60">
+          <IconTile icon={PPiggyBank} tone="leaf" size="lg" />
+          <div className="min-w-0 flex-1">
+            <p className="font-bold text-fg">{t('home.yearlyTitle', { save: inr(data.upsell.save_inr) })}</p>
+            <p className="text-sm text-muted">{t('home.yearlyBody', { price: inr(data.upsell.price_inr), month: inr(data.upsell.per_month_inr) })}</p>
           </div>
           <ChevronRight className="h-5 w-5 text-muted" />
         </Link>

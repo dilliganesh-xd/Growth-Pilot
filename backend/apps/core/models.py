@@ -10,6 +10,9 @@ class SiteConfig(models.Model):
     refund_window_days = models.PositiveSmallIntegerField(default=7)
     support_whatsapp = models.CharField(max_length=20, blank=True, help_text="Support number shown in the app, e.g. 919876543210")
     support_email = models.EmailField(blank=True)
+    launch_offer = models.BooleanField(default=True, help_text="Early users get the launch price (e.g. Growth at Rs 499/month) "
+                                                              "for as long as they stay subscribed")
+    launch_offer_ends = models.DateField(null=True, blank=True, help_text="Optional last day of the launch offer")
 
     class Meta:
         verbose_name = "Site settings"
@@ -76,3 +79,23 @@ class Story(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.get_kind_display()})"
+
+
+class ServiceRequest(models.Model):
+    """Expert help and Do-it-for-me: the team calls the owner back to confirm, then takes payment."""
+
+    KIND_CHOICES = [("expert_review", "Expert review of my campaign"), ("expert_call", "1-hour call with an expert"),
+                    ("expert_setup", "Expert sets up my profiles"), ("difm", "Do-it-for-me waitlist")]
+    STATUS_CHOICES = [("new", "New"), ("contacted", "Contacted"), ("booked", "Booked"), ("done", "Done"), ("closed", "Closed")]
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="service_requests")
+    kind = models.CharField(max_length=20, choices=KIND_CHOICES)
+    note = models.CharField(max_length=500, blank=True)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="new", db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.get_kind_display()} ({self.status})"

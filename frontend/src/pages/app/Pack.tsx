@@ -4,6 +4,8 @@ import { Check, Download, ImagePlus, Loader2, Share2, Sparkles, X } from 'lucide
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
+import { BackgroundPicker } from '@/components/background-picker'
+import { backTo, tickTask } from '@/components/campaign'
 import { DraftCard, useErrorText, useWriteLang, WriteIn } from '@/components/generator'
 import { ErrorState, PageHeader } from '@/components/layout'
 import { Button, ButtonLink } from '@/components/ui/button'
@@ -23,7 +25,7 @@ export default function Pack() {
   const errText = useErrorText()
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const task = params.get('task')
+  const back = backTo(params)
   const { data: camp, isLoading, isError, refetch } = useCampaign()
   const { data: biz } = useBusiness()
   const products = useProductChoices()
@@ -33,6 +35,7 @@ export default function Pack() {
   const [offer, setOffer] = useState('')
   const [items, setItems] = useState<GenItem[] | null>(null)
   const [photo, setPhoto] = useState<HTMLImageElement | null>(null)
+  const [bg, setBg] = useState<HTMLImageElement | null>(null)
   const [theme, setTheme] = useState<PosterTheme>('rose')
   const [poster, setPoster] = useState<Blob | null>(null)
   const [posterUrl, setPosterUrl] = useState('')
@@ -64,7 +67,7 @@ export default function Pack() {
     let alive = true
     renderPoster({
       layout: 'offer', theme, headline: tw('pack.posterHeadline', { f: festival.name[writeLang] || festival.name.en }) as string,
-      product: product.trim(), offer: offer.trim(), cta: tw('pack.posterCta') as string, shop: biz?.fields.shop_name ?? '', photo,
+      product: product.trim(), offer: offer.trim(), cta: tw('pack.posterCta') as string, shop: biz?.fields.shop_name ?? '', photo, background: bg,
     }).then((b) => {
       if (!alive) return
       setPoster(b)
@@ -77,16 +80,16 @@ export default function Pack() {
       alive = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, theme, photo])
+  }, [items, theme, photo, bg])
 
   const save = useMutation({
     mutationFn: async () => {
       await api.post('content', { kind: 'offer', source: 'pack', items: items!.map((i) => ({ label: i.label, text: i.text })) })
-      if (task) await api.post('campaign/done', { key: task, done: true }).catch(() => undefined)
+      await tickTask(params)
     },
     onSuccess: () => {
       setSaved(true)
-      toast.success(task ? t('posters.savedTask') : t('posters.saved'))
+      toast.success(back ? t('posters.savedTask') : t('posters.saved'))
       ;['content', 'campaign', 'home'].forEach((k) => queryClient.invalidateQueries({ queryKey: [k] }))
     },
     onError: (e) => toast.error(errText(e)),
@@ -142,6 +145,7 @@ export default function Pack() {
             <div className="mx-auto max-w-[320px] overflow-hidden rounded-2xl border border-line">
               {posterUrl ? <img src={posterUrl} alt={t('pack.poster')} className="aspect-[4/5] w-full object-cover" /> : <Skeleton className="aspect-[4/5]" />}
             </div>
+            <BackgroundPicker onChange={setBg} />
             <div className="flex flex-wrap items-center justify-center gap-2">
               {(Object.keys(THEMES) as PosterTheme[]).map((k) => (
                 <button key={k} type="button" aria-label={t(`posters.themes.${k}`)} aria-pressed={theme === k} onClick={() => setTheme(k)}
@@ -165,12 +169,12 @@ export default function Pack() {
 
           <Card className="space-y-3 p-5">
             <Button size="lg" block variant={saved ? 'soft' : 'primary'} disabled={saved || save.isPending} onClick={() => save.mutate()}>
-              {saved ? <><Check className="h-5 w-5" /> {t('posters.savedShort')}</> : t(task ? 'posters.saveTask' : 'posters.save')}
+              {saved ? <><Check className="h-5 w-5" /> {t('posters.savedShort')}</> : t(back ? 'posters.saveTask' : 'posters.save')}
             </Button>
             <div className="flex flex-wrap gap-2">
               <Button variant="ghost" size="sm" onClick={async () => { await copyText(items.map((i) => `${i.label}\n${i.text}`).join('\n\n')); toast.success(t('common.copied')) }}>{t('pack.copyAll')}</Button>
               <Button variant="ghost" size="sm" onClick={() => setItems(null)}>{t('posters.change')}</Button>
-              {task && saved && <Button variant="ghost" size="sm" onClick={() => navigate('/app/campaign')}>{t('campaign.back')}</Button>}
+              {back && saved && <Button variant="ghost" size="sm" onClick={() => navigate(back)}>{t(params.get('pack') ? 'packs.back' : 'campaign.back')}</Button>}
             </div>
             <p className="text-xs text-muted">{t('posters.checkNote')}</p>
           </Card>

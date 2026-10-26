@@ -7,6 +7,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
+from .api import AppError
 from .metrics import build_metrics
 from apps.core.i18n import tr
 
@@ -66,4 +67,33 @@ def stories(request):
     return Response({
         "founder": _story_row(founder) if founder else None,
         "stories": [_story_row(s) for s in shown.filter(kind="owner")[:6]],
+    })
+
+
+# --- Expert help and Do-it-for-me ---------------------------------------------------
+
+@api_view(["GET", "POST"])
+def services(request):
+    """Expert help opens after the owner's first success; the Do-it-for-me waitlist is open to every paid owner.
+    No payment here: the team calls back to confirm and then takes payment."""
+    from apps.billing.views import first_success
+    from apps.growth.views import require_plan
+    from .models import ServiceRequest
+    user = request.user
+    require_plan(user)
+    expert_open = first_success(user)
+    if request.method == "POST":
+        kind = request.data.get("kind")
+        if kind not in dict(ServiceRequest.KIND_CHOICES):
+            raise AppError("bad_kind", "Please pick what you need.")
+        if kind != "difm" and not expert_open:
+            raise AppError("expert_later", "Expert help opens after your first week of results.", status_code=409)
+        req = user.service_requests.filter(kind=kind, status__in=["new", "contacted"]).first()
+        if req is None:
+            req = ServiceRequest.objects.create(user=user, kind=kind, note=(request.data.get("note") or "").strip()[:500])
+            track("service_requested", user, kind=kind)
+    return Response({
+        "expert_open": expert_open,
+        "requests": [{"id": r.pk, "kind": r.kind, "status": r.status, "created_at": r.created_at}
+                     for r in user.service_requests.all()[:20]],
     })

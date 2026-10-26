@@ -1,7 +1,7 @@
 from django.contrib import admin
 from modeltranslation.admin import TranslationAdmin, TranslationStackedInline, TranslationTabularInline
 
-from .models import Campaign, ChallengeDay, ContentItem, Festival, Lesson, LessonExample, LessonProgress, QuizItem, Week, WeekAction, WeekResult
+from .models import Campaign, ChallengeDay, ContentItem, Pack, PackOwnership, PackTask, Festival, Lesson, LessonExample, LessonProgress, QuizItem, Week, WeekAction, WeekResult
 
 
 @admin.register(Week)
@@ -80,4 +80,23 @@ class WeekResultAdmin(admin.ModelAdmin):
 class CampaignAdmin(admin.ModelAdmin):
     list_display = ("user", "start", "goal", "festival", "orders_inr", "reviewed_at")
     list_filter = ("goal",)
+    search_fields = ("user__phone",)
+
+
+class PackTaskInline(TranslationStackedInline):
+    model = PackTask
+    extra = 0
+
+
+@admin.register(Pack)
+class PackAdmin(TranslationAdmin):
+    list_display = ("order", "name", "code", "included_in", "festivals", "coming_soon", "active")
+    list_display_links = ("name",)
+    list_editable = ("coming_soon", "active")
+    inlines = [PackTaskInline]
+
+
+@admin.register(PackOwnership)
+class PackOwnershipAdmin(admin.ModelAdmin):
+    list_display = ("user", "pack", "order", "created_at")
     search_fields = ("user__phone",)

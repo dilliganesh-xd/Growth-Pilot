@@ -11,7 +11,10 @@ import { useCampaign, useQuota, useResults } from '@/lib/queries'
 import type { AiKind } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { ToolsList } from '../Results'
-import { CalendarStar as PCalendarStar, ChartLineUp as PChartLineUp, ClipboardText as PClipboardText, FrameCorners as PFrameCorners, Megaphone as PMegaphone } from '@phosphor-icons/react'
+import {
+  CalendarStar as PCalendarStar, ChalkboardTeacher as PChalkboardTeacher, ChartLineUp as PChartLineUp, ClipboardText as PClipboardText,
+  FrameCorners as PFrameCorners, Megaphone as PMegaphone, Package as PPackage,
+} from '@phosphor-icons/react'
 import type { AppIcon } from '@/components/ui/primitives'
 
 const KINDS: { kind: AiKind; optional?: boolean }[] = [
@@ -41,6 +44,8 @@ export default function Studio() {
     { to: '/app/studio/posters', key: 'posters', icon: PFrameCorners, color: 'var(--pink)' },
     ...(festival && festival.days >= 0 ? [{ to: `/app/studio/pack?festival=${festival.id}`, key: 'pack', icon: PCalendarStar, color: 'var(--a-offers)', params: { f: festival.name[lang] || festival.name.en } }] : []),
     { to: '/app/month', key: 'month', icon: PChartLineUp, color: 'var(--accent)' },
+    { to: '/app/packs', key: 'packs', icon: PPackage, color: 'var(--a-offers)' },
+    { to: '/app/help', key: 'help', icon: PChalkboardTeacher, color: 'var(--a-repeat)' },
   ]
 
   return (
@@ -53,7 +58,7 @@ export default function Studio() {
 
       <section>
         <h2 className="mb-3 font-bold">{t('studio.campaignTitle')}</h2>
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
           {tiles.map((x) => (
             <Link key={x.key} to={x.to} className="group">
               <Card className="h-full p-4 transition-[box-shadow,border-color] group-hover:border-primary/30 group-hover:shadow-pop">

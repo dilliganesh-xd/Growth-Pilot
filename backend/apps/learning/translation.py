@@ -1,6 +1,6 @@
 from modeltranslation.translator import TranslationOptions, register
 
-from .models import ChallengeDay, Festival, Lesson, LessonExample, QuizItem, Week, WeekAction
+from .models import ChallengeDay, Festival, Lesson, LessonExample, Pack, PackTask, QuizItem, Week, WeekAction
 
 
 @register(Week)
@@ -37,3 +37,13 @@ class WeekActionTR(TranslationOptions):
 @register(Festival)
 class FestivalTR(TranslationOptions):
     fields = ("name", "offer_topic")
+
+
+@register(Pack)
+class PackTR(TranslationOptions):
+    fields = ("name", "summary")
+
+
+@register(PackTask)
+class PackTaskTR(TranslationOptions):
+    fields = ("title", "why", "topic", "message")
