@@ -29,7 +29,7 @@ function cssVar(name: string, fallback: string) {
 }
 
 /** Draws the image to fill the box, cropping the overflow (like CSS object-fit: cover). */
-function drawCover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number, r = 0) {
+export function drawCover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number, r = 0) {
   const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight)
   const sw = w / scale
   const sh = h / scale
@@ -46,7 +46,7 @@ function drawCover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: numb
 }
 
 /** Splits text into at most `max` lines that fit `width`; the last line ends with … if cut. */
-function wrap(ctx: CanvasRenderingContext2D, text: string, width: number, max: number) {
+export function wrap(ctx: CanvasRenderingContext2D, text: string, width: number, max: number) {
   const words = text.trim().split(/\s+/)
   const lines: string[] = []
   let line = ''

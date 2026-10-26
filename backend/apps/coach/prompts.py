@@ -70,3 +70,37 @@ Current memory:
 
 Recent conversation:
 {conversation}"""
+
+# --- Campaign Studio: posters and festival packs ------------------------------------
+# The AI writes the words only. Our renderer draws them in proper Tamil / Hindi / English fonts,
+# and offers, prices and dates come only from what the owner typed.
+
+POSTERS_TASK = """Write the words for 3 posters about: {product}.
+Poster 1 is "New arrival" (shows the product), poster 2 is "Style tip" (a useful tip, ends with "save this post"), poster 3 is "Offer".
+The owner's offer for poster 3 is: {offer}. Use it exactly as written. Never add a price, discount, date, phone number or claim the owner did not give.
+For each poster: "headline" (at most 4 words, big text on the poster), "cta" (at most 4 words, for example "Message us to order"), "caption" (1 to 3 short sentences for Instagram or WhatsApp, at most 2 hashtags).
+Return only JSON matching the schema."""
+
+POSTERS_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "posters": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"headline": {"type": "string"}, "cta": {"type": "string"}, "caption": {"type": "string"}},
+                "required": ["headline", "cta", "caption"],
+                "additionalProperties": False,
+            },
+        }
+    },
+    "required": ["posters"],
+    "additionalProperties": False,
+}
+
+PACK_TASK = """Write a {festival} campaign pack for this business. The festival is on {date}. Goal: {goal}.
+The owner's offer is: {offer}. Use it exactly as written; never add a price, discount, date or phone number they did not give.
+Items, in this order: 'Countdown post' (an Instagram post a week before), 'Offer post' (the offer, with a call to message on WhatsApp),
+'Style post' (a festive styling tip for their products), 'Thank-you post' (after the festival), 'WhatsApp broadcast' (the offer as a short broadcast to customers),
+'Greeting' (a warm festival greeting to send customers on the day, no selling). Set "photo" to one short line on what photo to take for the 4 posts, empty for the others.
+Return only JSON matching the schema."""

@@ -16,11 +16,43 @@ import { api } from '@/lib/api'
 import { useBilling, useBusiness, useMe } from '@/lib/queries'
 import { cn } from '@/lib/utils'
 import {
-  Brain as PBrain, ClipboardText as PClipboardText, CreditCard as PCreditCard, Envelope as PEnvelope,
-  FileText as PFileText, Globe as PGlobe, SignOut as PSignOut, WhatsappLogo as PWhatsappLogo,
+  Brain as PBrain, ChartLineUp as PChartLineUp, ClipboardText as PClipboardText, CreditCard as PCreditCard, Envelope as PEnvelope,
+  FileText as PFileText, Globe as PGlobe, Stairs as PStairs, SignOut as PSignOut, WhatsappLogo as PWhatsappLogo,
 } from '@phosphor-icons/react'
 
 const FIELDS = ['shop_name', 'city', 'products', 'customers', 'price_range', 'best_sellers', 'slow_movers', 'channels', 'posting_frequency', 'brand_voice', 'goal', 'notes'] as const
+
+/** Beginner: short lessons come first. Intermediate: lessons are optional, campaigns come first. */
+function LevelCard() {
+  const { t } = useT()
+  const qc = useQueryClient()
+  const errText = useErrorText()
+  const { data } = useBusiness()
+  const save = useMutation({
+    mutationFn: (level: string) => api.patch('business', { level }),
+    onSuccess: () => ['business', 'home', 'path', 'campaign'].forEach((k) => qc.invalidateQueries({ queryKey: [k] })),
+    onError: (e) => toast.error(errText(e)),
+  })
+  if (!data) return null
+  return (
+    <Card className="p-5 sm:p-6">
+      <h2 className="flex items-center gap-3 font-bold"><IconTile icon={PStairs} tone="leaf" size="sm" />{t('level.title')}</h2>
+      <p className="mt-1 text-sm text-muted">{t(data.level_choice ? 'level.chosen' : 'level.auto')}</p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={t('level.title')}>
+        {(['beginner', 'intermediate'] as const).map((l) => (
+          <button key={l} type="button" role="radio" aria-checked={data.level === l} disabled={save.isPending} onClick={() => save.mutate(l)}
+            className={cn('rounded-2xl border-2 p-3.5 text-left', data.level === l ? 'border-primary bg-primary-soft' : 'border-line hover:bg-surface-2')}>
+            <span className={cn('block font-bold', data.level === l ? 'text-primary' : 'text-fg')}>{t(`level.${l}.t`)}</span>
+            <span className="block text-sm text-muted">{t(`level.${l}.d`)}</span>
+          </button>
+        ))}
+      </div>
+      {data.level_choice && (
+        <button type="button" className="mt-2 text-sm font-semibold text-primary hover:underline" onClick={() => save.mutate('')}>{t('level.useScore')}</button>
+      )}
+    </Card>
+  )
+}
 
 function MemoryCard() {
   const { t, pick } = useT()
@@ -260,6 +292,7 @@ export default function MyBusiness() {
         </Card>
       )}
 
+      <LevelCard />
       <MemoryCard />
       <PlanCard />
 
@@ -280,6 +313,11 @@ export default function MyBusiness() {
             ))}
           </div>
         </div>
+        {me?.tier === 'growth' && (
+          <Link to="/app/month" className="flex min-h-14 items-center gap-3 px-5 py-3 hover:bg-surface-2">
+            <IconTile icon={PChartLineUp} tone="accent" size="sm" /><span className="flex-1 font-semibold text-fg">{t('month.title')}</span><ChevronRight className="h-5 w-5 text-muted" />
+          </Link>
+        )}
         <Link to="/app/content" className="flex min-h-14 items-center gap-3 px-5 py-3 hover:bg-surface-2">
           <IconTile icon={PClipboardText} tone="brand" size="sm" /><span className="flex-1 font-semibold text-fg">{t('me.contentLink')}</span><ChevronRight className="h-5 w-5 text-muted" />
         </Link>

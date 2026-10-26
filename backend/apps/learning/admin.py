@@ -1,7 +1,7 @@
 from django.contrib import admin
 from modeltranslation.admin import TranslationAdmin, TranslationStackedInline, TranslationTabularInline
 
-from .models import ChallengeDay, ContentItem, Festival, Lesson, LessonExample, LessonProgress, QuizItem, Week, WeekAction, WeekResult
+from .models import Campaign, ChallengeDay, ContentItem, Festival, Lesson, LessonExample, LessonProgress, QuizItem, Week, WeekAction, WeekResult
 
 
 @admin.register(Week)
@@ -58,7 +58,7 @@ class ContentItemAdmin(admin.ModelAdmin):
 
 @admin.register(WeekAction)
 class WeekActionAdmin(TranslationAdmin):
-    list_display = ("order", "title", "area", "ai_kind", "active")
+    list_display = ("order", "title", "area", "ai_kind", "tool", "active")
     list_display_links = ("title",)
     list_editable = ("active",)
     list_filter = ("area", "active")
@@ -73,4 +73,11 @@ class FestivalAdmin(TranslationAdmin):
 @admin.register(WeekResult)
 class WeekResultAdmin(admin.ModelAdmin):
     list_display = ("user", "week_start", "enquiries", "sales", "repeat_customers")
+    search_fields = ("user__phone",)
+
+
+@admin.register(Campaign)
+class CampaignAdmin(admin.ModelAdmin):
+    list_display = ("user", "start", "goal", "festival", "orders_inr", "reviewed_at")
+    list_filter = ("goal",)
     search_fields = ("user__phone",)

@@ -30,7 +30,7 @@ function DayRow({ d }: { d: PathDay }) {
         {d.lesson && (
           <p className={cn('mt-1 inline-flex items-center gap-1.5 text-[13px] font-semibold', d.lesson.completed ? 'text-success' : 'text-primary')}>
             <PBookOpenText weight="fill" className="h-4 w-4" />
-            {t('path.lessonFirst', { title: pick(d.lesson.title) })}
+            {t(d.lesson.optional && !d.lesson.completed ? 'path.lessonOptional' : 'path.lessonFirst', { title: pick(d.lesson.title) })}
           </p>
         )}
       </div>

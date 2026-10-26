@@ -31,7 +31,7 @@ class ChallengeDayTR(TranslationOptions):
 
 @register(WeekAction)
 class WeekActionTR(TranslationOptions):
-    fields = ("title", "why")
+    fields = ("title", "why", "topic", "message")
 
 
 @register(Festival)

@@ -59,6 +59,7 @@ export interface Results {
     posting_frequency: string; goal: string; strength: AreaKey | null; weakness: AreaKey | null; opportunity: Tr | null
   }
   score: Score
+  level: Level
   focus: FocusItem[]
   avoid_ads: boolean
   tools: ToolItem[]
@@ -73,7 +74,8 @@ export interface Results {
 
 export type DayStatus = 'done' | 'open' | 'tomorrow' | 'locked'
 /** The short lesson done first on a day of the path. */
-export interface DayLesson { slug: string; title: Tr; minutes: number; completed: boolean }
+/** `optional`: intermediate owners may skip the lesson and go straight to the task. */
+export interface DayLesson { slug: string; title: Tr; minutes: number; completed: boolean; optional?: boolean }
 export interface PathDay {
   day: number; week: number; title: Tr; minutes: number; status: DayStatus; lesson: DayLesson | null
   /** Locked because the owner's plan doesn't include this week. */
@@ -83,7 +85,7 @@ export interface PathWeek { number: number; title: Tr; goal: Tr; unlocked: boole
 /** One step a day for 4 weeks: each day is its lesson (if any), then its task. */
 export interface PathData {
   started: boolean; done_count: number; total: number; current: PathDay | null
-  week1_done: boolean; growth: boolean; weeks: PathWeek[]
+  week1_done: boolean; all_done?: boolean; growth: boolean; weeks: PathWeek[]
 }
 
 export interface Plan {
@@ -93,14 +95,48 @@ export interface Plan {
   billing: 'once' | 'monthly' | 'yearly'; per_month_inr: number
 }
 
-/** Run: one step of this week's plan (after the 4-week path). */
-export interface WeekItem { key: string; area: AreaKey; ai_kind: AiKind | ''; title: Tr; why: Tr; topic: Tr | null; done: boolean }
-/** Improve: the owner's own numbers for the last 7 days. */
+/** Improve: the owner's own numbers for one week, from the check-in. */
 export interface WeekNumbers { enquiries: number | null; sales: number | null; repeat_customers: number | null }
-export interface WeekData {
-  available: boolean; reason: 'plan' | 'path' | null; week_start: string; week_end?: string
-  items: WeekItem[]; done_count: number; total: number; numbers: WeekNumbers | null; last_numbers: WeekNumbers | null
+
+export type Level = 'beginner' | 'intermediate'
+export type CampaignGoal = 'orders' | 'walkins' | 'slow_stock'
+/** posters / pack open their own screen; message is a fixed text to copy; numbers and review link to Improve. */
+export type CampaignTool = '' | 'posters' | 'pack' | 'message' | 'numbers' | 'review'
+export interface CampaignItem {
+  key: string; action: string; tool: CampaignTool; ai_kind: AiKind | ''; title: Tr; why: Tr
+  topic: Tr | null; message: Tr | null; done: boolean; festival?: number
 }
+export interface FestivalInfo { id: number; name: Tr; date: string; days: number; topic?: Tr }
+export interface CampaignRow {
+  id: number; goal: CampaignGoal; start: string; end: string
+  /** 1-4 while it runs, 0 before it starts. */
+  week_now: number
+  festival: FestivalInfo | null
+  weeks: { number: number; start: string; end: string; items: CampaignItem[] }[]
+  done_count: number; total: number; reviewed: boolean
+}
+export interface CampaignData {
+  available: boolean; level: Level; festival: FestivalInfo | null
+  current: CampaignRow | null; next: CampaignRow | null
+  last: { id: number; goal: CampaignGoal; start: string; end: string; reviewed: boolean } | null
+}
+export type Insight =
+  | { key: 'worked'; kind: AiKind; label: string; n: number }
+  | { key: 'follow_up'; asked: number; bought: number }
+  | { key: 'enquiries_up'; from: number; to: number }
+  | { key: 'add_numbers' | 'be_seen' | 'keep_going' }
+export interface ReviewData {
+  campaign: Pick<CampaignRow, 'id' | 'goal' | 'start' | 'end' | 'week_now' | 'done_count' | 'total' | 'reviewed' | 'festival'>
+  weeks: { number: number; start: string; numbers: WeekNumbers | null }[]
+  totals: { enquiries: number; sales: number; repeat_customers: number } | null
+  prev_totals: { enquiries: number; sales: number; repeat_customers: number } | null
+  orders_inr: number | null; prev_orders_inr: number | null
+  score: { now: number; before: number } | null
+  posts: { id: number; kind: AiKind; label: string; text: string; worked: boolean; done: boolean }[]
+  insight: Insight
+  next: CampaignRow | null
+}
+export interface PosterWords { headline: string; cta: string; caption: string }
 
 /** `photo`: for posts, captions and offers, what photo to take. */
 export interface GenItem { label: string; text: string; photo?: string }
@@ -110,5 +146,5 @@ export type AiKind = 'posts' | 'caption' | 'offer' | 'followup' | 'replies' | 'r
 
 export interface ContentItem {
   id: number; kind: AiKind; label: string; text: string; source: string
-  planned_for: string | null; done: boolean; created_at: string
+  planned_for: string | null; done: boolean; worked?: boolean; created_at: string
 }

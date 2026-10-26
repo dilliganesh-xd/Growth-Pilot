@@ -188,3 +188,72 @@ def coach_reply(user, message, language):
     key = "ads" if asks_ads else "default"
     text = COACH[key].get(language) or COACH[key]["en"]
     return "(Demo reply) " + text.format(name=user.first_name or "")
+
+
+# --- Campaign Studio -----------------------------------------------------------------
+
+def _from_profile(product, user):
+    """A product picked from the owner's own answers is a label ("Sarees"), so it reads better lower-case."""
+    biz = getattr(user, "business", None)
+    names = f"{biz.products},{biz.best_sellers},{biz.slow_movers}" if biz else ""
+    return product.strip().lower() in {n.strip().lower() for n in names.split(",") if n.strip()}
+
+
+# Poster words: (headline, cta, caption). {p} is the product, {o} the owner's own offer text.
+POSTERS = {
+    "en": [("New arrival", "Message us to order", "New arrival: {p} ✨ Soft, comfortable and made for everyday wear. Message us to order."),
+           ("3 ways to style", "Save this post", "3 ways to style your {p}: with jhumkas for office, with a dupatta for festivals, with flats for weekends. Save this post!"),
+           ("Limited pieces", "WhatsApp us today", "Limited pieces this week: {p}. {o}. Message us on WhatsApp today and we will keep yours.")],
+    "ta": [("புதிய வரவு", "ஆர்டருக்கு message செய்யுங்கள்", "புதிய வரவு: {p} ✨ மென்மையானது, தினமும் அணிய ஏற்றது. ஆர்டர் செய்ய message செய்யுங்கள்."),
+           ("3 விதமாக அணியலாம்", "இந்த post-ஐ save செய்யுங்கள்", "உங்கள் {p}-ஐ 3 விதமாக அணியலாம்: office-க்கு jhumka-வுடன், விழாவுக்கு dupatta-வுடன், வார இறுதிக்கு flats-உடன். Save செய்யுங்கள்!"),
+           ("குறைந்த அளவே", "இன்றே WhatsApp செய்யுங்கள்", "இந்த வாரம் குறைந்த அளவே: {p}. {o}. இன்றே WhatsApp-ல் message செய்யுங்கள், உங்களுக்கு எடுத்து வைக்கிறோம்.")],
+    "hi": [("नया आगमन", "ऑर्डर के लिए message करें", "नया आगमन: {p} ✨ मुलायम, आरामदायक और रोज़ पहनने के लिए। ऑर्डर के लिए message करें।"),
+           ("पहनने के 3 तरीके", "इस post को save करें", "अपने {p} को 3 तरह से पहनें: office के लिए झुमकों के साथ, त्योहार के लिए दुपट्टे के साथ, weekend के लिए flats के साथ। Save करें!"),
+           ("सीमित पीस", "आज ही WhatsApp करें", "इस हफ्ते सीमित पीस: {p}. {o}. आज ही WhatsApp पर message करें, हम आपके लिए रख लेंगे।")],
+}
+NO_OFFER = {"en": "Few pieces left", "ta": "சில பீஸ்கள் மட்டுமே", "hi": "कुछ ही पीस बचे हैं"}
+
+
+def posters(product, offer, language, user):
+    p = _product(product, user)
+    o = offer or NO_OFFER.get(language, NO_OFFER["en"])
+    rows = POSTERS.get(language) or POSTERS["en"]
+    typed = product and not _from_profile(product, user)
+    fill = (lambda t: t.replace("{p}", p).replace("{o}", o)) if typed else (lambda t: _fill(t, p).replace("{o}", o))
+    return [{"headline": h, "cta": c, "caption": fill(cap)} for h, c, cap in rows]
+
+
+# Festival pack: (label, text, photo). {f} festival, {p} product, {o} the owner's offer.
+PACK = {
+    "en": [("Countdown post", "{f} is one week away ✨ Our new {p} is here for your celebrations. Message us to see the full collection.", "Your {p} laid out with diyas or flowers, in warm light."),
+           ("Offer post", "{f} offer on {p}: {o} 🎉 Message us on WhatsApp to book yours before the festival.", "The {p} with a small card showing the offer."),
+           ("Style post", "How to style your {p} for {f}: add bright bangles, a simple bun with flowers, and gold jhumkas. Save this for the festival!", "The {p} worn with festive jewellery, in daylight."),
+           ("Thank-you post", "Thank you for celebrating {f} with us 🙏 Your love made this season special. New stock coming soon!", "Your shop or counter with festive lights."),
+           ("WhatsApp broadcast", "Hello! Our {f} offer is here: {o} on {p} 🎉 Reply 'YES' and we will send you photos. Book before the festival!", ""),
+           ("Greeting", "Wishing you and your family a very happy {f} ✨ May this festival bring light, joy and good health to your home. With love, from all of us.", "")],
+    "ta": [("Countdown post", "{f}-க்கு இன்னும் ஒரு வாரம் ✨ உங்கள் கொண்டாட்டத்துக்கு எங்கள் புதிய {p} வந்துவிட்டது. முழு collection பார்க்க message செய்யுங்கள்.", "விளக்குகள் அல்லது பூக்களுடன் {p}, இதமான வெளிச்சத்தில்."),
+           ("Offer post", "{f} offer: {p} - {o} 🎉 விழாவுக்கு முன் WhatsApp-ல் message செய்து உங்களுக்கானதை book செய்யுங்கள்.", "Offer எழுதிய சிறிய card-உடன் {p}."),
+           ("Style post", "{f}-க்கு உங்கள் {p}-ஐ இப்படி அணியுங்கள்: பளிச்சென்ற வளையல்கள், பூவுடன் கொண்டை, தங்க jhumka. விழாவுக்காக save செய்யுங்கள்!", "விழா நகைகளுடன் அணிந்த {p}, பகல் வெளிச்சத்தில்."),
+           ("Thank-you post", "எங்களுடன் {f} கொண்டாடியதற்கு நன்றி 🙏 உங்கள் அன்பு இந்தப் பருவத்தை சிறப்பாக்கியது. புதிய stock விரைவில்!", "விழா விளக்குகளுடன் உங்கள் கடை."),
+           ("WhatsApp broadcast", "வணக்கம்! எங்கள் {f} offer: {p} - {o} 🎉 'YES' என reply செய்யுங்கள், photos அனுப்புகிறோம். விழாவுக்கு முன் book செய்யுங்கள்!", ""),
+           ("Greeting", "உங்களுக்கும் உங்கள் குடும்பத்துக்கும் இனிய {f} வாழ்த்துகள் ✨ இந்த விழா உங்கள் வீட்டுக்கு ஒளியும் மகிழ்ச்சியும் ஆரோக்கியமும் தரட்டும். அன்புடன், நாங்கள் அனைவரும்.", "")],
+    "hi": [("Countdown post", "{f} में बस एक हफ्ता ✨ आपके जश्न के लिए हमारा नया {p} आ गया है। पूरा collection देखने के लिए message करें।", "दीयों या फूलों के साथ {p}, गर्म रोशनी में।"),
+           ("Offer post", "{f} offer: {p} पर {o} 🎉 त्योहार से पहले WhatsApp पर message करके अपना book करें।", "Offer लिखे छोटे card के साथ {p}।"),
+           ("Style post", "{f} के लिए अपना {p} ऐसे पहनें: चमकीली चूड़ियाँ, फूलों वाला जूड़ा और सोने के झुमके। त्योहार के लिए save करें!", "त्योहार के गहनों के साथ पहना {p}, दिन की रोशनी में।"),
+           ("Thank-you post", "हमारे साथ {f} मनाने के लिए धन्यवाद 🙏 आपके प्यार ने यह मौसम ख़ास बना दिया। नया stock जल्द आ रहा है!", "त्योहार की रोशनी के साथ आपकी दुकान।"),
+           ("WhatsApp broadcast", "नमस्ते! हमारा {f} offer आ गया: {p} पर {o} 🎉 'YES' reply करें, हम photos भेज देंगे। त्योहार से पहले book करें!", ""),
+           ("Greeting", "आपको और आपके परिवार को {f} की हार्दिक शुभकामनाएँ ✨ यह त्योहार आपके घर में रोशनी, खुशी और अच्छी सेहत लाए। प्यार सहित, हम सब की ओर से।", "")],
+}
+PACK_NO_OFFER = {"en": "a special festival price", "ta": "சிறப்பு விழா விலை", "hi": "ख़ास त्योहार दाम"}
+
+
+def pack(festival, product, offer, language, user):
+    p = _product(product, user)
+    o = offer or PACK_NO_OFFER.get(language, PACK_NO_OFFER["en"])
+    rows = PACK.get(language) or PACK["en"]
+    typed = product and not _from_profile(product, user)
+
+    def fill(t):
+        t = t.replace("{p}", p) if typed else _fill(t, p)
+        return t.replace("{f}", festival).replace("{o}", o)
+    return [{"label": label, "text": fill(text), "photo": fill(photo)} for label, text, photo in rows]

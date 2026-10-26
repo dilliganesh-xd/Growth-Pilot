@@ -79,6 +79,9 @@ class Business(models.Model):
     slow_movers = models.CharField(max_length=200, blank=True)
     brand_voice = models.CharField(max_length=200, blank=True)
     goal = models.CharField(max_length=200, blank=True)
+    LEVELS = [("", "Decide from the Growth Score"), ("beginner", "Beginner"), ("intermediate", "Intermediate")]
+    level = models.CharField(max_length=12, choices=LEVELS, blank=True,
+                             help_text="Beginners learn first; intermediate owners can skip lessons and go straight to campaigns")
     shop_name = models.CharField(max_length=120, blank=True)
     notes = models.TextField(blank=True, help_text="What the owner told the coach in their own words")
     memory_summary = models.TextField(blank=True, help_text="Short summary the coach keeps up to date")

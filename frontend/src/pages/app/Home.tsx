@@ -5,13 +5,14 @@ import { Link } from 'react-router-dom'
 import { ErrorState } from '@/components/layout'
 import { ScoreRing, Sparkline } from '@/components/score'
 import { ButtonLink } from '@/components/ui/button'
-import { AccentText, Badge, Card, Skeleton, IconTile, type AppIcon } from '@/components/ui/primitives'
+import { AccentText, Badge, Card, Progress, Skeleton, IconTile, type AppIcon } from '@/components/ui/primitives'
+import { FestivalAlert } from '@/components/campaign'
 import { useT } from '@/i18n'
 import { AI_KIND_META } from '@/lib/icons'
 import type { AiKind } from '@/lib/types'
 import { useHome, type HomeData } from '@/lib/queries'
 import { cn } from '@/lib/utils'
-import { BookOpenText as PBookOpenText, ClipboardText as PClipboardText, Confetti as PConfetti, Sun as PSun, TrendUp as PTrendUp } from '@phosphor-icons/react'
+import { BookOpenText as PBookOpenText, ClipboardText as PClipboardText, Confetti as PConfetti, Megaphone as PMegaphone, Sun as PSun, TrendUp as PTrendUp } from '@phosphor-icons/react'
 
 function greetingKey() {
   const h = new Date().getHours()
@@ -43,12 +44,7 @@ function TodayCard({ data }: { data: HomeData }) {
     body = t('path.upgradeBody')
     cta = { to: '/plans', label: t('home.unlockCta') }
     Icon = PConfetti
-  } else if (today.kind === 'week') {
-    title = t('week.homeTitle', { n: today.done, total: today.total })
-    body = today.next ? t('week.homeNext', { title: pick(today.next.title) }) : t('week.allDone')
-    cta = { to: '/app/week', label: t('week.open') }
-    Icon = PCalendarCheck
-  } else if (today.focus) {
+  } else if (today.kind === 'focus' && today.focus) {
     title = pick(today.focus.title)
     body = pick(today.focus.body)
   }
@@ -65,6 +61,56 @@ function TodayCard({ data }: { data: HomeData }) {
         </div>
       </div>
       {cta && <ButtonLink to={cta.to} size="lg" className="relative mt-5">{cta.label} <ArrowRight className="h-5 w-5" /></ButtonLink>}
+    </Card>
+  )
+}
+
+/** This month's campaign: progress and the next task, or an invitation to plan one (Growth). */
+function CampaignCard({ c }: { c: NonNullable<HomeData['campaign']> }) {
+  const { t, pick } = useT()
+  if (!c.planned) {
+    return (
+      <Card className="relative overflow-hidden border-primary/30 bg-gradient-to-br from-primary-soft via-surface to-surface p-6">
+        <p className="text-xs font-bold uppercase tracking-[0.08em] text-primary">{t('campaign.homeLabel')}</p>
+        <div className="mt-3 flex items-start gap-3">
+          <IconTile icon={PMegaphone} tone="brand" size="lg" />
+          <div>
+            <h2 className="text-xl font-extrabold leading-snug">{t('campaign.homePlanTitle')}</h2>
+            <p className="mt-1 text-muted">{t('campaign.homePlanBody')}</p>
+          </div>
+        </div>
+        {c.festival && <FestivalAlert f={c.festival} className="mt-4" />}
+        <ButtonLink to="/app/campaign" size="lg" className="mt-5">{t('campaign.planCta')} <ArrowRight className="h-5 w-5" /></ButtonLink>
+      </Card>
+    )
+  }
+  const next = c.next
+  const to = !next ? '/app/campaign'
+    : next.tool === 'posters' ? `/app/studio/posters?task=${next.key}${next.topic ? `&product=${encodeURIComponent(pick(next.topic))}` : ''}`
+      : next.tool === 'pack' ? `/app/studio/pack?task=${next.key}&festival=${next.festival}`
+        : next.tool === 'numbers' ? '/app/checkin' : next.tool === 'review' ? '/app/month' : '/app/campaign'
+  return (
+    <Card className="relative overflow-hidden border-primary/30 bg-gradient-to-br from-primary-soft via-surface to-surface p-6">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-xs font-bold uppercase tracking-[0.08em] text-primary">{t('campaign.homeLabel')}</p>
+        {c.week_now > 0 && <Badge tone="brand">{t('campaign.weekN', { n: c.week_now })}</Badge>}
+      </div>
+      <h2 className="mt-2 text-xl font-extrabold leading-snug">{t(`campaign.goals.${c.goal}.t`)}</h2>
+      <div className="mt-3 flex items-center justify-between text-sm font-semibold">
+        <span className="text-fg">{t('campaign.progress', { n: c.done, total: c.total })}</span>
+      </div>
+      <Progress value={(c.done / Math.max(1, c.total)) * 100} tone="leaf" className="mt-2" />
+      {next && (
+        <div className="mt-4 rounded-2xl bg-surface/80 p-3.5">
+          <p className="text-xs font-bold uppercase tracking-wide text-muted">{t('campaign.nextTask')}</p>
+          <p className="mt-0.5 font-bold text-fg">{pick(next.title)}</p>
+        </div>
+      )}
+      {c.festival && c.festival.days >= 0 && c.festival.days <= 21 && <FestivalAlert f={c.festival} className="mt-3" />}
+      <div className="mt-5 flex flex-wrap gap-2">
+        <ButtonLink to={to} size="lg">{next ? t('campaign.startTask') : t('campaign.open.campaign')} <ArrowRight className="h-5 w-5" /></ButtonLink>
+        {next && <ButtonLink to="/app/campaign" size="lg" variant="secondary">{t('campaign.open.campaign')}</ButtonLink>}
+      </div>
     </Card>
   )
 }
@@ -133,7 +179,19 @@ export default function Home() {
 
       {data.streak && <StreakStrip streak={data.streak} />}
 
-      <TodayCard data={data} />
+      {data.campaign && (data.level === 'intermediate' || data.today.kind === 'campaign') && <CampaignCard c={data.campaign} />}
+      {data.today.kind !== 'campaign' && <TodayCard data={data} />}
+      {data.campaign && data.level === 'beginner' && data.today.kind !== 'campaign' && <CampaignCard c={data.campaign} />}
+      {!data.campaign && data.tier === 'sprint' && (
+        <Link to="/plans" className="flex items-center gap-4 rounded-card border border-dashed border-line-strong bg-surface p-5 hover:border-primary/40">
+          <IconTile icon={PMegaphone} tone="muted" size="lg" />
+          <div className="min-w-0 flex-1">
+            <p className="font-bold text-fg">{t('campaign.previewTitle')}</p>
+            <p className="text-sm text-muted">{t('campaign.previewBody')}</p>
+          </div>
+          <ChevronRight className="h-5 w-5 text-muted" />
+        </Link>
+      )}
 
       {data.checkin_due && (
         <Card className="flex items-center gap-4 p-5">

@@ -1,6 +1,6 @@
 import { QueryClient, useQuery } from '@tanstack/react-query'
 import { api, ApiError } from './api'
-import type { AreaKey, ContentItem, DayLesson, DayStatus, LessonRow, Me, PathData, Plan, Quota, Results, Score, Tier, Tr, TrList, WeekData, WeekItem, WeekNumbers, WeekRow } from './types'
+import type { AreaKey, CampaignData, CampaignGoal, CampaignItem, ContentItem, DayLesson, DayStatus, FestivalInfo, LessonRow, Level, Me, PathData, Plan, Quota, Results, ReviewData, Score, Tier, Tr, TrList, WeekNumbers, WeekRow } from './types'
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -37,7 +37,7 @@ export interface HomeData {
     | { kind: 'day'; day: number; week: number; title: Tr; minutes: number; lesson: DayLesson | null }
     | { kind: 'tomorrow'; day: number; title: Tr }
     | { kind: 'upgrade' }
-    | { kind: 'week'; done: number; total: number; next: WeekItem | null }
+    | { kind: 'campaign' }
     | { kind: 'focus'; focus: Results['focus'][number] | null }
   path: Pick<PathData, 'done_count' | 'total' | 'current' | 'week1_done' | 'growth'> & {
     weeks: { number: number; unlocked: boolean; days: { day: number; status: DayStatus }[] }[]
@@ -50,6 +50,12 @@ export interface HomeData {
   pending_content: number
   streak: Streak
   weeks_available: number
+  level: Level
+  /** Growth only: this campaign's progress and next task, or an invitation to plan one. */
+  campaign:
+    | { planned: false; festival: FestivalInfo | null }
+    | { planned: true; goal: CampaignGoal; week_now: number; done: number; total: number; next: CampaignItem | null; festival: FestivalInfo | null; end: string }
+    | null
 }
 
 export interface Streak { count: number; active_today: boolean; week: { date: string; active: boolean; today: boolean }[] }
@@ -68,7 +74,8 @@ export const useWeeklyReport = (week?: number) =>
   useQuery({ queryKey: ['weekly', week ?? 'latest'], queryFn: () => api.get<WeeklyReport>(`reports/weekly${week ? `?week=${week}` : ''}`) })
 export const useHome = () => useQuery({ queryKey: ['home'], queryFn: () => api.get<HomeData>('home') })
 export const usePath = () => useQuery({ queryKey: ['path'], queryFn: () => api.get<PathData>('path') })
-export const useWeek = () => useQuery({ queryKey: ['week'], queryFn: () => api.get<WeekData>('week') })
+export const useCampaign = () => useQuery({ queryKey: ['campaign'], queryFn: () => api.get<CampaignData>('campaign') })
+export const useReview = () => useQuery({ queryKey: ['review'], queryFn: () => api.get<ReviewData>('campaign/review') })
 
 export interface ChallengeDayData {
   day: number; minutes: number; title: Tr; why: Tr; steps: TrList; ai_kind: string; ai_label: Tr; result: Tr
@@ -119,7 +126,11 @@ export interface BillingData {
 }
 export const useBilling = () => useQuery({ queryKey: ['billing'], queryFn: () => api.get<BillingData>('billing') })
 
-export interface BusinessData { fields: Record<string, string>; segment: Tr | null; memory_summary: string; score: Score | null; checkin_due: boolean }
+export interface BusinessData {
+  fields: Record<string, string>; segment: Tr | null; memory_summary: string; score: Score | null; checkin_due: boolean
+  /** The level in use, and the owner's own choice ('' = decided by the Growth Score). */
+  level: Level; level_choice: '' | Level
+}
 export const useBusiness = () => useQuery({ queryKey: ['business'], queryFn: () => api.get<BusinessData>('business') })
 
 export const useContent = () => useQuery({ queryKey: ['content'], queryFn: () => api.get<{ items: ContentItem[] }>('content') })

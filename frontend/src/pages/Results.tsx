@@ -147,6 +147,11 @@ function Summary({ data }: { data: R }) {
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-subtle">{t('results.scoreTitle')}</p>
             <div className="mt-2"><ScoreLabel label={s.label} /></div>
             <p className="mt-3 max-w-sm text-muted">{t('results.scoreNote')}</p>
+            {data.level && (
+              <p className="mt-3 max-w-sm rounded-2xl bg-surface-2 px-3.5 py-2.5 text-sm text-fg">
+                <span className="font-bold">{t('level.startAs', { level: t(`level.${data.level}.t`) })}</span> {t(`level.${data.level}.report`)}
+              </p>
+            )}
             <div className="mt-4" data-pdf-skip><ShareScoreButton score={s} name={data.profile.name} /></div>
           </div>
         </div>

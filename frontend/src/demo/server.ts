@@ -20,7 +20,7 @@ const C = raw as any
 const AREA_KEYS = ['online_presence', 'social_media', 'customer_followup', 'offers_promotions', 'repeat_business', 'ai_usage']
 const TIER_RANK: Record<Tier, number> = { free: 0, sprint: 1, growth: 2 }
 const DEFAULT_AREA_SCORE = 30
-const ACTIVE_EVENTS = ['interview_completed', 'challenge_day_completed', 'lesson_completed', 'content_saved', 'coach_message', 'ai_generate', 'checkin_completed', 'plan_task_completed', 'week_action_done']
+const ACTIVE_EVENTS = ['interview_completed', 'challenge_day_completed', 'lesson_completed', 'content_saved', 'coach_message', 'ai_generate', 'checkin_completed', 'plan_task_completed', 'campaign_task_done']
 const DAY = 86_400_000
 const KEY = 'ingage.demo.v1'
 
@@ -30,6 +30,7 @@ interface Ent { plan: string; tier: Tier; starts_at: string; ends_at: string; re
 interface Order { id: number; plan: string; amount_inr: number; status: 'created' | 'paid' | 'refunded'; paid_at: string | null; refund: { status: string; reason: string } | null; sub?: boolean }
 interface Sub { plan: string; status: 'created' | 'active' | 'cancelled'; current_end: string | null; cancel_at_period_end: boolean }
 type Numbers = { enquiries: number | null; sales: number | null; repeat_customers: number | null }
+interface Camp { id: number; start: string; goal: string; festival: number | null; weeks: any[][]; orders_inr: number | null; reviewed_at: string | null }
 interface State {
   nextId: number
   user: { id: number; phone: string; name: string; language: Lang; date_joined: string } | null
@@ -42,12 +43,13 @@ interface State {
   events: { name: string; at: string }[]
   lessons: Record<string, { step: number; quiz_correct: number; completed_at: string | null }>
   run: { started_at: string; completed_at: string | null; done: Record<number, { note: string; done_at: string }> } | null
-  content: { id: number; kind: string; label: string; text: string; source: string; planned_for: string | null; done: boolean; created_at: string }[]
+  content: { id: number; kind: string; label: string; text: string; source: string; planned_for: string | null; done: boolean; worked?: boolean; created_at: string }[]
   messages: { id: number; role: 'user' | 'assistant'; content: string; created_at: string }[]
   usage: { feature: string; at: string }[]
   sub: Sub | null
-  weeks: Record<string, any[]>
+  campaigns: Camp[]
   results: Record<string, Numbers>
+  level: '' | 'beginner' | 'intermediate'
 }
 
 const EDITABLE_FIELDS = ['shop_name', 'city', 'products', 'customers', 'price_range', 'best_sellers', 'slow_movers', 'channels', 'posting_frequency', 'brand_voice', 'goal', 'notes']
@@ -57,7 +59,7 @@ function fresh(): State {
     nextId: 1, user: null, loggedIn: false, otp: null,
     biz: { answers: {}, followup_question: '', notes: '', fields: Object.fromEntries(EDITABLE_FIELDS.map((f) => [f, ''])), segment: null, completed_at: null },
     scores: [], ents: [], orders: [], events: [], lessons: {}, run: null, content: [], messages: [], usage: [],
-    sub: null, weeks: {}, results: {},
+    sub: null, campaigns: [], results: {}, level: '',
   }
 }
 
@@ -294,7 +296,7 @@ function resultsPayload() {
       products: f.products, customers: f.customers, channels: f.channels, posting_frequency: f.posting_frequency, goal: f.goal,
       strength: ranked[ranked.length - 1], weakness: ranked[0], opportunity: focus[0]?.title ?? null,
     },
-    score, focus,
+    score, focus, level: level(),
     avoid_ads: !ready,
     tools: S.biz.segment ? C.tools.map((t: any) => ({
       name: t.name, icon: t.icon, url: t.url, best_for: t.best_for, description: t.description, status: t.is_later && !ready ? 'later' : 'start',
@@ -322,11 +324,12 @@ const lessonOf = (slug: string | null) => (slug ? C.lessons.find((l: any) => l.s
 
 function pathDays() {
   const done = S.run?.done ?? {}
+  const optional = !!S.biz.completed_at && level() === 'intermediate'
   return C.days.map((d: any) => {
     const les = lessonOf(d.lesson)
     const item: any = {
       day: d.day, week: d.week, title: d.title, minutes: d.minutes + (les ? lessonMinutes(les) : 0),
-      lesson: les ? { slug: les.slug, title: les.title, minutes: lessonMinutes(les), completed: !!S.lessons[les.slug]?.completed_at } : null,
+      lesson: les ? { slug: les.slug, title: les.title, minutes: lessonMinutes(les), completed: !!S.lessons[les.slug]?.completed_at, optional } : null,
     }
     if (done[d.day]) item.status = 'done'
     else if (d.day === 1 || done[d.day - 1]) item.status = 'open'
@@ -357,6 +360,7 @@ function pathPayload() {
     done_count: days.filter((d: any) => d.status === 'done').length, total: days.length,
     current: days.find((d: any) => d.status === 'open' || d.status === 'tomorrow') ?? null,
     week1_done: week1.length > 0 && week1.every((d: any) => d.status === 'done'),
+    all_done: days.length > 0 && days.every((d: any) => d.status === 'done'),
     growth: hasTier('growth'),
     weeks: C.weeks.map((w: any) => ({ ...w, unlocked: dayUnlocked(w.number), days: days.filter((d: any) => d.week === w.number) })),
   }
@@ -593,10 +597,13 @@ on('checkin', (m, b) => {
 
 on('business', (m, b) => {
   requireInterview()
-  if (m === 'PATCH') for (const f of EDITABLE_FIELDS) if (f in b) S.biz.fields[f] = String(b[f] ?? '').trim().slice(0, 1000)
+  if (m === 'PATCH') {
+    for (const f of EDITABLE_FIELDS) if (f in b) S.biz.fields[f] = String(b[f] ?? '').trim().slice(0, 1000)
+    if (['', 'beginner', 'intermediate'].includes(b.level)) S.level = b.level
+  }
   return {
     fields: S.biz.fields, segment: S.biz.segment ? C.segments[S.biz.segment] : null,
-    memory_summary: '', score: scorePayload(), checkin_due: checkinDue(),
+    memory_summary: '', score: scorePayload(), checkin_due: checkinDue(), level: level(), level_choice: S.level,
   }
 })
 
@@ -611,13 +618,11 @@ on('home', () => {
   if (cur?.status === 'open') today = { kind: 'day', day: cur.day, week: cur.week, title: cur.title, minutes: cur.minutes, lesson: cur.lesson }
   else if (cur?.status === 'tomorrow') today = { kind: 'tomorrow', day: cur.day, title: cur.title }
   else if (p.week1_done && !p.growth) today = { kind: 'upgrade' }
-  else if (!weekAvailability()) {
-    const w = weekPayload()
-    today = { kind: 'week', done: w.done_count, total: w.total, next: w.items.find((i: any) => !i.done) ?? null }
-  }
+  else if (p.all_done && p.growth) today = { kind: 'campaign' }
   else today = { kind: 'focus', focus: focus[0] ?? null }
   return {
     streak: streak(), weeks_available: weeksAvailable(), name: S.user!.name.split(' ')[0], tier: tier(), today,
+    level: level(), campaign: homeCampaign(),
     path: {
       done_count: p.done_count, total: p.total, current: p.current, week1_done: p.week1_done, growth: p.growth,
       weeks: p.weeks.map((w: any) => ({ number: w.number, unlocked: w.unlocked, days: w.days.map((d: any) => ({ day: d.day, status: d.status })) })),
@@ -694,7 +699,7 @@ on('challenge/(\\d+)/done', (_m, b, _q, [dayS]) => {
   if (!state) err(404, 'not_found', 'Day not found.')
   if (!dayUnlocked(state.week)) err(402, 'plan_required', 'This task is part of a paid plan.')
   if (!['open', 'done'].includes(state.status)) err(409, 'day_locked', 'Finish the earlier days first.')
-  if (state.lesson && !state.lesson.completed) err(409, 'lesson_first', "Do today's short lesson first.", { slug: state.lesson.slug })
+  if (state.lesson && !state.lesson.completed && !state.lesson.optional) err(409, 'lesson_first', "Do today's short lesson first.", { slug: state.lesson.slug })
   S.run ??= { started_at: iso(), completed_at: null, done: {} }
   S.run.done[day] ??= { note: String(b.note ?? '').slice(0, 300), done_at: iso() }
   track(state.week === 1 ? 'challenge_day_completed' : 'plan_task_completed')
@@ -707,98 +712,305 @@ on('challenge/(\\d+)/done', (_m, b, _q, [dayS]) => {
 
 const KINDS = ['posts', 'caption', 'offer', 'followup', 'replies', 'reel', 'description', 'complaint', 'profile', 'plan']
 
-// --- Run and Improve: after the 4-week path, a fresh plan every week (same rules as apps/learning/weekly.py) ---
+// --- Campaign Studio: one campaign every 4 weeks (same rules as apps/learning/campaign.py) ---
 
 const MONTHS: Record<string, string[]> = {
   en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
   ta: ['ஜன', 'பிப்', 'மார்', 'ஏப்', 'மே', 'ஜூன்', 'ஜூலை', 'ஆக', 'செப்', 'அக்', 'நவ', 'டிச'],
   hi: ['जन', 'फ़र', 'मार्च', 'अप्रै', 'मई', 'जून', 'जुला', 'अग', 'सित', 'अक्टू', 'नव', 'दिस'],
 }
+const GOALS = ['orders', 'walkins', 'slow_stock']
+const KEEP = new Set(['numbers', 'pack'])
 
 function monday(d = now()) {
   const day = startOfDay(d)
   return localDate(new Date(day.getTime() - ((day.getDay() + 6) % 7) * DAY))
 }
+const dateOf = (s: string) => new Date(`${s}T00:00:00`)
+const addDays = (s: string, n: number) => localDate(new Date(dateOf(s).getTime() + n * DAY))
+const shortDate = (s: string) => Object.fromEntries(Object.entries(MONTHS).map(([l, m]) => [l, `${dateOf(s).getDate()} ${m[dateOf(s).getMonth()]}`]))
+const same = (t: string) => ({ en: t, ta: t, hi: t })
+const endOf = (c: Camp) => addDays(c.start, 27)
+const today = () => localDate(now())
 
-function weekAvailability(): 'plan' | 'path' | null {
-  if (!hasTier('growth')) return 'plan'
-  return pathDays().every((d: any) => d.status === 'done') ? null : 'path'
+function level(): 'beginner' | 'intermediate' {
+  if (S.level) return S.level
+  return (S.scores[0]?.overall ?? 0) >= C.campaign.intermediate_from ? 'intermediate' : 'beginner'
 }
 
-const actionItem = (a: any) => ({ key: a.key, area: a.area, ai_kind: a.ai_kind, title: a.title, why: a.why, topic: null, done: false })
+function productTopic(goal: string) {
+  const first = (s: string) => (s || '').split(',')[0].trim()
+  const f = S.biz.fields
+  return goal === 'slow_stock' ? first(f.slow_movers) || first(f.products) : first(f.best_sellers) || first(f.products)
+}
 
-function buildWeek(start: string) {
-  const recent = new Set(Object.entries(S.weeks).filter(([wk]) => wk < start).sort().slice(-2).flatMap(([, items]) => items.map((i: any) => i.key)))
-  const items: any[] = []
-  const used = new Set<string>()
-  const add = (a: any, allowRecent = false) => {
-    if (!a || used.has(a.key) || items.length >= 4 || (recent.has(a.key) && !allowRecent)) return false
-    items.push(actionItem(a))
-    used.add(a.key)
-    return true
+function task(a: any, week: number, goal: string) {
+  let topic = a.topic ?? null
+  if (a.tool === 'posters' || a.key === 'slow-stock') {
+    const p = productTopic(goal)
+    if (p) topic = same(p)
   }
-  const today = startOfDay(now()).getTime()
-  const fest = C.festivals.find((f: any) => {
-    const days = (new Date(`${f.date}T00:00:00`).getTime() - today) / DAY
-    return days >= 4 && days <= 21
-  })
-  if (fest) {
-    const d = new Date(`${fest.date}T00:00:00`)
-    const date = Object.fromEntries(Object.entries(MONTHS).map(([l, m]) => [l, `${d.getDate()} ${m[d.getMonth()]}`]))
-    const n = fest.name
-    items.push({
-      key: `festival-${fest.id}`, area: 'offers_promotions', ai_kind: 'offer', done: false, topic: fest.offer_topic,
-      title: { en: `Get ready for ${n.en}`, ta: `${n.ta}-க்கு தயாராகுங்கள்`, hi: `${n.hi} की तैयारी करें` },
-      why: { en: `${n.en} is on ${date.en}. Plan your offer and posts this week.`, ta: `${n.ta} ${date.ta} அன்று. இந்த வாரமே offer-ம் posts-ம் திட்டமிடுங்கள்.`, hi: `${n.hi} ${date.hi} को है। इस हफ्ते offer और posts तैयार करें।` },
-    })
+  return { key: `w${week}-${a.key}`, action: a.key, tool: a.tool, ai_kind: a.ai_kind, title: a.title, why: a.why, topic, message: a.message ?? null, done: false }
+}
+
+function festivalTask(f: any, week: number) {
+  const n = f.name
+  const date = shortDate(f.date)
+  return {
+    key: `w${week}-festival-${f.id}`, action: 'festival', tool: 'pack', ai_kind: 'offer', festival: f.id, topic: f.offer_topic, message: null, done: false,
+    title: { en: `Make your ${n.en} campaign pack`, ta: `உங்கள் ${n.ta} campaign pack தயார் செய்யுங்கள்`, hi: `अपना ${n.hi} campaign pack बनाएँ` },
+    why: {
+      en: `${n.en} is on ${date.en}. Posts, a poster, a WhatsApp broadcast and a greeting, ready a week early.`,
+      ta: `${n.ta} ${date.ta} அன்று. Posts, poster, WhatsApp broadcast, வாழ்த்து: ஒரு வாரம் முன்பே தயார்.`,
+      hi: `${n.hi} ${date.hi} को है। Posts, poster, WhatsApp broadcast और बधाई, एक हफ्ता पहले तैयार।`,
+    },
   }
-  const byKey = Object.fromEntries(C.actions.map((a: any) => [a.key, a]))
+}
+
+const festivalFor = (start: string, end: string) => C.festivals.find((f: any) => f.date >= addDays(start, 3) && f.date <= addDays(end, 10))
+
+function wantedFromNumbers() {
   const res = Object.entries(S.results).sort().at(-1)?.[1]
-  const wanted: string[] = []
-  if (res) {
-    if (res.enquiries != null && res.enquiries < 5) wanted.push('reel-1', 'posts-3')
-    else if (res.enquiries && res.sales != null && res.sales / res.enquiries < 0.3) wanted.push('followup-5', 'reply-fast')
-    if (res.repeat_customers === 0) wanted.push('old-buyers')
-  }
-  wanted.forEach((k) => add(byKey[k]))
-  const areas = S.scores[0]?.areas ?? {}
-  for (const area of [...AREA_KEYS].sort((a, b) => (areas[a] ?? 0) - (areas[b] ?? 0))) C.actions.find((a: any) => a.area === area && add(a))
-  if (!items.some((i) => i.area === 'social_media') && byKey['posts-3']) {
-    if (items.length >= 4) used.delete(items.pop().key)
-    add(byKey['posts-3'], true)
-  }
-  C.actions.forEach((a: any) => add(a, true))
-  return items
+  if (!res) return null
+  if (res.enquiries != null && res.enquiries < 5) return 'reel-1'
+  if (res.enquiries && res.sales != null && res.sales / res.enquiries < 0.3) return 'followup-5'
+  if (res.repeat_customers === 0) return 'old-buyers'
+  return null
 }
 
-function weekPayload() {
-  const reason = weekAvailability()
-  const wk = monday()
-  const numbers = S.results[wk] ?? null
-  const last = Object.entries(S.results).filter(([k]) => k !== wk).sort().at(-1)?.[1] ?? null
-  const base = { available: !reason, reason, numbers, last_numbers: last }
-  if (reason) return { ...base, week_start: wk, items: [], done_count: 0, total: 0 }
-  S.weeks[wk] ??= buildWeek(wk)
-  const items = S.weeks[wk]
-  const end = new Date(new Date(`${wk}T00:00:00`).getTime() + 6 * DAY)
-  return { ...base, week_start: wk, week_end: localDate(end), items, done_count: items.filter((i: any) => i.done).length, total: items.length }
+function buildWeeks(goal: string, start: string) {
+  const byKey = Object.fromEntries(C.actions.map((a: any) => [a.key, a]))
+  const size = C.campaign.size[level()]
+  const layout: string[][] = C.campaign.layouts[goal].map((w: string[]) => [...w])
+  const wanted = wantedFromNumbers()
+  if (wanted && ![...layout[0], ...layout[1]].includes(wanted)) layout[1][layout[1].length - 1] = wanted
+  const weeks: any[][] = [...layout, C.campaign.review_week].map((keys: string[], i: number) => keys.filter((k) => byKey[k]).map((k) => task(byKey[k], i + 1, goal)))
+  const fest = festivalFor(start, addDays(start, 27))
+  if (fest) {
+    const w = Math.min(3, Math.max(1, Math.floor(daysBetween(dateOf(start), dateOf(addDays(fest.date, -7))) / 7) + 1))
+    weeks[w - 1].unshift(festivalTask(fest, w))
+  }
+  for (const items of weeks.slice(0, 3)) {
+    while (items.length > size) {
+      let i = items.length - 1
+      while (KEEP.has(items[i].tool)) i--
+      items.splice(i, 1)
+    }
+  }
+  return { weeks, festival: fest?.id ?? null }
 }
 
-on('week', () => {
+const campaignsOn = () => hasTier('growth')
+const currentCamp = () => S.campaigns.filter((c) => c.start <= today()).sort((a, b) => b.start.localeCompare(a.start))[0]
+const current = () => {
+  const c = currentCamp()
+  return c && endOf(c) >= today() ? c : null
+}
+const upcoming = () => S.campaigns.filter((c) => c.start > today()).sort((a, b) => a.start.localeCompare(b.start))[0] ?? null
+
+function createCamp(goal: string, start = monday()) {
+  const { weeks, festival } = buildWeeks(goal, start)
+  const c: Camp = { id: id(), start, goal, festival, weeks, orders_inr: null, reviewed_at: null }
+  S.campaigns.push(c)
+  return c
+}
+
+function changeGoal(c: Camp, goal: string) {
+  Object.assign(c, buildWeeks(goal, c.start), { goal })
+  return c
+}
+
+function derivedDone(c: Camp, item: any, weekStart: string) {
+  if (item.tool === 'numbers') return !!S.results[weekStart]
+  if (item.action === 'mark-worked') return S.content.some((p) => p.worked && localDate(new Date(p.created_at)) >= c.start)
+  if (item.action === 'month-review') return !!c.reviewed_at
+  return false
+}
+
+function campRow(c: Camp) {
+  const t = today()
+  const weeks = c.weeks.map((items, i) => {
+    const ws = addDays(c.start, 7 * i)
+    return { number: i + 1, start: ws, end: addDays(ws, 6), items: items.map((it) => ({ ...it, done: it.done || derivedDone(c, it, ws) })) }
+  })
+  const flat = weeks.flatMap((w) => w.items)
+  const f = C.festivals.find((x: any) => x.id === c.festival)
+  return {
+    id: c.id, goal: c.goal, start: c.start, end: endOf(c),
+    week_now: c.start <= t && t <= endOf(c) ? Math.floor(daysBetween(dateOf(c.start), dateOf(t)) / 7) + 1 : 0,
+    festival: f ? { id: f.id, name: f.name, date: f.date, days: daysBetween(dateOf(t), dateOf(f.date)) } : null,
+    weeks, done_count: flat.filter((i) => i.done).length, total: flat.length, reviewed: !!c.reviewed_at,
+  }
+}
+
+function nextFestival() {
+  const t = today()
+  const f = C.festivals.find((x: any) => x.date >= addDays(t, 4) && x.date <= addDays(t, 30))
+  return f ? { id: f.id, name: f.name, date: f.date, days: daysBetween(dateOf(t), dateOf(f.date)), topic: f.offer_topic } : null
+}
+
+function campaignPayload() {
+  const base = { available: campaignsOn(), level: level(), festival: nextFestival() }
+  if (!base.available) return { ...base, current: null, next: null, last: null }
+  const cur = current()
+  const nxt = upcoming()
+  const last = cur ? null : currentCamp()
+  return {
+    ...base, current: cur ? campRow(cur) : null, next: nxt ? campRow(nxt) : null,
+    last: last ? { id: last.id, goal: last.goal, start: last.start, end: endOf(last), reviewed: !!last.reviewed_at } : null,
+  }
+}
+
+function homeCampaign() {
+  if (!campaignsOn()) return null
+  const cur = current()
+  if (!cur) return { planned: false, festival: nextFestival() }
+  const r = campRow(cur)
+  const flat = r.weeks.flatMap((w) => w.items)
+  const nxt = r.weeks.filter((w) => w.number >= r.week_now).flatMap((w) => w.items).find((i) => !i.done) ?? flat.find((i) => !i.done) ?? null
+  return { planned: true, goal: r.goal, week_now: r.week_now, done: r.done_count, total: r.total, next: nxt, festival: r.festival, end: r.end }
+}
+
+function requireCampaigns() {
   requirePlan()
-  return weekPayload()
+  if (!campaignsOn()) err(402, 'plan_required', 'Monthly campaigns are part of the Growth plan.', { min_tier: 'growth' })
+}
+
+on('campaign', (m, b) => {
+  if (m === 'GET') {
+    requirePlan()
+    return campaignPayload()
+  }
+  requireCampaigns()
+  if (!GOALS.includes(b.goal)) err(400, 'bad_goal', 'Please pick a goal.')
+  const cur = current()
+  if (!cur) {
+    createCamp(b.goal)
+    track('campaign_planned')
+  } else if (campRow(cur).done_count === 0) changeGoal(cur, b.goal)
+  else err(409, 'campaign_started', 'This campaign has started. Choose a new goal for next month.')
+  return campaignPayload()
 })
 
-on('week/done', (_m, b) => {
+on('campaign/done', (_m, b) => {
+  requireCampaigns()
+  const cur = current()
+  if (!cur) err(409, 'no_campaign', "Plan this month's campaign first.")
+  const item = cur.weeks.flat().find((i) => i.key === b.key)
+  if (!item) err(404, 'not_found', 'This task is not in this campaign.')
+  item.done = b.done ?? true
+  if (item.done) track('campaign_task_done')
+  return campaignPayload()
+})
+
+const sumNumbers = (rows: Numbers[]) => (rows.length
+  ? { enquiries: rows.reduce((a, r) => a + (r.enquiries ?? 0), 0), sales: rows.reduce((a, r) => a + (r.sales ?? 0), 0), repeat_customers: rows.reduce((a, r) => a + (r.repeat_customers ?? 0), 0) }
+  : null)
+const resultsIn = (c: Camp) => Object.entries(S.results).filter(([wk]) => wk >= c.start && wk <= endOf(c)).sort().map(([, v]) => v)
+
+function insight(posts: State['content'], now: any, before: any, weeksReported: number) {
+  const worked = posts.filter((p) => p.worked)
+  if (worked.length) {
+    const counts: Record<string, number> = {}
+    worked.forEach((p) => { counts[p.kind] = (counts[p.kind] ?? 0) + 1 })
+    const kind = Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0]
+    return { key: 'worked', kind, label: worked[0].label || worked[0].text.split('\n')[0].slice(0, 40), n: worked.length }
+  }
+  if (!now) return { key: 'add_numbers' }
+  if (now.enquiries && now.sales / now.enquiries < 0.3) return { key: 'follow_up', asked: now.enquiries, bought: now.sales }
+  if (before && now.enquiries > before.enquiries) return { key: 'enquiries_up', from: before.enquiries, to: now.enquiries }
+  if (now.enquiries < 5 * Math.max(1, weeksReported)) return { key: 'be_seen' }
+  return { key: 'keep_going' }
+}
+
+function reviewPayload(c: Camp) {
+  const prev = S.campaigns.filter((x) => x.start < c.start).sort((a, b) => b.start.localeCompare(a.start))[0]
+  const rows = resultsIn(c)
+  const nowT = sumNumbers(rows)
+  const before = prev ? sumNumbers(resultsIn(prev)) : null
+  const then = S.scores.find((s) => localDate(new Date(s.created_at)) < c.start) ?? S.scores.at(-1)
+  const posts = S.content.filter((p) => { const d = localDate(new Date(p.created_at)); return d >= c.start && d <= endOf(c) })
+    .sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 30)
+  const r = campRow(c)
+  const nxt = upcoming()
+  return {
+    campaign: { id: r.id, goal: r.goal, start: r.start, end: r.end, week_now: r.week_now, done_count: r.done_count, total: r.total, reviewed: r.reviewed, festival: r.festival },
+    weeks: [0, 1, 2, 3].map((n) => ({ number: n + 1, start: addDays(c.start, 7 * n), numbers: S.results[addDays(c.start, 7 * n)] ?? null })),
+    totals: nowT, prev_totals: before, orders_inr: c.orders_inr, prev_orders_inr: prev?.orders_inr ?? null,
+    score: S.scores[0] && then ? { now: S.scores[0].overall, before: then.overall } : null,
+    posts: posts.map((p) => ({ id: p.id, kind: p.kind, label: p.label, text: p.text, worked: !!p.worked, done: p.done })),
+    insight: insight(posts, nowT, before, rows.length),
+    next: nxt ? campRow(nxt) : null,
+  }
+}
+
+on('campaign/review', (m, b) => {
+  requireCampaigns()
+  const c = current() ?? currentCamp()
+  if (!c) err(409, 'no_campaign', "Plan this month's campaign first.")
+  if (m === 'POST') {
+    if ('orders_inr' in b) c.orders_inr = b.orders_inr === '' || b.orders_inr == null ? null : Math.max(0, Math.min(Number(b.orders_inr) || 0, 100_000_000))
+    for (const [pk, w] of Object.entries(b.worked ?? {})) {
+      const p = S.content.find((x) => x.id === Number(pk))
+      if (p) p.worked = !!w
+    }
+    if (b.reviewed && !c.reviewed_at) {
+      c.reviewed_at = iso()
+      track('campaign_reviewed')
+    }
+  }
+  return reviewPayload(c)
+})
+
+on('campaign/next', (_m, b) => {
+  requireCampaigns()
+  if (!GOALS.includes(b.goal)) err(400, 'bad_goal', 'Please pick a goal.')
+  const cur = current()
+  const start = cur ? addDays(endOf(cur), 1) : monday()
+  let c = S.campaigns.find((x) => x.start === start)
+  if (c) { if (campRow(c).done_count === 0) changeGoal(c, b.goal) } else c = createCamp(b.goal, start)
+  track('campaign_next_planned')
+  return { ...campaignPayload(), planned: campRow(c) }
+})
+
+// Poster words and festival packs: the backend's template answers (the live product writes them with AI).
+function fillProduct(product: string, t: string) {
+  const p = (product || productTopic('orders') || 'new collection').trim()
+  const names = `${S.biz.fields.products},${S.biz.fields.best_sellers},${S.biz.fields.slow_movers}`.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean)
+  const typed = product && !names.includes(product.trim().toLowerCase())
+  if (typed) return t.replaceAll('{p}', p)
+  const cap = p.charAt(0).toUpperCase() + p.slice(1)
+  return t.replace(/(^|[.!?]\s+|\n)\{p\}/g, `$1${cap}`).replaceAll('{p}', p.charAt(0).toLowerCase() + p.slice(1))
+}
+
+function useGenerate() {
   requirePlan()
-  if (weekAvailability()) err(402, 'plan_required', 'Weekly plans start after your 4-week plan, on Growth.')
-  weekPayload()
-  const item = S.weeks[monday()].find((i: any) => i.key === b.key)
-  if (!item) err(404, 'not_found', "This step is not in this week's plan.")
-  const done = b.done ?? true
-  if (done && !item.done) track('week_action_done')
-  item.done = !!done
-  return weekPayload()
+  const q = quota('generate')
+  if (q.left <= 0) err(429, 'limit_reached', "You have used today's AI drafts. They reset at midnight.", { quota: q })
+  S.usage.push({ feature: 'generate', at: iso() })
+  track('ai_generate')
+}
+
+on('ai/posters', (_m, b) => {
+  useGenerate()
+  const l = b.language || lang()
+  const product = String(b.product ?? '').trim().slice(0, 80)
+  const offer = String(b.offer ?? '').trim().slice(0, 60) || C.mock.no_offer[l] || C.mock.no_offer.en
+  const rows: [string, string, string][] = C.mock.posters[l] ?? C.mock.posters.en
+  return { posters: rows.map(([headline, cta, cap]) => ({ headline, cta, caption: fillProduct(product, cap).replaceAll('{o}', offer) })), quota: quota('generate') }
+})
+
+on('ai/pack', (_m, b) => {
+  const f = C.festivals.find((x: any) => x.id === Number(b.festival))
+  if (!f) err(404, 'not_found', 'Festival not found.')
+  useGenerate()
+  const l = b.language || lang()
+  const product = String(b.product ?? '').trim().slice(0, 80)
+  const offer = String(b.offer ?? '').trim().slice(0, 60) || C.mock.pack_no_offer[l] || C.mock.pack_no_offer.en
+  const name = f.name[l] || f.name.en
+  const rows: [string, string, string][] = C.mock.pack[l] ?? C.mock.pack.en
+  const fill = (t: string) => fillProduct(product, t).replaceAll('{f}', name).replaceAll('{o}', offer)
+  return { items: rows.map(([label, text, photo]) => ({ label, text: fill(text), photo: fill(photo) })), quota: quota('generate') }
 })
 
 // One product photo -> a week of marketing. The demo cannot see the photo: it uses the template answers.

@@ -19,6 +19,8 @@ from apps.core.models import SiteConfig, Story
 from apps.growth import report
 from apps.growth.models import FocusItem, Question, Segment, Tool
 from apps.growth.views import _question_payload
+from apps.growth.scoring import INTERMEDIATE_FROM
+from apps.learning import campaign
 from apps.learning.models import ChallengeDay, Festival, Lesson, Week, WeekAction
 
 
@@ -96,8 +98,11 @@ class Command(BaseCommand):
                      for d in ChallengeDay.objects.filter(segment=seg).select_related("lesson")],
             "plans": [plan_row(p) for p in Plan.objects.filter(active=True)],
             "stories": [story_payload(s, media_dir) for s in Story.objects.filter(published=True, consent=True)],
-            "actions": [{"key": a.key, "area": a.area, "ai_kind": a.ai_kind, "title": tr(a, "title"), "why": tr(a, "why")}
+            "actions": [{"key": a.key, "area": a.area, "ai_kind": a.ai_kind, "tool": a.tool, "title": tr(a, "title"), "why": tr(a, "why"),
+                         "topic": tr(a, "topic") if a.topic_en else None, "message": tr(a, "message") if a.message_en else None}
                         for a in WeekAction.objects.filter(active=True)],
+            "campaign": {"layouts": campaign.LAYOUTS, "review_week": campaign.REVIEW_WEEK, "size": campaign.SIZE,
+                         "intermediate_from": INTERMEDIATE_FROM},
             "festivals": [{"id": f.pk, "date": f.date.isoformat(), "name": tr(f, "name"), "offer_topic": tr(f, "offer_topic")}
                           for f in Festival.objects.all()],
             "limits": DAILY_LIMITS,
@@ -107,6 +112,7 @@ class Command(BaseCommand):
             "mock": {
                 "generate": {k: {lang: [list(r) for r in rows] for lang, rows in v.items()} for k, v in mock.T.items()},
                 "photo": mock.PHOTO, "followup_q": mock.FOLLOWUP_Q, "followup_generic": mock.FOLLOWUP_GENERIC, "coach": mock.COACH,
+                "posters": mock.POSTERS, "no_offer": mock.NO_OFFER, "pack": mock.PACK, "pack_no_offer": mock.PACK_NO_OFFER,
             },
         }
         with open(path, "w", encoding="utf-8") as fh:

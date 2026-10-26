@@ -166,13 +166,14 @@ class ContentItem(models.Model):
     source = models.CharField(max_length=60, blank=True, help_text="lesson:<slug>, challenge:<day> or studio")
     planned_for = models.DateField(null=True, blank=True)
     done = models.BooleanField(default=False)
+    worked = models.BooleanField(default=False, help_text="The owner marked it as one that brought enquiries or sales")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["done", "planned_for", "-created_at"]
 
 
-# --- Run and Improve: a fresh plan every week after the 4-week path, shaped by the owner's numbers ---
+# --- Campaign Studio: plan, create, run and review one campaign every 4 weeks ---
 
 AREA_CHOICES = [
     ("online_presence", "Easy to find"), ("social_media", "Social media"), ("customer_followup", "Follow-up"),
@@ -181,13 +182,21 @@ AREA_CHOICES = [
 
 
 class WeekAction(models.Model):
-    """One action a weekly plan can include. The plan picks the ones that fit the owner's weakest areas."""
+    """One task a monthly campaign can include (the template library). The campaign picks them by goal."""
+
+    TOOL_CHOICES = [
+        ("", "AI helper (ai_kind) or a simple tick"), ("posters", "Create 3 posters"), ("pack", "Festival pack"),
+        ("message", "Fixed message to copy"), ("numbers", "Weekly numbers"), ("review", "Monthly review"),
+    ]
 
     key = models.SlugField(unique=True)
     area = models.CharField(max_length=20, choices=AREA_CHOICES)
     ai_kind = models.CharField(max_length=20, choices=AI_KIND_CHOICES, blank=True)
+    tool = models.CharField(max_length=10, choices=TOOL_CHOICES, blank=True)
     title = models.CharField(max_length=120)
     why = models.CharField(max_length=240)
+    topic = models.CharField(max_length=160, blank=True, help_text="What the AI helper writes about, if not the main product")
+    message = models.TextField(blank=True, help_text="For tool 'message': the text to copy. [name] and [link] are filled in by the owner")
     order = models.PositiveSmallIntegerField(default=0)
     active = models.BooleanField(default=True)
 
@@ -199,7 +208,7 @@ class WeekAction(models.Model):
 
 
 class Festival(models.Model):
-    """Festivals and seasons. A weekly plan adds "get ready" when one is 4 to 21 days away."""
+    """Festivals and seasons. A campaign adds a festival pack when one falls inside it."""
 
     name = models.CharField(max_length=80)
     date = models.DateField()
@@ -212,15 +221,28 @@ class Festival(models.Model):
         return f"{self.name} ({self.date})"
 
 
-class WeekPlan(models.Model):
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="week_plans")
-    week_start = models.DateField(help_text="Monday")
-    items = models.JSONField(default=list)
+class Campaign(models.Model):
+    """One 4-week campaign: week 1 plan, week 2 create, week 3 run, week 4 improve. Starts on a Monday."""
+
+    GOALS = [("orders", "More orders"), ("walkins", "More walk-ins"), ("slow_stock", "Clear slow stock")]
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="campaigns")
+    start = models.DateField(help_text="Monday")
+    goal = models.CharField(max_length=12, choices=GOALS)
+    festival = models.ForeignKey(Festival, null=True, blank=True, on_delete=models.SET_NULL)
+    weeks = models.JSONField(default=list, help_text="4 lists of tasks")
+    orders_inr = models.PositiveIntegerField(null=True, blank=True, help_text="The owner's sales total for these 4 weeks")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ["-week_start"]
-        unique_together = [("user", "week_start")]
+        ordering = ["-start"]
+        unique_together = [("user", "start")]
+
+    @property
+    def end(self):
+        import datetime
+        return self.start + datetime.timedelta(days=27)
 
 
 class WeekResult(models.Model):

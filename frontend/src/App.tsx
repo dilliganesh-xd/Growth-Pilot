@@ -10,7 +10,10 @@ const Plans = lazy(() => import('./pages/Plans'))
 const Welcome = lazy(() => import('./pages/Welcome'))
 const Home = lazy(() => import('./pages/app/Home'))
 const Path = lazy(() => import('./pages/app/Path'))
-const Week = lazy(() => import('./pages/app/Week'))
+const Campaign = lazy(() => import('./pages/app/Campaign'))
+const Month = lazy(() => import('./pages/app/Month'))
+const Posters = lazy(() => import('./pages/app/Posters'))
+const Pack = lazy(() => import('./pages/app/Pack'))
 const ChallengeDay = lazy(() => import('./pages/app/ChallengeDay'))
 const Learn = lazy(() => import('./pages/app/Learn'))
 const Lesson = lazy(() => import('./pages/app/Lesson'))
@@ -40,11 +43,15 @@ export default function App() {
             <Route path="challenge" element={<Navigate to="/app/plan" replace />} />
             <Route path="challenge/:day" element={<ChallengeDay />} />
             <Route path="plan" element={<Path />} />
-            <Route path="week" element={<Week />} />
+            <Route path="week" element={<Navigate to="/app/campaign" replace />} />
+            <Route path="campaign" element={<Campaign />} />
+            <Route path="month" element={<Month />} />
             <Route path="learn" element={<Learn />} />
             <Route path="learn/:slug" element={<Lesson />} />
             <Route path="coach" element={<Coach />} />
             <Route path="studio" element={<Studio />} />
+            <Route path="studio/posters" element={<Posters />} />
+            <Route path="studio/pack" element={<Pack />} />
             <Route path="content" element={<ContentPlan />} />
             <Route path="me" element={<MyBusiness />} />
             <Route path="checkin" element={<Checkin />} />

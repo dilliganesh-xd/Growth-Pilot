@@ -42,8 +42,10 @@ api = [
     path("learn/<slug:slug>", learning.lesson_detail),
     path("learn/<slug:slug>/progress", learning.lesson_progress),
     path("path", learning.learning_path),
-    path("week", learning.week),
-    path("week/done", learning.week_done),
+    path("campaign", learning.campaign_view),
+    path("campaign/done", learning.campaign_done),
+    path("campaign/review", learning.campaign_review),
+    path("campaign/next", learning.campaign_next),
     path("challenge/<int:day>", learning.challenge_day),
     path("challenge/<int:day>/done", learning.challenge_day_done),
     path("content", learning.content),
@@ -62,6 +64,8 @@ api = [
     path("coach/send", coach.send),
     path("ai/generate", coach.generate),
     path("ai/photo", coach.photo),
+    path("ai/posters", coach.posters),
+    path("ai/pack", coach.pack),
     path("ai/quota", coach.quotas),
 ]
 

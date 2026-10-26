@@ -56,7 +56,8 @@ export default function ChallengeDay() {
   const kind = data.ai_kind as AiKind
   const isDone = data.status === 'done'
   const lesson = data.lesson
-  const needsLesson = !!lesson && !lesson.completed
+  // Intermediate owners may skip the lesson; beginners learn first.
+  const needsLesson = !!lesson && !lesson.completed && !lesson.optional
   const canAct = data.unlocked && (data.status === 'open' || isDone)
 
   return (
@@ -89,7 +90,10 @@ export default function ChallengeDay() {
 
       {lesson && (
         <Card className={cn('p-5', !lesson.completed && canAct && 'border-primary/30 ring-2 ring-primary-soft')}>
-          <StepLabel n={1} label={t('path.stepLearn')} done={lesson.completed} />
+          <div className="flex items-center justify-between gap-2">
+            <StepLabel n={1} label={t('path.stepLearn')} done={lesson.completed} />
+            {lesson.optional && !lesson.completed && <span className="rounded-full bg-surface-3 px-2.5 py-0.5 text-xs font-semibold text-muted">{t('path.optional')}</span>}
+          </div>
           <div className="mt-3 flex items-center gap-4">
             <IconTile icon={PBookOpenText} tone="brand" size="lg" />
             <div className="min-w-0 flex-1">
@@ -100,7 +104,7 @@ export default function ChallengeDay() {
           {canAct && (lesson.completed ? (
             <ButtonLink to={`/app/learn/${lesson.slug}?day=${day}`} variant="ghost" size="sm" className="mt-3">{t('path.readAgain')}</ButtonLink>
           ) : (
-            <ButtonLink to={`/app/learn/${lesson.slug}?day=${day}`} size="lg" block className="mt-4">
+            <ButtonLink to={`/app/learn/${lesson.slug}?day=${day}`} size="lg" block className="mt-4" variant={lesson.optional ? 'secondary' : 'primary'}>
               {t('path.startLesson')} <ArrowRight className="h-5 w-5" />
             </ButtonLink>
           ))}

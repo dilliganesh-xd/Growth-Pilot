@@ -53,6 +53,17 @@ def score_label(overall):
     return "strong"
 
 
+INTERMEDIATE_FROM = 55  # "Growing well" and up
+
+
+def owner_level(business):
+    """The owner's own choice, else from the Growth Score: below 55 learns first, 55 and up can go straight to campaigns."""
+    if business.level:
+        return business.level
+    snap = business.scores.first()
+    return "intermediate" if snap and snap.overall >= INTERMEDIATE_FROM else "beginner"
+
+
 def challenge_value(business):
     ans = Answer.objects.filter(business=business, question__key="challenge").first()
     return (ans.values or [""])[0] if ans else ""

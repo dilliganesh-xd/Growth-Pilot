@@ -136,6 +136,54 @@ def photo(request):
     return Response({"items": items, "quota": limits.quota(user, "generate")})
 
 
+def _generate_quota(user):
+    q = limits.quota(user, "generate")
+    if q["left"] <= 0:
+        raise AppError("limit_reached", "You have used today's AI drafts. They reset at midnight.", status_code=429, quota=q)
+
+
+@api_view(["POST"])
+def posters(request):
+    """Words for 3 posters. The phone draws them, so text in Tamil and Hindi is always correct."""
+    user = request.user
+    require_plan(user)
+    _generate_quota(user)
+    product = (request.data.get("product") or "").strip()[:80]
+    offer = (request.data.get("offer") or "").strip()[:60]
+    try:
+        items = llm.posters(user, product, offer, request.data.get("language") or user.language)
+    except Exception as exc:  # noqa: BLE001
+        log.exception("posters failed")
+        raise AppError("ai_unavailable", "The AI helper is busy. Please try again.", status_code=503) from exc
+    track("ai_generate", user, kind="posters")
+    return Response({"posters": items, "quota": limits.quota(user, "generate")})
+
+
+@api_view(["POST"])
+def pack(request):
+    """A festival campaign pack for a festival from the calendar."""
+    from apps.core.i18n import pick, tr
+    from apps.learning.models import Festival
+    from apps.learning.weekly import short_date
+    user = request.user
+    require_plan(user)
+    fest = Festival.objects.filter(pk=request.data.get("festival")).first()
+    if fest is None:
+        raise AppError("not_found", "Festival not found.", status_code=404)
+    _generate_quota(user)
+    lang = request.data.get("language") or user.language
+    product = (request.data.get("product") or "").strip()[:80]
+    offer = (request.data.get("offer") or "").strip()[:60]
+    goal = (request.data.get("goal") or "more orders").strip()[:40]
+    try:
+        items = llm.festival_pack(user, pick(tr(fest, "name"), lang), pick(short_date(fest.date), lang), goal, product, offer, lang)
+    except Exception as exc:  # noqa: BLE001
+        log.exception("pack failed")
+        raise AppError("ai_unavailable", "The AI helper is busy. Please try again.", status_code=503) from exc
+    track("ai_generate", user, kind="pack")
+    return Response({"items": items, "quota": limits.quota(user, "generate")})
+
+
 @api_view(["GET"])
 def quotas(request):
     require_plan(request.user)

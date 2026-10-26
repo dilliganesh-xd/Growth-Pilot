@@ -91,8 +91,12 @@ class Command(BaseCommand):
                 lesson=Lesson.objects.get(segment=boutique, slug=slug))
 
         for order, (key, area, ai_kind, title, why) in enumerate(WA.ACTIONS):
+            extra = WA.TOOLS.get(key, {})
+            blank = {"en": "", "ta": "", "hi": ""}
             WeekAction.objects.update_or_create(key=key, defaults={
-                "area": area, "ai_kind": ai_kind, "order": order, **tr_fields("title", title), **tr_fields("why", why)})
+                "area": area, "ai_kind": ai_kind, "order": order, "tool": extra.get("tool", ""),
+                **tr_fields("title", title), **tr_fields("why", why),
+                **tr_fields("topic", extra.get("topic", blank)), **tr_fields("message", extra.get("message", blank))})
         for name, date in WA.FESTIVALS:
             Festival.objects.update_or_create(name_en=name["en"], date=date, defaults={
                 **tr_fields("name", name), **tr_fields("offer_topic", WA.offer_topic(name))})

@@ -6,12 +6,13 @@ LLM_PROVIDER=mock gives template answers with no cost, for development.
 """
 import json
 import logging
+import re
 
 from django.conf import settings
 
 from . import limits, mock
 from .prompts import (COACH_SYSTEM, FOLLOWUP_SYSTEM, GENERATE_SCHEMA, GENERATE_SYSTEM, GENERATE_TASKS,
-                      LANG_NAMES, MEMORY_SYSTEM)
+                      LANG_NAMES, MEMORY_SYSTEM, PACK_TASK, POSTERS_SCHEMA, POSTERS_TASK)
 
 log = logging.getLogger("ingage")
 HISTORY_TURNS = 12
@@ -122,6 +123,70 @@ def photo_week(user, image_b64, media_type, note, language):
     except json.JSONDecodeError:
         log.warning("photo_week returned non-JSON")
         return []
+
+
+# --- Campaign Studio (small model) -------------------------------------------
+# The AI writes words only; numbers it adds on its own (prices, discounts, dates, phones) are not allowed.
+
+def _numbers(text):
+    return set(re.findall(r"\d+", text or ""))
+
+
+def invents_numbers(text, allowed):
+    """True when the text has a number the owner never typed."""
+    return bool(_numbers(text) - _numbers(allowed))
+
+
+def _json_call(user, task, schema, language, max_tokens=2000):
+    msg = _client().messages.create(
+        model=settings.LLM_SMALL_MODEL,
+        max_tokens=max_tokens,
+        output_config={"effort": "low", "format": {"type": "json_schema", "schema": schema}},
+        system=GENERATE_SYSTEM.format(language=LANG_NAMES.get(language, "English"), context=business_context(user)),
+        messages=[{"role": "user", "content": task}],
+    )
+    limits.record(user, "generate", settings.LLM_SMALL_MODEL, msg.usage.input_tokens, msg.usage.output_tokens)
+    if msg.stop_reason == "refusal":
+        return {}
+    try:
+        return json.loads(_text_of(msg))
+    except json.JSONDecodeError:
+        log.warning("campaign studio call returned non-JSON")
+        return {}
+
+
+def posters(user, product, offer, language):
+    """Words for 3 posters: new arrival, style tip, offer. Any poster with an invented number uses the template."""
+    fallback = mock.posters(product, offer, language, user)
+    if use_mock():
+        limits.record(user, "generate", "mock", 0, 0)
+        return fallback
+    data = _json_call(user, POSTERS_TASK.format(product=product or "their best seller", offer=offer or "none, do not invent one"),
+                      POSTERS_SCHEMA, language)
+    rows = (data.get("posters") or [])[:3]
+    allowed = f"{product} {offer}"
+    out = []
+    for i, fb in enumerate(fallback):
+        r = rows[i] if i < len(rows) else {}
+        text = " ".join(str(r.get(k, "")) for k in ("headline", "cta", "caption"))
+        ok = r.get("headline") and r.get("caption") and not invents_numbers(text, allowed)
+        out.append({"headline": str(r["headline"])[:40], "cta": str(r.get("cta", ""))[:40] or fb["cta"],
+                    "caption": str(r["caption"])[:600]} if ok else fb)
+    return out
+
+
+def festival_pack(user, festival, date, goal, product, offer, language):
+    """A festival campaign: 4 posts, a WhatsApp broadcast and a greeting."""
+    fallback = mock.pack(festival, product, offer, language, user)
+    if use_mock():
+        limits.record(user, "generate", "mock", 0, 0)
+        return fallback
+    task = PACK_TASK.format(festival=festival, date=date, goal=goal, offer=offer or "none, do not invent one")
+    items = _clean_items((_json_call(user, task, GENERATE_SCHEMA, language, 3000).get("items") or [])[:6])
+    allowed = f"{product} {offer} {date}"
+    if len(items) < 6 or any(invents_numbers(i["text"], allowed) for i in items):
+        return fallback
+    return items
 
 
 # --- Interview follow-up (small model) --------------------------------------

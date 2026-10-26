@@ -9,9 +9,10 @@ from apps.core.api import AppError
 from apps.core.i18n import tr, tr_lines
 from apps.core.models import SiteConfig, track
 from apps.growth import scoring
+from apps.growth.scoring import owner_level
 from apps.growth.views import checkin_due, lesson_rows, require_plan, score_payload
 
-from . import activity, weekly
+from . import activity, campaign
 from .models import ChallengeDay, ChallengeDayDone, ChallengeRun, ContentItem, Lesson, LessonProgress, Week
 
 
@@ -97,6 +98,8 @@ def path_days(user, segment):
     run = getattr(user, "challenge", None)
     done = {d.day: d for d in run.days_done.all()} if run else {}
     lessons_done = set(LessonProgress.objects.filter(user=user, completed_at__isnull=False).values_list("lesson_id", flat=True))
+    biz = getattr(user, "business", None)
+    optional = bool(biz) and owner_level(biz) == "intermediate"
     today = timezone.localdate()
     out = []
     prev_done_date = None
@@ -105,7 +108,7 @@ def path_days(user, segment):
         if d.lesson_id:
             les = d.lesson
             item["lesson"] = {"slug": les.slug, "title": tr(les, "title"), "minutes": lesson_minutes(les),
-                              "completed": les.id in lessons_done}
+                              "completed": les.id in lessons_done, "optional": optional}
             item["minutes"] = d.minutes + lesson_minutes(les)
         if d.day in done:
             item["status"] = "done"
@@ -148,6 +151,7 @@ def path_payload(user):
         "total": len(days),
         "current": next((d for d in days if d["status"] in ("open", "tomorrow")), None),
         "week1_done": bool(week1) and all(d["status"] == "done" for d in week1),
+        "all_done": bool(days) and all(d["status"] == "done" for d in days),
         "growth": has_tier(user, "growth"),
         "weeks": weeks,
     }
@@ -191,7 +195,7 @@ def challenge_day_done(request, day):
         raise AppError("plan_required", "This task is part of a paid plan.", status_code=402)
     if state["status"] not in ("open", "done"):
         raise AppError("day_locked", "Finish the earlier days first.", status_code=409)
-    if state["lesson"] and not state["lesson"]["completed"]:
+    if state["lesson"] and not state["lesson"]["completed"] and not state["lesson"]["optional"]:
         raise AppError("lesson_first", "Do today's short lesson first.", status_code=409, slug=state["lesson"]["slug"])
     run = getattr(request.user, "challenge", None) or ChallengeRun.objects.create(user=request.user)
     ChallengeDayDone.objects.get_or_create(run=run, day=day, defaults={"note": (request.data.get("note") or "")[:300]})
@@ -272,10 +276,8 @@ def home(request):
         today = {"kind": "tomorrow", "day": cur["day"], "title": cur["title"]}
     elif p["week1_done"] and not p["growth"]:
         today = {"kind": "upgrade"}
-    elif weekly.availability(user, biz) is None:
-        w = weekly.week_payload(user, biz)
-        nxt = next((i for i in w["items"] if not i["done"]), None)
-        today = {"kind": "week", "done": w["done_count"], "total": w["total"], "next": nxt}
+    elif p["all_done"] and p["growth"]:
+        today = {"kind": "campaign"}
     else:
         today = {"kind": "focus", "focus": focus[0] if focus else None}
 
@@ -284,7 +286,9 @@ def home(request):
         "weeks_available": activity.weeks_available(user),
         "name": user.first_name,
         "tier": tier(user),
+        "level": owner_level(biz),
         "today": today,
+        "campaign": home_campaign(user),
         "path": {k: p[k] for k in ("done_count", "total", "current", "week1_done", "growth")}
                 | {"weeks": [{"number": w["number"], "unlocked": w["unlocked"],
                               "days": [{"day": d["day"], "status": d["status"]} for d in w["days"]]} for w in p["weeks"]]},
@@ -297,30 +301,106 @@ def home(request):
     })
 
 
-@api_view(["GET"])
-def week(request):
-    """This week's plan (Run) and the owner's numbers (Improve)."""
-    biz = require_plan(request.user)
-    return Response(weekly.week_payload(request.user, biz))
+def home_campaign(user):
+    """The Home card: this campaign's progress and next task, or an invitation to plan one."""
+    if not campaign.available(user):
+        return None
+    cur = campaign.current(user)
+    if cur is None:
+        return {"planned": False, "festival": campaign.next_festival()}
+    r = campaign.row(user, cur)
+    flat = [i for w in r["weeks"] for i in w["items"]]
+    nxt = next((i for w in r["weeks"] if w["number"] >= r["week_now"] for i in w["items"] if not i["done"]), None)
+    nxt = nxt or next((i for i in flat if not i["done"]), None)
+    return {"planned": True, "goal": r["goal"], "week_now": r["week_now"], "done": r["done_count"], "total": r["total"],
+            "next": nxt, "festival": r["festival"], "end": r["end"]}
+
+
+def _require_campaigns(user):
+    biz = require_plan(user)
+    if not campaign.available(user):
+        raise AppError("plan_required", "Monthly campaigns are part of the Growth plan.", status_code=402, min_tier="growth")
+    return biz
+
+
+@api_view(["GET", "POST"])
+def campaign_view(request):
+    """GET: this campaign (Run). POST {goal}: plan one now, or change the goal before the first task is done."""
+    user = request.user
+    if request.method == "GET":
+        return Response(campaign.payload(user, require_plan(user)))
+    biz = _require_campaigns(user)
+    goal = request.data.get("goal")
+    if goal not in campaign.GOALS:
+        raise AppError("bad_goal", "Please pick a goal.")
+    cur = campaign.current(user)
+    if cur is None:
+        campaign.create(user, biz, goal)
+        track("campaign_planned", user, goal=goal)
+    elif campaign.done_count(user, cur) == 0:
+        campaign.change_goal(user, biz, cur, goal)
+    else:
+        raise AppError("campaign_started", "This campaign has started. Choose a new goal for next month.", status_code=409)
+    return Response(campaign.payload(user, biz))
 
 
 @api_view(["POST"])
-def week_done(request):
-    biz = require_plan(request.user)
-    if weekly.availability(request.user, biz):
-        raise AppError("plan_required", "Weekly plans start after your 4-week plan, on Growth.", status_code=402)
-    plan = weekly.current_plan(request.user, biz)
+def campaign_done(request):
+    user = request.user
+    biz = _require_campaigns(user)
+    cur = campaign.current(user)
+    if cur is None:
+        raise AppError("no_campaign", "Plan this month's campaign first.", status_code=409)
     key, done = request.data.get("key"), bool(request.data.get("done", True))
-    for item in plan.items:
-        if item["key"] == key:
-            if done and not item["done"]:
-                track("week_action_done", request.user, action=key)
-            item["done"] = done
-            break
-    else:
-        raise AppError("not_found", "This step is not in this week's plan.", status_code=404)
-    plan.save(update_fields=["items"])
-    return Response(weekly.week_payload(request.user, biz))
+    item = campaign.toggle(user, cur, key, done)
+    if item is None:
+        raise AppError("not_found", "This task is not in this campaign.", status_code=404)
+    if done:
+        track("campaign_task_done", user, task=item["action"])
+    return Response(campaign.payload(user, biz))
+
+
+def _review_campaign(user):
+    camp = campaign.current(user) or user.campaigns.filter(start__lte=timezone.localdate()).first()
+    if camp is None:
+        raise AppError("no_campaign", "Plan this month's campaign first.", status_code=409)
+    return camp
+
+
+@api_view(["GET", "POST"])
+def campaign_review(request):
+    """Improve: the numbers for these 4 weeks next to the last 4, what worked, and one tip.
+    POST {orders_inr, worked: {content_id: bool}, reviewed: true} saves the owner's part."""
+    user = request.user
+    biz = _require_campaigns(user)
+    camp = _review_campaign(user)
+    if request.method == "POST":
+        if "orders_inr" in request.data:
+            v = request.data.get("orders_inr")
+            try:
+                camp.orders_inr = None if v in (None, "") else max(0, min(int(v), 100_000_000))
+            except (TypeError, ValueError):
+                raise AppError("bad_number", "Please type a number.") from None
+        for pk, worked in (request.data.get("worked") or {}).items():
+            user.content_items.filter(pk=pk).update(worked=bool(worked))
+        if request.data.get("reviewed") and not camp.reviewed_at:
+            camp.reviewed_at = timezone.now()
+            track("campaign_reviewed", user, goal=camp.goal)
+        camp.save(update_fields=["orders_inr", "reviewed_at"])
+    return Response(campaign.review(user, biz, camp))
+
+
+@api_view(["POST"])
+def campaign_next(request):
+    """Plan the next 4 weeks: same steps, shaped by this campaign's numbers. Starts when this one ends."""
+    user = request.user
+    biz = _require_campaigns(user)
+    goal = request.data.get("goal")
+    if goal not in campaign.GOALS:
+        raise AppError("bad_goal", "Please pick a goal.")
+    camp = campaign.plan_next(user, biz, goal)
+    track("campaign_next_planned", user, goal=goal)
+    return Response(campaign.payload(user, biz) | {"planned": campaign.row(user, camp)})
 
 
 @api_view(["GET"])

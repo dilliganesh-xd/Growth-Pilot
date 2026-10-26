@@ -11,9 +11,19 @@ renews until cancelled; there is no free plan, "Not now" goes back to the report
 My plan: one path of 22 days over 4 weeks, each day a short lesson (where one fits) then a task with an AI helper
 (week 1 on every plan, weeks 2-4 on the Growth plan; lessons open with their day), a post maker that turns the
 owner's photo and the AI caption into a ready Instagram post, "one photo → a week of marketing", a "Write in"
-language choice on every AI helper, then on Growth a fresh weekly plan every week after the 4 weeks (festivals,
-weakest areas, and the owner's own weekly numbers from the check-in), lesson library, AI coach chat, AI Studio, My posts,
-weekly check-in and weekly report, My Shop (business memory, plan, refunds, language, theme, delete account).
+language choice on every AI helper, lesson library, AI coach chat, AI Studio, My posts, weekly check-in and weekly
+report, My Business (level, business memory, plan, refunds, language, theme, delete account).
+
+Owner level: the Growth Score sets Beginner (below 55: lessons first, 3 campaign tasks a week) or Intermediate
+(lessons optional, campaign first on Home, 4 tasks a week). The owner can change it in My Business.
+
+Campaign Studio (Growth): one campaign every 4 weeks. The owner picks a goal (more orders, more walk-ins, clear slow
+stock) and gets a 4-week plan: week 1 plan and create, week 2 create, week 3 run, week 4 improve. A festival inside the
+campaign adds its pack a week before the day. Tools: "Create 3 posters" (1080 x 1350, drawn on the phone in Tamil,
+Hindi or English fonts; AI writes the words only, the owner's offer is drawn exactly as typed), festival packs (4 posts,
+poster, WhatsApp broadcast, greeting), and "My month" (numbers vs the last campaign, sales total, Growth Score change,
+which posts worked, one tip worked out from the numbers, "Plan next month"). AI never adds prices, discounts or dates:
+an answer with a number the owner did not give falls back to the template.
 
 ## Stack
 
@@ -104,7 +114,8 @@ frontend/src
   `subscription.completed`. Each renewal charge becomes an order and extends access by one period.
 - Test mode (no keys): payments are test payments. Run `python manage.py renew_mock_subscriptions` daily to simulate
   renewals of test subscriptions.
-- Weekly plans pick from the actions and festivals in Admin > Week actions / Festivals. Check moving festival dates
+- Campaigns pick their tasks from Admin > Week actions (the template library; tool, topic and fixed message per task)
+  and Festivals. Task order per goal is `LAYOUTS` in `apps/learning/campaign.py`. Check moving festival dates
   (Diwali) every year.
 
 ## Static demo (no backend)

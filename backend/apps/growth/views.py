@@ -244,6 +244,7 @@ def results_payload(user):
             "opportunity": focus[0]["title"] if focus else None,
         },
         "score": score,
+        "level": scoring.owner_level(biz),
         "focus": focus,
         "avoid_ads": scoring.avoid_ads(biz, areas),
         "tools": scoring.tools_for(biz, areas),
@@ -309,11 +310,15 @@ def business(request):
             if field in request.data:
                 max_len = Business._meta.get_field(field).max_length or 1000
                 setattr(biz, field, str(request.data.get(field) or "").strip()[:max_len])
+        if request.data.get("level") in ("", "beginner", "intermediate"):
+            biz.level = request.data["level"]
+            track("level_changed", request.user, level=biz.level or "auto")
         biz.save()
     return Response({
         "fields": {f: getattr(biz, f) for f in Business.EDITABLE_FIELDS},
         "segment": tr(biz.segment, "name") if biz.segment else None,
         "memory_summary": biz.memory_summary,
+        "level": scoring.owner_level(biz), "level_choice": biz.level,
         "score": score_payload(biz),
         "checkin_due": checkin_due(biz),
     })

@@ -286,30 +286,77 @@ class JourneyTest(TestCase):
         self.assertTrue(r["subscription"]["cancel_at_period_end"])
         self.assertEqual(self.client.get("/api/me").json()["tier"], "growth")
 
-    def test_weekly_plan_after_the_path_and_numbers(self):
+    def test_campaign_studio_plan_run_and_review(self):
         import base64
-        from apps.learning import weekly
+        import datetime
+        from django.utils import timezone
+        from apps.learning.models import Festival
+        Festival.objects.all().delete()
+        fest = Festival.objects.create(name="Test Festival", date=timezone.localdate() + datetime.timedelta(days=12),
+                                       offer_topic="Festival offer")
         self.signup(phone="9000000008")
         self.interview()
+        # The ₹149 challenge does not include campaigns.
+        self.buy("sprint")
+        self.assertFalse(self.client.get("/api/campaign").json()["available"])
+        self.assertEqual(self.post("/api/campaign", {"goal": "orders"}).status_code, 402)
         self.buy("growth_monthly")
-        self.assertEqual(self.client.get("/api/week").json()["reason"], "path")
-        for day in range(1, 23):
-            self.do_day(day)
-        week = self.client.get("/api/week").json()
-        self.assertTrue(week["available"])
-        self.assertEqual(week["total"], 4)
-        self.assertEqual(self.client.get("/api/home").json()["today"]["kind"], "week")
-        key = week["items"][0]["key"]
-        week = self.post("/api/week/done", {"key": key}).json()
-        self.assertEqual(week["done_count"], 1)
-        # Improve: the check-in's numbers shape the next plan.
-        r = self.post("/api/checkin", {"answers": {}, "numbers": {"enquiries": 20, "sales": 2, "repeat_customers": 0}})
-        self.assertEqual(r.status_code, 200)
-        self.assertEqual(self.client.get("/api/week").json()["numbers"], {"enquiries": 20, "sales": 2, "repeat_customers": 0})
-        from apps.accounts.models import User
-        u = User.objects.get(phone="9000000008")
-        keys = [i["key"] for i in weekly.build_items(u, u.business, weekly.monday())]
-        self.assertTrue({"followup-5", "old-buyers"} & set(keys), keys)
+        c = self.client.get("/api/campaign").json()
+        self.assertTrue(c["available"])
+        self.assertIsNone(c["current"])
+        self.assertEqual(self.client.get("/api/home").json()["campaign"], {"planned": False, "festival": c["festival"]})
+        self.assertEqual(self.post("/api/campaign", {"goal": "nope"}).json()["error"]["code"], "bad_goal")
+
+        # Plan: 4 weeks, the festival pack lands a week before the day, beginners get 3 tasks a week.
+        cur = self.post("/api/campaign", {"goal": "orders"}).json()["current"]
+        self.assertEqual(len(cur["weeks"]), 4)
+        self.assertEqual(cur["festival"]["id"], fest.pk)
+        tools = [i["tool"] for w in cur["weeks"] for i in w["items"]]
+        self.assertIn("pack", tools)
+        self.assertIn("posters", tools)
+        self.assertTrue(all(len(w["items"]) == 3 for w in cur["weeks"]))
+        self.assertEqual(self.client.get("/api/business").json()["level"], "beginner")
+        # The goal can change until the first task is done.
+        cur = self.post("/api/campaign", {"goal": "slow_stock"}).json()["current"]
+        self.assertEqual(cur["goal"], "slow_stock")
+        key = cur["weeks"][0]["items"][0]["key"]
+        cur = self.post("/api/campaign/done", {"key": key}).json()["current"]
+        self.assertEqual(cur["done_count"], 1)
+        self.assertEqual(self.post("/api/campaign", {"goal": "orders"}).json()["error"]["code"], "campaign_started")
+        home = self.client.get("/api/home").json()["campaign"]
+        self.assertTrue(home["planned"])
+        self.assertEqual(home["done"], 1)
+
+        # Intermediate owners get 4 a week (next campaign) and can skip lessons.
+        self.client.patch("/api/business", {"level": "intermediate"}, content_type="application/json")
+        self.assertEqual(self.client.get("/api/business").json()["level"], "intermediate")
+
+        # Create: 3 posters and a festival pack, never with numbers the owner did not give.
+        r = self.post("/api/ai/posters", {"product": "cotton kurti", "offer": "10% off"}).json()
+        self.assertEqual(len(r["posters"]), 3)
+        self.assertIn("10% off", r["posters"][2]["caption"])
+        r = self.post("/api/ai/pack", {"festival": fest.pk, "offer": "Free gift"}).json()
+        self.assertEqual([i["label"] for i in r["items"]][-2:], ["WhatsApp broadcast", "Greeting"])
+        from apps.coach.llm import invents_numbers
+        self.assertTrue(invents_numbers("Now 20% off", "Free gift"))
+        self.assertFalse(invents_numbers("Now 10% off", "10% off"))
+
+        # Run + Improve: numbers tick the numbers task; the review counts them and gives one tip.
+        self.post("/api/checkin", {"answers": {}, "numbers": {"enquiries": 20, "sales": 2, "repeat_customers": 0}})
+        rev = self.client.get("/api/campaign/review").json()
+        self.assertEqual(rev["totals"], {"enquiries": 20, "sales": 2, "repeat_customers": 0})
+        self.assertEqual(rev["insight"]["key"], "follow_up")
+        saved = self.post("/api/content", {"kind": "posts", "items": [{"label": "Offer", "text": "Poster caption"}]}).json()["items"][0]
+        rev = self.post("/api/campaign/review", {"orders_inr": 42000, "worked": {str(saved["id"]): True}, "reviewed": True}).json()
+        self.assertEqual(rev["orders_inr"], 42000)
+        self.assertEqual(rev["insight"], {"key": "worked", "kind": "posts", "label": "Offer", "n": 1})
+        self.assertTrue(rev["campaign"]["reviewed"])
+        # Plan next month: starts when this one ends, shaped by the numbers (many asked, few bought).
+        nxt = self.post("/api/campaign/next", {"goal": "orders"}).json()["planned"]
+        self.assertEqual(nxt["start"], (datetime.date.fromisoformat(cur["end"]) + datetime.timedelta(days=1)).isoformat())
+        self.assertTrue(all(len(w["items"]) >= 3 for w in nxt["weeks"]))
+        self.assertIn("followup-5", [i["action"] for i in nxt["weeks"][1]["items"]])
+        self.assertIsNotNone(self.client.get("/api/campaign").json()["next"])
 
         # One photo -> a week of marketing.
         png = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"0" * 64).decode()
