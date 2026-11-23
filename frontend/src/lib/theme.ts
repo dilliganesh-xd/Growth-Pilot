@@ -5,10 +5,10 @@ export type ThemePref = 'system' | 'light' | 'dark'
 // Light by default; dark only when the owner picks it.
 const store = storage<ThemePref>('ingage.theme', 'light')
 const listeners = new Set<() => void>()
-const media = window.matchMedia('(prefers-color-scheme: dark)')
 
+// Light unless the owner picked dark. A "system" value saved by an older build no longer follows the phone.
 function resolved(pref: ThemePref): 'dark' | 'light' {
-  return pref === 'dark' || (pref === 'system' && media.matches) ? 'dark' : 'light'
+  return pref === 'dark' ? 'dark' : 'light'
 }
 
 function apply(pref: ThemePref) {
@@ -21,8 +21,6 @@ function apply(pref: ThemePref) {
   requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('theme-switching')))
   listeners.forEach((l) => l())
 }
-
-media.addEventListener('change', () => apply(store.get()))
 
 /** Switch theme. With an origin point, the new theme grows out of it as a circle (View Transitions). */
 export function setTheme(pref: ThemePref, origin?: { x: number; y: number }) {

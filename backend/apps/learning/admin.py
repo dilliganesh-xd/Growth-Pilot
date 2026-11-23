@@ -1,7 +1,8 @@
 from django.contrib import admin
 from modeltranslation.admin import TranslationAdmin, TranslationStackedInline, TranslationTabularInline
 
-from .models import Campaign, ChallengeDay, ContentItem, Pack, PackOwnership, PackTask, Festival, Lesson, LessonExample, LessonProgress, QuizItem, Week, WeekAction, WeekResult
+from .models import (ReadyPack, Campaign, ChallengeDay, ContentItem, DailyGoal, DailyReminder, DailyProgress, DailyTaskProgress, Module, Topic, TopicTask, UserPath, Festival, Lesson, LessonExample, LessonProgress, Mission, MissionAsset,
+                     MissionProgress, MissionStep, Pack, PackOwnership, PackTask, QuizItem, Week, WeekAction, WeekResult)
 
 
 @admin.register(Week)
@@ -100,3 +101,109 @@ class PackAdmin(TranslationAdmin):
 class PackOwnershipAdmin(admin.ModelAdmin):
     list_display = ("user", "pack", "order", "created_at")
     search_fields = ("user__phone",)
+
+
+class MissionStepInline(TranslationStackedInline):
+    model = MissionStep
+    extra = 0
+
+
+class MissionAssetInline(TranslationStackedInline):
+    model = MissionAsset
+    extra = 0
+
+
+@admin.register(Mission)
+class MissionAdmin(TranslationAdmin):
+    list_display = ("number", "title", "segment", "minutes", "published")
+    list_display_links = ("title",)
+    list_editable = ("published",)
+    list_filter = ("segment",)
+    fieldsets = (
+        (None, {"fields": ("segment", "number", "icon", "minutes", "published", "title", "subtitle", "goal", "outcome")}),
+        ("Learn", {"fields": ("learn", "lesson")}),
+    )
+    inlines = [MissionStepInline, MissionAssetInline]
+
+
+@admin.register(MissionProgress)
+class MissionProgressAdmin(admin.ModelAdmin):
+    list_display = ("user", "mission", "learned", "checked", "started_at", "completed_at")
+    list_filter = ("mission",)
+    search_fields = ("user__phone",)
+
+
+@admin.register(Module)
+class ModuleAdmin(TranslationAdmin):
+    list_display = ("number", "title", "topic_count")
+
+    @admin.display(description="Topics")
+    def topic_count(self, obj):
+        return obj.topics.count()
+
+
+class TopicTaskInline(TranslationStackedInline):
+    model = TopicTask
+    extra = 0
+    fields = ("order", "make", "ai_kind", "layout", "channel", "minutes", "level", "headline", "cta", "caption")
+
+
+@admin.register(Topic)
+class TopicAdmin(TranslationAdmin):
+    list_display = ("key", "title", "module", "order", "has_video", "task_count", "published")
+    list_display_links = ("title",)
+    list_editable = ("published",)
+    list_filter = ("module", "review")
+    inlines = [TopicTaskInline]
+    fieldsets = (
+        (None, {"fields": ("key", "module", "order", "published", "review", "title")}),
+        ("Learn", {"fields": ("video_url", "learn_minutes", "idea", "points")}),
+        ("Knowledge check", {"fields": ("check_question", "check_options", "check_answer")}),
+        ("Who gets it first", {"fields": ("skip_if", "interest", "area")}),
+    )
+
+    @admin.display(boolean=True, description="Video")
+    def has_video(self, obj):
+        return bool(obj.video_url)
+
+    @admin.display(description="Tasks")
+    def task_count(self, obj):
+        return obj.tasks.count()
+
+
+@admin.register(UserPath)
+class UserPathAdmin(admin.ModelAdmin):
+    list_display = ("user", "goal", "level", "built_at")
+    readonly_fields = ("topics",)
+
+
+@admin.register(DailyGoal)
+class DailyGoalAdmin(admin.ModelAdmin):
+    list_display = ("user", "key", "target", "set_at")
+
+
+@admin.register(DailyProgress)
+class DailyProgressAdmin(admin.ModelAdmin):
+    list_display = ("user", "day", "learned_at", "posted_at")
+    list_filter = ("day",)
+
+
+@admin.register(DailyTaskProgress)
+class DailyTaskProgressAdmin(admin.ModelAdmin):
+    list_display = ("user", "day", "task", "made_at", "posted_at")
+    list_filter = ("day",)
+
+
+@admin.register(DailyReminder)
+class DailyReminderAdmin(admin.ModelAdmin):
+    list_display = ("user", "enabled", "time", "evening", "last_sent", "last_evening")
+    list_filter = ("enabled", "evening")
+    search_fields = ("user__phone", "user__name")
+
+
+@admin.register(ReadyPack)
+class ReadyPackAdmin(admin.ModelAdmin):
+    list_display = ("user", "date", "theme", "product", "language", "shared", "rewrites")
+    list_filter = ("theme", "date", "language")
+    search_fields = ("user__phone", "user__first_name", "product")
+    readonly_fields = ("user", "date", "language", "theme", "product", "festival", "words", "shared", "rewrites", "created_at")

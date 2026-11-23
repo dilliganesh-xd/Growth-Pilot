@@ -13,3 +13,8 @@ frontend/dev-dist/
 *.log
 .DS_Store
 ingage-ai-demo.zip
+
+# Build zips and old demo copies
+*.zip
+ingage-ai-demo-*/
+frontend/dist-demo/

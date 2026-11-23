@@ -1,7 +1,10 @@
 from django.contrib import admin, messages
 from modeltranslation.admin import TranslationAdmin
 
-from .models import Entitlement, ImageCredit, Order, Plan, RefundRequest, Subscription
+from django.conf import settings
+from django.utils.html import format_html
+
+from .models import Entitlement, ImageCredit, InviteCode, Order, Plan, RefundRequest, Subscription
 from .views import approve_refund
 
 
@@ -28,9 +31,33 @@ class OrderAdmin(admin.ModelAdmin):
     readonly_fields = [f.name for f in Order._meta.fields]
 
 
+@admin.register(InviteCode)
+class InviteCodeAdmin(admin.ModelAdmin):
+    list_display = ("code", "note", "tier", "days", "used", "active", "expires_at", "link")
+    list_filter = ("active", "tier")
+    search_fields = ("code", "note")
+    readonly_fields = ("uses", "link", "created_at")
+
+    @admin.display(description="Used")
+    def used(self, obj):
+        return f"{obj.uses} / {obj.max_uses}"
+
+    @admin.display(description="Invite link")
+    def link(self, obj):
+        if not obj.pk:
+            return "-"
+        url = f"{settings.SITE_URL or ''}/?invite={obj.code}"
+        return format_html('<a href="{}" target="_blank" rel="noopener">{}</a>', url, url)
+
+    def save_model(self, request, obj, form, change):
+        from apps.core.beta import clean_code
+        obj.code = clean_code(obj.code)
+        super().save_model(request, obj, form, change)
+
+
 @admin.register(Entitlement)
 class EntitlementAdmin(admin.ModelAdmin):
-    list_display = ("user", "plan", "tier", "starts_at", "ends_at", "revoked")
+    list_display = ("user", "plan", "tier", "starts_at", "ends_at", "invite", "revoked")
     list_filter = ("tier", "revoked")
     search_fields = ("user__phone",)
 

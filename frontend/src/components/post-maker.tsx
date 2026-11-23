@@ -89,7 +89,7 @@ export function PostMaker({ open, onOpenChange, caption, photoTip, initialFile }
 
   async function share() {
     if (!blob) return
-    const file = new File([blob], 'ingage-post.jpg', { type: 'image/jpeg' })
+    const file = new File([blob], 'growth-pilot-post.jpg', { type: 'image/jpeg' })
     // Instagram usually ignores shared text, so the caption also goes to the clipboard.
     await copyText(caption)
     if (navigator.canShare?.({ files: [file] })) {
@@ -107,7 +107,7 @@ export function PostMaker({ open, onOpenChange, caption, photoTip, initialFile }
     if (!blob) return
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
-    a.download = 'ingage-post.jpg'
+    a.download = 'growth-pilot-post.jpg'
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 2000)
     toast.success(t('post.saved'))

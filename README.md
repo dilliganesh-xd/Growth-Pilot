@@ -3,9 +3,105 @@
 An AI business growth coach for small business owners, in English, Tamil and Hindi.
 Pilot build: Boutique & Fashion owners in Tamil Nadu.
 
-**Owner journey:** 14 tap questions with insight screens (no account needed; answers stay on the phone) →
-mobile OTP sign-up (name + consent), which moves the answers to the account → one AI follow-up question →
-Growth Report (score across 6 areas, comparison with other shops, 3 things to fix, 4-week projection, AI help,
+**The integrated platform (current, from the INGAGE AI infographic):**
+
+1. **Discover**: landing page (about, how it works, the four studios, business categories, plans with 7 days free,
+   testimonials, FAQs and contact) → Get started / Register (mobile + code + name).
+2. **Assess**: 11 parts (personal details at registration, then business information, category, stage, products &
+   services, digital presence, challenges, digital skill level, goals, learning interests, preferred language) →
+   **Personalised Business Profile + AI recommendations**. The goal answer becomes the plan goal; the language answer
+   switches the app and the AI.
+3. **Learn**: **7 days free** (no payment): the daily plan's week 1 and every lesson are open; Creative, Marketing and the
+   Assistant work with small daily limits (Site settings: `trial_ai_per_day`, `trial_coach_per_day`, `trial_days`).
+   After the trial: choose Growth or Growth Pro → payment → subscription active. Profile and progress stay visible after
+   the trial; new work asks for a plan. The Rs 149 week is no longer sold.
+4. **Grow**: five tabs: Home, Learn (AI Skilling Studio), Create (AI Creative Studio: posters & flyers, posts, captions,
+   festival creatives, reels & short videos, brand templates), Market (AI Marketing Studio: marketing plans, content
+   calendar, campaigns, offers, target customers, insights) and Assistant (AI Business Assistant). CRM, lead management,
+   follow-ups, social inbox, visibility and analytics are shown as "coming soon".
+
+**Central business profile** (Profile, via the avatar): business information, goal, preferences, the daily reminder
+and the **brand kit**: logo (upload, or "make one from my shop name"), two colours, a poster style (Elegant, Bold sale,
+Minimal, Festive), mobile / WhatsApp number, email, Instagram (optional) and a tagline. **No poster or video is made
+before the brand kit is complete**: the daily poster/video tasks and the Posters, Video and Pack studios show the
+brand kit first (`brand.complete` in `GET /api/business`). Every poster then carries the logo, the colours and a
+contact strip (phone and Instagram), drawn in the chosen style (`frontend/src/lib/poster.ts`, `drawStyled`); the owner
+can switch style on each poster.
+
+**The daily plan: a personal syllabus.** After the goal, every day is one topic: **Learn** (a recorded video, the
+lesson, 3 key points and a one-question knowledge check), then **3-4 tasks**, each **Do → Run**, about **20-40 minutes**
+in all (every task shows its minutes). The day is done (and the streak grows) when every task is ticked.
+
+- **Syllabus** (`apps/core/seed/syllabus.py`, admin: Modules, Topics with their tasks inline): 8 modules, 39 topics,
+  151 tasks. 1 Get set up online, 2 Content that sells (posters), 3 Short videos, 4 WhatsApp selling, 5 Offers,
+  6 Customers coming back, 7 AI for your business, 8 Numbers and growth, plus a weekly review.
+- **Built from the assessment** (`apps/learning/path.py`): the goal sets the order of modules; intermediate owners skip
+  set-up topics for channels they already use (Instagram, Google, WhatsApp, AI) and get the extra tasks; learning
+  interests come first inside a module; the weakest Growth Score area gets its topic on day 2; every 7th day is the
+  weekly review. A new goal only reorders the days ahead, never days already started. Modules are numbered in the
+  owner's own order.
+- **Learn**: `video_url` per topic and per language (empty shows "video coming soon"); the check answer is stored
+  (`check_correct`), right or wrong it shows the answer and the day goes on.
+- **Do / Run, by task type**: *poster* (4 brand styles, photo, product, offer), *video* (9:16 from photos, made on the
+  phone), *WhatsApp message* (AI words, open WhatsApp), *AI text* (caption, 3 post ideas, offer message, follow-up,
+  quick replies, reel script, product details, reply to a complaint, business bio, month plan; Run shows where to put
+  it: catalogue, profile, Google, quick replies, boosted post, notes) and *numbers* (this week's enquiries and orders,
+  saved as the week's result).
+- **Habit**: daily streak with one streak saver a week (one missed day does not break it), badges at 1/3/7/14/28/60
+  days, proof counters (posts, messages, texts, enquiries, orders), a weekly recap (days, tasks, minutes), an "only 10
+  minutes today?" card, an evening nudge on Today after 6 pm, and a path that keeps going (all done shows "your path
+  keeps going"; new topics added in the admin join the end).
+- **Reminders**: on at 9 am when the goal is set; the owner picks the time and the 8 pm evening nudge on Profile
+  (`daily/reminder`). `python manage.py send_daily_reminders` sends what is due (run it every 15 minutes): the daily
+  and evening nudges, the Monday "your plan is ready", Sunday 6 pm numbers (only if not entered), a festival 7 days
+  before, and the monthly check-in. Each goes to the owner's phone as a **web push notification** when they turned
+  it on (Profile reminder card or the welcome tour; needs the installed app or a browser with push) and is recorded
+  as a `reminder_sent` event. WhatsApp: plug a provider into `apps/learning/reminders.py` `notify()`.
+- **Content calendar** (Grow -> Plan your marketing, `/app/content`, API `calendar?start=`): one week, Monday to
+  Sunday. Each day shows the weekly plan's tasks, festivals and the posts the owner scheduled. Saved posts with no
+  day sit below and go onto the chosen day in one tap; a post can also be written straight onto a day
+  (`content` POST with `planned_for`). On the morning of a scheduled post the owner gets a reminder naming it
+  (kind `post`, `apps/learning/calendar.py` + `reminders.py`).
+- **Grow mode (Weekly Plan)**: after the learning path, Today runs on a plan made every Monday
+  (`apps/learning/weekly_plan.py`, API `weekplan`, `weekplan/<key>/done`). Growth and the trial get 5 tasks
+  (Mon offer, Tue poster, Thu follow-up, Fri old customers, Sun numbers); Pro gets one every day (adds a reel and
+  reviews) plus a 4-week campaign in the first week of the month. Last week's numbers steer it (few enquiries ->
+  more posting; many enquiries, few orders -> follow-up), the weakest area gets its task, a festival within 10 days
+  swaps in its poster pack (Growth: once a month; Pro: every festival) and the monthly check-in lands on Sunday
+  every 28 days. Each task opens the AI studio that does it. While learning, the same plan shows on Grow and each
+  day shows where it sits in the weekly routine (Plan, Make & post, Follow up, Bring back, Numbers).
+
+The free trial covers days 1-7; Growth opens the whole path. Days open one after another: finish one and the next opens at once, no waiting for the next day (Site
+settings can switch to one day per calendar day). API: `daily`, `daily/goals`, `daily/goal`, `daily/reminder`, `daily/<n>`, `daily/<n>/learned`
+(`{answer}`), `daily/<n>/tasks/<t>/words|made|posted` (`apps/learning/daily.py`).
+The earlier tools below (Campaign Studio, Missions, coach, lesson library, packs, check-ins) are still in the code
+and reachable by URL, but no longer linked from the app.
+
+**Growth Score and Your Revenue Opportunity** (Growth Pilot spec; `apps/growth/scoring.py`, `apps/growth/report.py`):
+
+- **Six dimensions, weighted:** enquiry conversion 25%, social discovery 20%, repeat business 15%, customer
+  reactivation 15%, marketing consistency 15%, customer engagement 10% (`AREA_WEIGHTS`). Overall = sum of
+  sub-score x weight. The score is diagnostic only: it finds the gaps and never turns into rupees.
+- **Revenue Opportunity Map:** one card per gap, each from its own business driver. Enquiry conversion = enquiries a
+  month x (potential - current conversion) x order value; repeat = customers a month x repeat-rate lift x order value;
+  reactivation = inactive customers (half of saved numbers) x reactivation lift x order value. Social discovery shows
+  as an enquiry opportunity without rupees (no validated funnel yet). Every input carries its source (your answer,
+  your weekly numbers, typed by you, typical for the business type, model assumption) and every card a confidence
+  level; answers are ranges, so medium/low confidence shows a range (25% / 40%). The model constants sit at the top
+  of the section in `report.py`, to be checked and changed as pilot data comes in.
+- **Combined total:** conversion + repeat + reactivation, cut by 15% when conversion and repeat overlap, and never more
+  than half of today's estimated monthly sales; labelled "Estimated combined opportunity".
+- **Action plan:** the top gaps become actions, each linked to the first day in the owner's plan that works on it.
+- **Results tracking:** each score snapshot keeps its opportunity map; the weekly numbers task also takes repeat
+  customers, old customers back and sales in rupees (optional). The report's "Your results so far" compares the
+  starting estimate with what happened, and logged enquiries replace the estimate (high confidence).
+- `python manage.py seed` re-scores snapshots saved before the six-dimension score.
+
+**Owner journey:** 25 questions with insight screens (no account needed; answers stay on the phone) → four screens
+at `/score` (`POST /api/onboarding/score`, nothing saved): 1 Growth Score, 2 Your Revenue Opportunity, 3 combined
+opportunity, 4 action plan → "Start my 7 free days" → mobile OTP sign-up (name + consent), which moves the answers to
+the account, builds the report and starts the free trial → app. The full report is under Profile →
+Growth Report (score across 6 dimensions, comparison with other shops, 3 things to fix, 4-week projection, AI help,
 tools, plan, PDF, share card) → 7-Day Growth Challenge (₹149, one-time), Growth (₹699/month, ₹499 launch price for
 early users, ₹4,999/year after the first success) or Growth Pro (₹1,299/month, ₹8,999/year after the first success);
 plans renew until cancelled; there is no free plan, "Not now" goes back to the report → app: Home (streak and today's step),
@@ -25,6 +121,17 @@ Hindi or English fonts; AI writes the words only, the owner's offer is drawn exa
 poster, WhatsApp broadcast, greeting), and "My month" (numbers vs the last campaign, sales total, Growth Score change,
 which posts worked, one tip worked out from the numbers, "Plan next month"). AI never adds prices, discounts or dates:
 an answer with a number the owner did not give falls back to the template.
+
+Weekly Missions (Growth): 8 weeks for Boutique & Fashion, each ending in one finished result and an asset pack
+(1 AI Boutique Kickstart, 2 AI Model & Lookbook, 3 Product Ad Films, 4 Owner as Brand Face, 5 Festive & Wedding
+Campaign, 6 WhatsApp Sales System, 7 Customer Reach-out & Reviews, 8 Run Your Month + Dashboard). Each week: Learn
+points (and an optional longer lesson), Do and Run steps that open the existing tools (posters, festival pack, AI
+helpers, messages, weekly numbers, Campaign Studio), and an asset pack (sheets, scripts, prompt packs, trackers as CSV,
+the festival calendar) filled from the business profile with no AI cost. Each mission opens when the one before it is
+finished. Beginners read the Learn points before the steps open; intermediate owners answer a short "what do you
+already have" check that skips those steps, the lesson is optional, and they get extra Run steps. Week 8 ticks itself
+when a campaign is planned and the week's numbers are in, so the 8 weeks lead into the monthly campaign loop.
+Content lives in `apps/core/seed/missions.py` and is editable in the admin (Missions).
 
 ## Stack
 
@@ -83,6 +190,9 @@ Copy `backend/.env.example` to `backend/.env`. Key switches:
 - `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET` — real payments
   (webhook URL: `/api/webhooks/razorpay`).
 - `OTP_PROVIDER=msg91` + `MSG91_AUTH_KEY` + `MSG91_TEMPLATE_ID` — real SMS.
+- `WEBPUSH_PUBLIC_KEY` / `WEBPUSH_PRIVATE_KEY` / `WEBPUSH_SUBJECT` (`mailto:` or `https:` contact) — phone
+  notifications. Make a key pair once (`python -c` with `cryptography`, or any VAPID generator) and keep it: changing
+  it drops every phone that turned reminders on. Without keys the reminder toggle is hidden.
 - `DATABASE_URL=postgres://…`, `REDIS_URL=redis://…` — production data and workers. With Redis, AI backgrounds
   are made by a Celery worker (`celery -A config worker`); without it they run inside the request.
 - `IMAGE_PROVIDER=gemini` + `GEMINI_API_KEY`, or `IMAGE_PROVIDER=openai` + `OPENAI_API_KEY` — real AI poster
@@ -99,7 +209,7 @@ support WhatsApp/email, and the launch offer (on/off and an optional end date).
 backend/
   apps/accounts   users (phone), OTP, consent, account deletion
   apps/growth     segments, interview questions/options (scoring points), answers, Growth Score, focus rules, tools
-  apps/learning   weeks, lessons (learn/see/try/use/save), daily tasks (7-day challenge + weeks 2-4), progress, content plan, home feed
+  apps/learning   weeks, lessons (learn/see/try/use/save), daily tasks (7-day challenge + weeks 2-4), weekly missions, progress, content plan, home feed
   apps/billing    plans, orders, entitlements, refunds, Razorpay, access rules (sprint / growth; no free plan)
   apps/coach      LLM layer (mock + Anthropic), prompts, daily limits, usage/cost log, streaming chat
   apps/core       site settings, funnel events, metrics dashboard, seed content (apps/core/seed)
@@ -173,6 +283,9 @@ The same image runs on Render, Railway, Fly.io or a VPS: set the variables from 
 `DATABASE_URL` and `REDIS_URL` from the platform, and run a second service with
 `celery -A config worker` for background jobs. Razorpay webhook URL: `https://<your-domain>/api/webhooks/razorpay`.
 
+Daily reminders: schedule `python manage.py send_daily_reminders` every 15 minutes (cron, or a platform scheduler), e.g.
+`*/15 * * * * docker compose exec -T web python manage.py send_daily_reminders`.
+
 CI (`.github/workflows/ci.yml`) runs the backend tests, a missing-migrations check, the frontend type check and
 build, and a Docker build on every push and pull request.
 
@@ -185,3 +298,5 @@ These need people, keys or decisions, not code:
 - Real keys for Razorpay, MSG91 (with a DLT-approved OTP template) and Anthropic; production `SECRET_KEY`, domain, HTTPS.
 - Try it with 2-3 boutique owners on real phones (Android Chrome and iPhone Safari), including the PDF download.
 - Pick an analytics tool if you want one beyond the built-in pilot dashboard.
+- Record the topic videos (39 topics, per language) and paste their links in the admin (Topics, video URL).
+- Choose a WhatsApp Business API or SMS provider for the daily reminders and connect it in `apps/learning/reminders.py`.

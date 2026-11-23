@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { LanguageSwitcher, Logo, LogoMark, ThemeToggle } from '@/components/brand'
+import { changeLanguage, LanguageSwitcher, Logo, LogoMark, ThemeToggle } from '@/components/brand'
 import { useErrorText } from '@/components/generator'
 import { EASE, ErrorState, PageLoader } from '@/components/layout'
 import { BeforeAfter, ChipCloud, GrowthChart } from '@/components/charts'
@@ -15,11 +15,12 @@ import { GlowRing } from '@/components/visual'
 import { Button } from '@/components/ui/button'
 import { Badge, ChoiceCard, IconTile, Input, Textarea } from '@/components/ui/primitives'
 import { OPTION_META, QuestionArt } from '@/components/onboarding-art'
+import { LanguageScreen, langPicked } from '@/components/journey'
 import { useT } from '@/i18n'
 import { api } from '@/lib/api'
 import { loadGuestAnswers, saveGuestAnswers } from '@/lib/onboarding'
 import { queryClient, useMe } from '@/lib/queries'
-import type { Question, Tr } from '@/lib/types'
+import type { Lang, Question, Tr } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 interface InterviewData {
@@ -30,13 +31,24 @@ interface InterviewData {
 }
 type Answer = { values: string[]; text: string }
 
-/** Interview questions grouped into short chapters, like lessons in a learning app. */
-const SECTION_OF: Record<string, 'business' | 'found' | 'customers' | 'goals'> = {
-  segment: 'business', products: 'business', customers: 'business',
-  channels: 'found', enquiries: 'found', posting: 'found', google_profile: 'found',
-  followup: 'customers', offers: 'customers', repeat: 'customers',
-  ai: 'goals', challenge: 'goals', daily_time: 'goals', city: 'goals',
+/**
+ * The assessment's 11 parts (personal details come at registration, so the questions start at part 2):
+ * business information, category, stage, products & services, digital presence, challenges,
+ * digital skill level, goals, learning interests, preferred language.
+ */
+const SECTIONS = ['business', 'category', 'stage', 'products', 'presence', 'challenges', 'skill', 'goals', 'interests'] as const
+type Section = (typeof SECTIONS)[number]
+const SECTION_OF: Record<string, Section> = {
+  shop: 'business', city: 'business', segment: 'category', stage: 'stage', products: 'products', customers: 'products',
+  channels: 'presence', enquiries: 'presence', posting: 'presence', google_profile: 'presence',
+  order_value: 'products', monthly_customers: 'products',
+  challenge: 'challenges', followup: 'challenges', offers: 'challenges', repeat: 'challenges',
+  customer_list: 'challenges', reactivation: 'challenges', reviews: 'challenges',
+  skill: 'skill', ai: 'skill', goal: 'goals', daily_time: 'goals', interests: 'interests',
 }
+/** A short "well done" screen only before these bigger parts, not between every part. */
+const MILESTONE_BEFORE: Section[] = ['presence', 'skill', 'interests']
+const TOTAL_PARTS = SECTIONS.length + 1
 
 
 type Insight = 'ba' | 'helpers' | 'time'
@@ -158,7 +170,7 @@ export default function Interview() {
   const errText = useErrorText()
   const nav = useNavigate()
   const { data: me, isLoading: meLoading } = useMe()
-  // Owners answer before signing up. Their answers stay on the phone until they verify their number.
+  // Questions come first, without an account: answers stay on the phone, the score shows, then the OTP saves them.
   const guest = !meLoading && !me
   const q = useQuery({
     queryKey: ['interview', guest ? 'guest' : 'me'],
@@ -178,6 +190,8 @@ export default function Interview() {
   const [otherText, setOtherText] = useState('')
   const [phase, setPhase] = useState<'ask' | 'followup' | 'analysing'>('ask')
   const [interlude, setInterlude] = useState<Interlude>(null)
+  // A guest picks their language on the first screen, before any question.
+  const [langDone, setLangDone] = useState(langPicked)
   const [followupQ, setFollowupQ] = useState('')
   const [followupA, setFollowupA] = useState('')
   const [followupDone, setFollowupDone] = useState(false)
@@ -197,8 +211,8 @@ export default function Interview() {
       setFollowupDone(!!q.data.followup.answer || q.data.completed)
     }
     if (first === -1 && guest) {
-      // All answered on this phone already: the only step left is sign-up.
-      nav('/start?from=onboarding', { replace: true })
+      // All answered on this phone already: show the score again.
+      nav('/score', { replace: true })
       return
     }
     if (first === -1) {
@@ -263,11 +277,12 @@ export default function Interview() {
 
   async function submit(values: string[], text = '') {
     if (!current || cursor === null) return
-    const payload = { key: current.key, values, text: values.includes('other') ? text : '' }
+    const payload = { key: current.key, values, text: values.includes('other') || current.kind === 'text' ? text : '' }
     try {
       const r = await save.mutateAsync(payload)
       const nextAnswers = { ...answers, [current.key]: { values, text: payload.text } }
       setAnswers(nextAnswers)
+      if (current.key === 'language' && values[0]) changeLanguage(values[0] as Lang, !guest)
       if (current.key === 'challenge' && !followupQ && !guest) {
         // Ask the coach's follow-up right after the challenge question, in the background.
         askFollowup.mutate()
@@ -277,9 +292,12 @@ export default function Interview() {
       setDir(1)
       const sectionOf = (k: string) => SECTION_OF[k] ?? 'goals'
       const insight = INSIGHT_AFTER[current.key]
+      const nextSection = nextQ ? sectionOf(nextQ.key) : null
       if (r.reaction) setInterlude({ kind: 'note', text: pick(r.reaction) })
       else if (insight) setInterlude({ kind: 'insight', which: insight, minutes: current.key === 'daily_time' ? Number(values[0]) || 10 : undefined })
-      else if (nextQ && sectionOf(nextQ.key) !== sectionOf(current.key)) setInterlude({ kind: 'milestone', next: t(`ds.sections.${sectionOf(nextQ.key)}`) })
+      else if (nextSection && nextSection !== sectionOf(current.key) && MILESTONE_BEFORE.includes(nextSection)) {
+        setInterlude({ kind: 'milestone', next: t(`ds.sections.${nextSection}`) })
+      }
       setCursor(nxt)
       if (nxt >= total) finishOrFollowup(nextAnswers)
     } catch (e) {
@@ -289,8 +307,12 @@ export default function Interview() {
 
   function finishOrFollowup(nextAnswers: Record<string, Answer>) {
     if (questions.some((qq) => !nextAnswers[qq.key])) return
-    // Sign up now, just before the report. The follow-up question comes right after.
-    if (guest) return nav('/start?from=onboarding')
+    // Guests: work out the score, show it, then ask for the OTP to save the report.
+    if (guest) {
+      setInterlude(null)
+      setPhase('analysing')
+      return void setTimeout(() => nav('/score', { replace: true }), 3400)
+    }
     if (!followupDone) {
       setPhase('followup')
       if (!followupQ && !askFollowup.isPending) askFollowup.mutate()
@@ -321,6 +343,7 @@ export default function Interview() {
     if (cursor > 0) setCursor(cursor - 1)
   }
 
+  if (guest && !langDone) return <Shell><LanguageScreen onDone={() => setLangDone(true)} /></Shell>
   if (meLoading || q.isLoading || cursor === null) return <Shell><PageLoader /></Shell>
   if (q.isError) return <Shell><ErrorState onRetry={() => q.refetch()} /></Shell>
   if (q.data?.completed && phase !== 'analysing') return <Navigate to="/results" replace />
@@ -329,8 +352,8 @@ export default function Interview() {
   const multi = current?.kind === 'multi'
   const otherOpen = !!current && draft.includes('other') && current.allow_other_text
   const section = (current && SECTION_OF[current.key]) || 'goals'
-  const sectionKeys = ['business', 'found', 'customers', 'goals'] as const
-  const segments = sectionKeys.map((sk) => {
+  const text = current?.kind === 'text'
+  const segments = SECTIONS.map((sk) => {
     if (phase === 'analysing' || phase === 'followup') return 1
     const qs = questions.filter((qq) => (SECTION_OF[qq.key] ?? 'goals') === sk)
     return qs.length ? qs.filter((qq) => answers[qq.key]).length / qs.length : 1
@@ -344,7 +367,7 @@ export default function Interview() {
     >
       <AnimatePresence mode="wait" initial={false}>
         {phase === 'analysing' ? (
-          <Analysing key={screenKey} name={me?.first_name ?? ''} />
+          <Analysing key={screenKey} name={me?.first_name || answers.shop?.text || ''} />
         ) : interlude?.kind === 'note' ? (
           <motion.div key={screenKey} {...slide(dir)} className="pt-6">
             <div className="relative overflow-hidden rounded-card border border-primary/30 bg-surface p-6 shadow-pop sm:p-8">
@@ -367,7 +390,7 @@ export default function Interview() {
         ) : interlude?.kind === 'milestone' ? (
           <motion.div key={screenKey} {...slide(dir)} className="flex flex-col items-center pt-10 text-center">
             <motion.div initial={{ scale: 0.6, rotate: -8 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 16, delay: 0.1 }}>
-              <ScoreRing value={Math.round((answeredCount / total) * 100)} size={132} stroke={12} label="%" />
+              <ScoreRing value={Math.round((answeredCount / total) * 100)} size={132} stroke={12} suffix="%" />
             </motion.div>
             <h1 className="mt-7 text-[30px]">{me?.first_name ? t('ds.milestoneTitle', { name: me.first_name }) : t('ds.milestoneTitleNoName')}</h1>
             <p className="mt-3 max-w-sm text-lg text-muted">{t('ds.milestoneBody', { done: answeredCount, total, next: interlude.next })}</p>
@@ -404,13 +427,29 @@ export default function Interview() {
           <motion.div key={screenKey} {...slide(dir)} className="pb-40">
             <QuestionArt qkey={current.key} className="mb-6" />
             <p className="label-mono text-primary" aria-live="polite">
-              {t(`ds.sections.${section}`)} · {t('interview.progress', { n: cursor + 1, total })}
+              {t('interview.part', { n: SECTIONS.indexOf(section) + 2, total: TOTAL_PARTS })} · {t(`ds.sections.${section}`)}
             </p>
             <h1 className="mt-2.5 text-[26px] leading-[1.15] text-pretty sm:text-[32px]">{pick(current.text)}</h1>
             <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1 text-[13px] font-medium text-muted">
               {multi ? <ListChecks className="h-4 w-4 text-primary" /> : <Pointer className="h-4 w-4 text-primary" />}
-              {pick(current.hint) || (multi ? t('ds.pickMany') : t('ds.pickOne'))}
+              {pick(current.hint) || (text ? t('interview.typeHere') : multi ? t('ds.pickMany') : t('ds.pickOne'))}
             </p>
+
+            {text && (
+              <form
+                id="typed"
+                className="mt-7"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  if (otherText.trim()) submit([], otherText.trim())
+                }}
+              >
+                <Input autoFocus value={otherText} onChange={(e) => setOtherText(e.target.value)} placeholder={t(`interview.ph.${current.key}`, { defaultValue: t('interview.typeHere') })} maxLength={120} aria-label={pick(current.text)} />
+                <BottomBar>
+                  <Button type="submit" form="typed" size="xl" block disabled={!otherText.trim()} loading={save.isPending}>{t('common.continue')} <ArrowRight className="h-5 w-5" /></Button>
+                </BottomBar>
+              </form>
+            )}
 
             <motion.div
               className="mt-7 space-y-2.5"

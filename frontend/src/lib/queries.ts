@@ -1,6 +1,6 @@
 import { QueryClient, useQuery } from '@tanstack/react-query'
 import { api, ApiError } from './api'
-import type { AreaKey, CampaignData, CampaignGoal, CampaignItem, ContentItem, DayLesson, DayStatus, FestivalInfo, ImageQuota, LessonRow, Level, Me, PackRow, ServicesData, PathData, Plan, Quota, Results, ReviewData, Score, Tier, Tr, TrList, WeekNumbers, WeekRow } from './types'
+import type { AreaKey, Brand, CampaignData, SiteData, DailyData, DailyDayData, DailyGoalsData, CampaignGoal, CampaignItem, ContentItem, DayLesson, DayStatus, FestivalInfo, ImageQuota, LessonRow, Level, Me, MissionDetail, MissionsData, PackRow, ServicesData, PathData, Plan, Quota, ReadyData, Results, ReviewData, Score, Tier, Tr, TrList, WeekNumbers, WeekRow } from './types'
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -60,6 +60,11 @@ export interface HomeData {
     | { planned: false; festival: FestivalInfo | null }
     | { planned: true; goal: CampaignGoal; week_now: number; done: number; total: number; next: CampaignItem | null; festival: FestivalInfo | null; end: string }
     | null
+  /** Growth only: this week's mission, or all 8 done. */
+  mission:
+    | { all_done: false; done_count: number; total: number; number: number; icon: string; title: Tr; outcome: Tr; steps_done: number; steps_total: number; minutes: number }
+    | { all_done: true; done_count: number; total: number }
+    | null
 }
 
 export interface Streak { count: number; active_today: boolean; week: { date: string; active: boolean; today: boolean }[] }
@@ -77,6 +82,11 @@ export interface WeeklyReport {
 export const useWeeklyReport = (week?: number) =>
   useQuery({ queryKey: ['weekly', week ?? 'latest'], queryFn: () => api.get<WeeklyReport>(`reports/weekly${week ? `?week=${week}` : ''}`) })
 export const useHome = () => useQuery({ queryKey: ['home'], queryFn: () => api.get<HomeData>('home') })
+export const useSite = () => useQuery({ queryKey: ['site'], queryFn: () => api.get<SiteData>('site'), staleTime: 300_000 })
+export const useReady = () => useQuery({ queryKey: ['ready'], queryFn: () => api.get<ReadyData>('ready') })
+export const useDaily = () => useQuery({ queryKey: ['daily'], queryFn: () => api.get<DailyData>('daily') })
+export const useDailyDay = (n: number) => useQuery({ queryKey: ['daily', n], queryFn: () => api.get<DailyDayData>(`daily/${n}`) })
+export const useDailyGoals = () => useQuery({ queryKey: ['daily-goals'], queryFn: () => api.get<DailyGoalsData>('daily/goals') })
 export const usePath = () => useQuery({ queryKey: ['path'], queryFn: () => api.get<PathData>('path') })
 export const useCampaign = () => useQuery({ queryKey: ['campaign'], queryFn: () => api.get<CampaignData>('campaign') })
 export const useReview = () => useQuery({ queryKey: ['review'], queryFn: () => api.get<ReviewData>('campaign/review') })
@@ -106,14 +116,15 @@ export interface LessonData {
   ai_kind: string; use_prompt: Tr; use_input_label: Tr; use_input_placeholder: Tr; save_text: Tr
   progress: { step: number; completed: boolean }; next_slug: string | null
 }
-export const useLesson = (slug: string) => useQuery({ queryKey: ['lesson', slug], queryFn: () => api.get<LessonData>(`learn/${slug}`) })
+export const useLesson = (slug: string, enabled = true) =>
+  useQuery({ queryKey: ['lesson', slug], queryFn: () => api.get<LessonData>(`learn/${slug}`), enabled: enabled && !!slug })
 
 export interface TierFacts {
   lessons: number; lessons_total: number; challenge: boolean; weekly_tasks: number; coach_per_day: number; helpers_per_day: number
   images_per_month: number; packs_included: number
 }
 export interface PlansData {
-  plans: Plan[]; name: string; score: number | null; tier: Tier; mode: 'mock' | 'razorpay'; refund_days: number
+  plans: Plan[]; name: string; score: number | null; growth: { percent: number | null; year: number } | null; tier: Tier; mode: 'mock' | 'razorpay'; refund_days: number
   tiers: Record<Exclude<Tier, 'free'>, TierFacts>
   /** The running plan (switches start when it ends) and a switch already made. */
   current: { code: string; name: Tr; renews_at: string | null; cancel_at_period_end: boolean } | null
@@ -143,11 +154,14 @@ export interface BusinessData {
   fields: Record<string, string>; segment: Tr | null; memory_summary: string; score: Score | null; checkin_due: boolean
   /** The level in use, and the owner's own choice ('' = decided by the Growth Score). */
   level: Level; level_choice: '' | Level
+  brand: Brand
 }
 export const useBusiness = () => useQuery({ queryKey: ['business'], queryFn: () => api.get<BusinessData>('business') })
 
 export const usePacks = () => useQuery({ queryKey: ['packs'], queryFn: () => api.get<{ packs: PackRow[] }>('packs') })
 export const usePack = (code: string) => useQuery({ queryKey: ['pack', code], queryFn: () => api.get<PackRow>(`packs/${code}`) })
+export const useMissions = () => useQuery({ queryKey: ['missions'], queryFn: () => api.get<MissionsData>('missions') })
+export const useMission = (n: number) => useQuery({ queryKey: ['mission', n], queryFn: () => api.get<MissionDetail>(`missions/${n}`) })
 export const useServices = () => useQuery({ queryKey: ['services'], queryFn: () => api.get<ServicesData>('services') })
 export const useBackgrounds = (enabled = true) =>
   useQuery({ queryKey: ['backgrounds'], queryFn: () => api.get<{ styles: string[]; quota: ImageQuota }>('ai/backgrounds'), enabled, staleTime: 0 })

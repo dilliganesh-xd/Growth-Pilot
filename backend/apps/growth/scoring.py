@@ -1,14 +1,15 @@
 """Growth Score and recommendations. Pure rules, no LLM: free per user and explainable.
 
-Each scored option carries points per area (0-100). For one question the best
-selected option counts; an area's score is the mean over the questions that
-touch it. The overall score is the mean of the six areas.
+Each scored option carries points per dimension (0-100). For one question the best
+selected option counts; a dimension's score is the mean over the questions that
+touch it. The overall score is the weighted sum of the six dimensions (AREA_WEIGHTS).
+The score is diagnostic only: rupee estimates come from business inputs (report.opportunities).
 """
 from collections import defaultdict
 
 from apps.core.i18n import tr
 
-from .models import AREA_KEYS, Answer, FocusItem, Option, ScoreSnapshot, Tool
+from .models import AREA_KEYS, AREA_WEIGHTS, Answer, FocusItem, Option, ScoreSnapshot, Tool
 
 DEFAULT_AREA_SCORE = 30
 
@@ -30,8 +31,11 @@ def compute_areas(answer_map):
         for area in touched:
             per_area[area].append(best[area])
     areas = {a: round(sum(per_area[a]) / len(per_area[a])) if per_area[a] else DEFAULT_AREA_SCORE for a in AREA_KEYS}
-    overall = round(sum(areas.values()) / len(areas))
-    return overall, areas
+    return weighted(areas), areas
+
+
+def weighted(areas):
+    return round(sum(areas.get(k, DEFAULT_AREA_SCORE) * w for k, w in AREA_WEIGHTS.items()))
 
 
 def answers_for(business):
@@ -39,8 +43,25 @@ def answers_for(business):
 
 
 def snapshot(business, source="interview"):
+    from . import report  # local: report imports this module
     overall, areas = compute_areas(answers_for(business))
-    return ScoreSnapshot.objects.create(business=business, overall=overall, areas=areas, source=source)
+    opp = report.opportunity(business, areas, business.user)
+    return ScoreSnapshot.objects.create(business=business, overall=overall, areas=areas, opportunity=opp, source=source)
+
+
+def rescore_old(stdout=None):
+    """Snapshots saved before the six-dimension score (old area keys) are scored again from the answers."""
+    from . import report
+    n = 0
+    for snap in ScoreSnapshot.objects.select_related("business", "business__user", "business__segment"):
+        if set(snap.areas) == set(AREA_KEYS) and snap.opportunity:
+            continue
+        overall, areas = compute_areas(answers_for(snap.business))
+        snap.overall, snap.areas = overall, areas
+        snap.opportunity = report.opportunity(snap.business, areas, snap.business.user)
+        snap.save(update_fields=["overall", "areas", "opportunity"])
+        n += 1
+    return n
 
 
 def score_label(overall):
@@ -87,7 +108,7 @@ def focus_items(business, areas, limit=3):
 
 
 def basics_ready(areas):
-    return areas.get("social_media", 0) >= 60 and areas.get("customer_followup", 0) >= 60
+    return areas.get("consistency", 0) >= 60 and areas.get("conversion", 0) >= 60
 
 
 def avoid_ads(business, areas):

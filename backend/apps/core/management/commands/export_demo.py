@@ -20,9 +20,11 @@ from apps.growth import report
 from apps.growth.models import FocusItem, Question, Segment, Tool
 from apps.growth.views import _question_payload
 from apps.growth.scoring import INTERMEDIATE_FROM
-from apps.learning import campaign
+from apps.learning import campaign, daily, missions
 from apps.coach import images
-from apps.learning.models import ChallengeDay, Festival, Lesson, Pack, Week, WeekAction
+from apps.core.seed.syllabus import GOAL_MODULES
+from apps.learning import path as paths
+from apps.learning.models import ChallengeDay, Festival, Lesson, Mission, Module, Pack, Topic, Week, WeekAction
 
 
 def copy_media(field, media_dir):
@@ -108,12 +110,39 @@ class Command(BaseCommand):
                                   "topic": tr(t, "topic") if t.topic_en else None, "message": tr(t, "message") if t.message_en else None}
                                  for t in pk.tasks.all()]}
                       for pk in Pack.objects.filter(active=True)],
+            "missions": [{"number": m.number, "icon": m.icon, "minutes": m.minutes, "title": tr(m, "title"),
+                          "subtitle": tr(m, "subtitle") if m.subtitle_en else None, "goal": tr(m, "goal"), "outcome": tr(m, "outcome"),
+                          "learn": tr_lines(m, "learn"), "lesson": m.lesson.slug if m.lesson else None,
+                          "steps": [{"id": str(s.pk), "phase": s.phase, "level": s.level, "tool": s.tool, "ai_kind": s.ai_kind,
+                                     "title": tr(s, "title"), "why": tr(s, "why"), "topic": tr(s, "topic") if s.topic_en else None,
+                                     "message": tr(s, "message") if s.message_en else None, "have": tr(s, "have") if s.have_en else None}
+                                    for s in m.steps.all()],
+                          "assets": [{"id": str(a.pk), "kind": a.kind, "icon": a.icon, "link": a.link or None, "title": tr(a, "title"),
+                                      "summary": tr(a, "summary") if a.summary_en else None, "body": tr(a, "body") if a.body_en else None}
+                                     for a in m.assets.all()]}
+                         for m in Mission.objects.filter(segment=seg, published=True).select_related("lesson")],
+            "daily": {"goals": daily.GOALS, "online_only": sorted(daily.ONLINE_ONLY), "badges": daily.BADGES,
+                      "goal_modules": GOAL_MODULES, "review_every": paths.REVIEW_EVERY, "max_tasks": paths.MAX_TASKS,
+                      "modules": [{"number": m.number, "icon": m.icon, "title": tr(m, "title"), "sub": tr(m, "sub")}
+                                  for m in Module.objects.all()],
+                      "topics": [{"key": t.key, "module": t.module.number, "order": t.order, "learn_minutes": t.learn_minutes,
+                                  "video_url": tr(t, "video_url"), "skip_if": t.skip_if, "interest": t.interest, "area": t.area,
+                                  "review": t.review, "title": tr(t, "title"), "idea": tr(t, "idea"), "points": tr_lines(t, "points"),
+                                  "check": {"question": tr(t, "check_question"), "options": tr_lines(t, "check_options"),
+                                            "answer": t.check_answer} if t.check_question_en else None,
+                                  "tasks": [{"n": x.order, "make": x.make, "layout": x.layout, "channel": x.channel, "ai_kind": x.ai_kind,
+                                             "minutes": x.minutes, "level": x.level, "headline": tr(x, "headline"), "cta": tr(x, "cta"),
+                                             "caption": tr(x, "caption")} for x in t.tasks.all()]}
+                                 for t in Topic.objects.filter(published=True).select_related("module").prefetch_related("tasks")]},
+            "mission_fill": {"fallback": missions.FALLBACK, "fields": missions.FIELDS, "first_only": sorted(missions.FIRST_ONLY)},
             "images": {"allowance": images.ALLOWANCE, "styles": {k: v[1] for k, v in images.STYLES.items()}, "variants": images.VARIANTS},
             "campaign": {"layouts": campaign.LAYOUTS, "review_week": campaign.REVIEW_WEEK, "size": campaign.SIZE,
                          "intermediate_from": INTERMEDIATE_FROM},
             "festivals": [{"id": f.pk, "date": f.date.isoformat(), "name": tr(f, "name"), "offer_topic": tr(f, "offer_topic")}
                           for f in Festival.objects.all()],
-            "limits": DAILY_LIMITS,
+            "limits": {f: {**v, **({"trial": cfg.trial_ai_per_day} if f == "generate" else {"trial": cfg.trial_coach_per_day} if f == "coach" else {})}
+                       for f, v in DAILY_LIMITS.items()},
+            "site": {"trial_days": cfg.trial_days},
             "benchmark": report.ESTIMATED_BENCHMARK.get(seg.slug, report.DEFAULT_ESTIMATE),
             "refund_days": cfg.refund_window_days,
             "support": {"whatsapp": cfg.support_whatsapp, "email": cfg.support_email},

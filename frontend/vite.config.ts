@@ -20,8 +20,8 @@ export default defineConfig(({ mode }) => {
         registerType: 'autoUpdate',
         includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
         manifest: {
-          name: 'InGage AI - Growth Coach',
-          short_name: 'InGage AI',
+          name: 'Growth Pilot - Growth Coach',
+          short_name: 'Growth Pilot',
           description: 'Your AI business growth coach, in your language.',
           theme_color: '#16163F',
           background_color: '#F7F5FA',
@@ -36,6 +36,8 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
+          // Phone notifications: public/push-sw.js shows each push and opens the app on tap.
+          importScripts: ['/push-sw.js'],
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//, /^\/admin\//, /^\/static\//, /^\/media\//],
           globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],

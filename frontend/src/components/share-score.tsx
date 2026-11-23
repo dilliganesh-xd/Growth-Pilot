@@ -21,7 +21,7 @@ export function ShareScoreButton({ score, name, variant = 'secondary' }: { score
     try {
       const { toBlob } = await import('html-to-image')
       const blob = ref.current ? await toBlob(ref.current, { pixelRatio: 2, cacheBust: true }) : null
-      const file = blob ? new File([blob], 'ingage-growth-score.png', { type: 'image/png' }) : null
+      const file = blob ? new File([blob], 'growth-pilot-score.png', { type: 'image/png' }) : null
       if (file && navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], text })
         return
@@ -45,7 +45,7 @@ export function ShareScoreButton({ score, name, variant = 'secondary' }: { score
           <div className="p-7">
             <div className="flex items-center gap-2">
               <LogoMark className="h-7 w-7" />
-              <span className="font-display text-lg font-bold tracking-[-0.05em] text-fg">ingage<span className="logo-word ml-[0.16em]">AI</span></span>
+              <span className="font-display text-lg font-bold tracking-[-0.05em] text-fg">Growth<span className="logo-word ml-[0.16em]">Pilot</span></span>
             </div>
             <p className="mt-6 text-sm font-semibold text-muted">{name}</p>
             <p className="text-xl font-extrabold text-fg">{t('share.cardTitle')}</p>

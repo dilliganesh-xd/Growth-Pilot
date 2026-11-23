@@ -1,15 +1,19 @@
 from django.conf import settings
+from django.core.validators import FileExtensionValidator
 from django.db import models
 
+# The six Growth Score dimensions (Growth Pilot spec, section 2) and their weights in the overall score.
 AREAS = [
-    ("online_presence", "Online presence"),
-    ("social_media", "Social media"),
-    ("customer_followup", "Customer follow-up"),
-    ("offers_promotions", "Offers & promotions"),
+    ("discovery", "Social discovery"),
+    ("conversion", "Enquiry conversion"),
     ("repeat_business", "Repeat business"),
-    ("ai_usage", "AI usage"),
+    ("reactivation", "Customer reactivation"),
+    ("consistency", "Marketing consistency"),
+    ("engagement", "Customer engagement"),
 ]
 AREA_KEYS = [k for k, _ in AREAS]
+AREA_WEIGHTS = {"discovery": 0.20, "conversion": 0.25, "repeat_business": 0.15,
+                "reactivation": 0.15, "consistency": 0.15, "engagement": 0.10}
 
 
 class Segment(models.Model):
@@ -83,6 +87,22 @@ class Business(models.Model):
     level = models.CharField(max_length=12, choices=LEVELS, blank=True,
                              help_text="Beginners learn first; intermediate owners can skip lessons and go straight to campaigns")
     shop_name = models.CharField(max_length=120, blank=True)
+    stage = models.CharField(max_length=80, blank=True, help_text="Business stage, e.g. Growing (1 to 3 years)")
+    skill_level = models.CharField(max_length=120, blank=True, help_text="Digital skill level from the assessment")
+    interests = models.CharField(max_length=300, blank=True, help_text="Learning interests from the assessment")
+    brand_primary = models.CharField(max_length=7, blank=True, help_text="Brand colour 1, e.g. #5B3FD6")
+    brand_secondary = models.CharField(max_length=7, blank=True, help_text="Brand colour 2, e.g. #F5B83D")
+    brand_tagline = models.CharField(max_length=80, blank=True)
+    brand_logo = models.FileField(upload_to="logos/", blank=True,
+                                  validators=[FileExtensionValidator(["png", "jpg", "jpeg", "webp"])])
+    brand_theme = models.CharField(max_length=12, blank=True, choices=[
+        ("elegant", "Elegant"), ("bold", "Bold sale"), ("minimal", "Minimal"), ("festive", "Festive")],
+        help_text="The poster style the owner likes best")
+    contact_phone = models.CharField(max_length=15, blank=True, help_text="Mobile / WhatsApp number shown on posters")
+    contact_email = models.EmailField(max_length=120, blank=True)
+    instagram_handle = models.CharField(max_length=40, blank=True, help_text="Without the @")
+    order_value = models.PositiveIntegerField(null=True, blank=True,
+                                              help_text="The owner's usual order in rupees (empty: a typical order for the business type)")
     notes = models.TextField(blank=True, help_text="What the owner told the coach in their own words")
     memory_summary = models.TextField(blank=True, help_text="Short summary the coach keeps up to date")
     followup_question = models.CharField(max_length=300, blank=True, help_text="The coach's follow-up question in the interview")
@@ -97,9 +117,11 @@ class Business(models.Model):
         return f"{self.user} - {self.segment or 'no segment'}"
 
     EDITABLE_FIELDS = [
-        "shop_name", "city", "products", "customers", "price_range", "best_sellers",
-        "slow_movers", "channels", "posting_frequency", "brand_voice", "goal", "notes",
+        "shop_name", "city", "stage", "products", "customers", "price_range", "best_sellers",
+        "slow_movers", "channels", "posting_frequency", "skill_level", "interests", "brand_voice", "goal", "notes",
     ]
+    BRAND_FIELDS = ["brand_primary", "brand_secondary", "brand_tagline", "brand_theme", "contact_phone", "contact_email", "instagram_handle"]
+    BRAND_THEMES = ["elegant", "bold", "minimal", "festive"]
 
 
 class Answer(models.Model):
@@ -119,6 +141,8 @@ class ScoreSnapshot(models.Model):
     business = models.ForeignKey(Business, on_delete=models.CASCADE, related_name="scores")
     overall = models.PositiveSmallIntegerField()
     areas = models.JSONField(default=dict)
+    opportunity = models.JSONField(default=dict, blank=True,
+                                   help_text="The Revenue Opportunity Map at this point (report.opportunities), kept to compare with actual results")
     source = models.CharField(max_length=20, choices=SOURCE_CHOICES, default="interview")
     created_at = models.DateTimeField(auto_now_add=True)
 

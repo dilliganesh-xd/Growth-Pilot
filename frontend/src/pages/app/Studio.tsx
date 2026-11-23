@@ -1,121 +1,50 @@
+import { CalendarStar as PCalendarStar, FrameCorners as PFrame, IdentificationBadge as PBadge, VideoCamera as PVideo } from '@phosphor-icons/react'
 import { ChevronRight } from 'lucide-react'
-import { useSearchParams } from 'react-router-dom'
-import { Link } from 'react-router-dom'
-import { Generator } from '@/components/generator'
-import { PageHeader } from '@/components/layout'
-import { PhotoWeek } from '@/components/photo-week'
-import { Card, Skeleton, IconTile } from '@/components/ui/primitives'
+import { Link, useSearchParams } from 'react-router-dom'
+import { StudioHeader, StudioSection, ToolList } from '@/components/studios'
+import { WriterTabs } from '@/components/writer-tabs'
 import { useT } from '@/i18n'
-import { AI_KIND_META } from '@/lib/icons'
-import { useCampaign, useQuota, useResults } from '@/lib/queries'
+import { useCampaign, useQuota } from '@/lib/queries'
 import type { AiKind } from '@/lib/types'
-import { cn } from '@/lib/utils'
-import { ToolsList } from '../Results'
-import {
-  CalendarStar as PCalendarStar, ChalkboardTeacher as PChalkboardTeacher, ChartLineUp as PChartLineUp, ClipboardText as PClipboardText,
-  FrameCorners as PFrameCorners, Megaphone as PMegaphone, Package as PPackage,
-} from '@phosphor-icons/react'
-import type { AppIcon } from '@/components/ui/primitives'
 
-const KINDS: { kind: AiKind; optional?: boolean }[] = [
-  { kind: 'posts' },
-  { kind: 'replies', optional: true },
-  { kind: 'offer' },
-  { kind: 'followup' },
-  { kind: 'caption' },
-  { kind: 'reel' },
-  { kind: 'description' },
-  { kind: 'complaint' },
-  { kind: 'profile', optional: true },
-  { kind: 'plan', optional: true },
-]
+/** The AI writers that belong to creating content. */
+const KINDS: AiKind[] = ['posts', 'caption', 'description', 'reel']
 
+/**
+ * AI Creative Studio: make content any day, beyond the daily plan. Pictures and videos open their own
+ * screen; words are written right here.
+ */
 export default function Studio() {
-  const { t, lang } = useT()
-  const [params, setParams] = useSearchParams()
-  const selected = (KINDS.find((k) => k.kind === params.get('kind'))?.kind ?? 'posts') as AiKind
-  const current = KINDS.find((k) => k.kind === selected)!
+  const { t } = useT()
   const quota = useQuota()
-  const results = useResults()
   const camp = useCampaign()
   const festival = camp.data?.current?.festival ?? camp.data?.festival
-  const tiles: { to: string; key: string; icon: AppIcon; color: string; params?: Record<string, string | number> }[] = [
-    { to: '/app/campaign', key: 'campaign', icon: PMegaphone, color: 'var(--primary)' },
-    { to: '/app/studio/posters', key: 'posters', icon: PFrameCorners, color: 'var(--pink)' },
-    ...(festival && festival.days >= 0 ? [{ to: `/app/studio/pack?festival=${festival.id}`, key: 'pack', icon: PCalendarStar, color: 'var(--a-offers)', params: { f: festival.name[lang] || festival.name.en } }] : []),
-    { to: '/app/month', key: 'month', icon: PChartLineUp, color: 'var(--accent)' },
-    { to: '/app/packs', key: 'packs', icon: PPackage, color: 'var(--a-offers)' },
-    { to: '/app/help', key: 'help', icon: PChalkboardTeacher, color: 'var(--a-repeat)' },
-  ]
+  const [params, setParams] = useSearchParams()
+  const selected = (KINDS.find((k) => k === params.get('kind')) ?? 'posts') as AiKind
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title={t('studio.title')}
-        sub={t('studio.sub')}
-        action={quota.data && <span className="mt-1 shrink-0 rounded-full bg-primary-soft px-3 py-1 text-xs font-semibold text-primary">{t('studio.left', { left: quota.data.generate.left })}</span>}
-      />
+    <div className="space-y-8 pb-6">
+      <StudioHeader studio="creative" right={quota.data && (
+        <span className="mt-1 shrink-0 rounded-full bg-primary-soft px-3 py-1 text-xs font-semibold text-primary">{t('studio.left', { left: quota.data.generate.left })}</span>
+      )} />
 
-      <section>
-        <h2 className="mb-3 font-bold">{t('studio.campaignTitle')}</h2>
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-          {tiles.map((x) => (
-            <Link key={x.key} to={x.to} className="group">
-              <Card className="h-full p-4 transition-[box-shadow,border-color] group-hover:border-primary/30 group-hover:shadow-pop">
-                <IconTile icon={x.icon} color={x.color} size="md" />
-                <p className="mt-3 font-bold leading-snug text-fg">{t(`studio.tiles.${x.key}.t`, x.params)}</p>
-                <p className="text-xs text-muted">{t(`studio.tiles.${x.key}.d`)}</p>
-              </Card>
-            </Link>
-          ))}
-        </div>
-      </section>
+      <StudioSection title={t('studios.makeTitle')} sub={t('studios.makeSub')}>
+        <ToolList studio="creative" items={[
+          { key: 'posters', icon: PFrame, color: '#D6336C', to: '/app/studio/posters' },
+          { key: 'videos', icon: PVideo, color: '#0E9384', to: '/app/studio/video' },
+          { key: 'festival', icon: PCalendarStar, color: '#E07A1F', to: festival && festival.days >= 0 ? `/app/studio/pack?festival=${festival.id}` : '/app/packs' },
+        ]} />
+      </StudioSection>
 
-      <PhotoWeek />
+      <StudioSection title={t('studios.writeTitle')} sub={t('studios.writeSubCreative')}>
+        <WriterTabs kinds={KINDS} selected={selected} onSelect={(kind) => setParams({ kind }, { replace: true })} source="studio" />
+      </StudioSection>
 
-      <section>
-        <h2 className="mb-3 font-bold">{t('studio.pick')}</h2>
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5" role="radiogroup">
-          {KINDS.map(({ kind }) => {
-            const on = kind === selected
-            return (
-              <button
-                key={kind}
-                role="radio"
-                aria-checked={on}
-                onClick={() => setParams({ kind }, { replace: true })}
-                className={cn(
-                  'flex flex-col items-start rounded-tile border bg-surface p-3.5 text-left transition-[border-color,box-shadow] duration-200',
-                  on ? 'border-fg shadow-[0_0_0_1px_var(--fg)]' : 'border-line hover:border-line-strong',
-                )}
-              >
-                <IconTile icon={AI_KIND_META[kind].icon} color={AI_KIND_META[kind].color} size="md" />
-                <span className="mt-3 text-sm font-semibold leading-tight text-fg">{t(`studio.kinds.${kind}.t`)}</span>
-                <span className="mt-0.5 text-xs text-muted">{t(`studio.kinds.${kind}.d`)}</span>
-              </button>
-            )
-          })}
-        </div>
-      </section>
-
-      <Card className="p-5 sm:p-6">
-        <h2 className="mb-4 flex items-center gap-3 text-lg"><IconTile icon={AI_KIND_META[selected].icon} color={AI_KIND_META[selected].color} size="sm" />{t(`studio.kinds.${selected}.t`)}</h2>
-        <Generator key={selected} kind={selected} source="studio" placeholder={t(`studio.kinds.${selected}.p`)} optional={current.optional} />
-      </Card>
-
-      <Link to="/app/content" className="flex items-center gap-3 rounded-card border border-line bg-surface p-4 shadow-card hover:border-primary/30">
-        <IconTile icon={PClipboardText} tone="leaf" size="md" />
-        <div className="flex-1">
-          <p className="font-bold text-fg">{t('studio.contentTitle')}</p>
-          <p className="text-sm text-muted">{t('studio.contentSub')}</p>
-        </div>
-        <ChevronRight className="h-5 w-5 text-muted" />
+      <Link to="/app/me#brand" className="flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 text-[14px] text-fg transition-colors hover:bg-surface-2">
+        <PBadge weight="fill" className="h-5 w-5 shrink-0 text-success" />
+        <span className="min-w-0 flex-1">{t('studios.brandLink')}</span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-subtle" />
       </Link>
-
-      <section>
-        <h2 className="mb-3 text-lg font-bold">{t('studio.toolsTitle')}</h2>
-        {results.isLoading ? <Skeleton className="h-40" /> : results.data ? <ToolsList tools={results.data.tools} /> : null}
-      </section>
     </div>
   )
 }

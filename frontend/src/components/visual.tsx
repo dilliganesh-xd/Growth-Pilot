@@ -1,4 +1,4 @@
-import { ArrowsClockwise, ChatCircleDots, Globe, Heart, SealPercent, Sparkle } from '@phosphor-icons/react'
+import { ArrowsClockwise, CalendarCheck, ChatCircleDots, Handshake, MagnifyingGlass, UserCirclePlus } from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
 import type { AreaKey } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -6,12 +6,12 @@ import { IconTile, type AppIcon } from './ui/primitives'
 import { AREA_COLOR } from './score'
 
 export const AREA_ICON: Record<AreaKey, AppIcon> = {
-  online_presence: Globe,
-  social_media: Heart,
-  customer_followup: ChatCircleDots,
-  offers_promotions: SealPercent,
+  discovery: MagnifyingGlass,
+  conversion: ChatCircleDots,
   repeat_business: ArrowsClockwise,
-  ai_usage: Sparkle,
+  reactivation: UserCirclePlus,
+  consistency: CalendarCheck,
+  engagement: Handshake,
 }
 
 /** Tinted icon tile in the area's fixed colour. */

@@ -12,7 +12,7 @@ from apps.growth import scoring
 from apps.growth.scoring import owner_level
 from apps.growth.views import checkin_due, lesson_rows, require_plan, score_payload
 
-from . import activity, campaign
+from . import activity, calendar, campaign, missions
 from .models import ChallengeDay, ChallengeDayDone, ChallengeRun, ContentItem, Lesson, LessonProgress, Week
 
 
@@ -128,6 +128,9 @@ def path_days(user, segment):
 def lesson_access(user, les, days=None):
     """("open" | "plan" | "day", day number). A lesson opens with its day in the path."""
     first = les.days.order_by("day").first()
+    if tier(user) == "trial":
+        # The 7-day free trial opens the full skilling content (infographic, step 03).
+        return "open", first.day if first else None
     if not has_tier(user, les.min_tier):
         return "plan", first.day if first else None
     if first is None:
@@ -226,13 +229,14 @@ def content(request):
         if kind not in kinds:
             raise AppError("bad_kind", "Unknown content type.")
         start = timezone.localdate()
+        day = calendar.parse_day(request.data["planned_for"]) if request.data.get("planned_for") else None
         created = []
         for i, it in enumerate(items[:10]):
             text = str(it.get("text", "")).strip()
             if text:
                 created.append(ContentItem.objects.create(
                     user=request.user, kind=kind, label=str(it.get("label", ""))[:60], text=text[:4000], source=source,
-                    planned_for=start + datetime.timedelta(days=i * 2) if kind in ("posts", "caption") else None))
+                    planned_for=day or (start + datetime.timedelta(days=i * 2) if kind in ("posts", "caption") else None)))
         track("content_saved", request.user, kind=kind, count=len(created))
         return Response({"items": [_content_row(c) for c in created]}, status=201)
     return Response({"items": [_content_row(c) for c in request.user.content_items.all()[:100]]})
@@ -252,7 +256,7 @@ def content_item(request, pk):
     if "text" in request.data:
         item.text = str(request.data["text"])[:4000]
     if "planned_for" in request.data:
-        item.planned_for = request.data["planned_for"] or None
+        item.planned_for = calendar.parse_day(request.data["planned_for"]) if request.data["planned_for"] else None
     item.save()
     return Response(_content_row(item))
 
@@ -289,6 +293,7 @@ def home(request):
         "level": owner_level(biz),
         "today": today,
         "campaign": home_campaign(user),
+        "mission": missions.home_card(user, biz),
         "upsell": home_upsell(user),
         "images": images_left(user),
         "path": {k: p[k] for k in ("done_count", "total", "current", "week1_done", "growth")}

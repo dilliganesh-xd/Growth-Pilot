@@ -18,7 +18,7 @@ class LLMUsage(models.Model):
     """One row per model call: the basis of the cost-per-user cap."""
 
     FEATURE_CHOICES = [
-        ("coach", "Coach chat"), ("generate", "Content generation"),
+        ("coach", "Coach chat"), ("generate", "Content generation"), ("daily", "Daily plan words"),
         ("followup_q", "Interview follow-up"), ("memory", "Memory summary"),
     ]
 

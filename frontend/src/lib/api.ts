@@ -30,6 +30,15 @@ export function ensureCsrf() {
   return csrfReady
 }
 
+const SERVER_DOWN = 'We cannot reach Growth Pilot right now. Please try again in a minute.'
+
+/** The request never reached us: "no internet" only when the phone really is offline, else our server is down. */
+function unreachable() {
+  return navigator.onLine === false
+    ? new ApiError(0, 'network', 'No internet connection. Please check and try again.')
+    : new ApiError(0, 'server_down', SERVER_DOWN)
+}
+
 export async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
   // Static demo build: the API runs in the browser (src/demo). Removed from normal builds.
   if (import.meta.env.VITE_DEMO === '1') {
@@ -49,11 +58,13 @@ export async function request<T>(method: string, url: string, body?: unknown): P
       body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch {
-    throw new ApiError(0, 'network', 'No internet connection. Please check and try again.')
+    throw unreachable()
   }
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
     const err = (data as { error?: { code?: string; message?: string } }).error ?? {}
+    // A gateway error without our JSON means the server itself is down, not the owner's internet.
+    if (!err.code && [502, 503, 504].includes(res.status)) throw new ApiError(res.status, 'server_down', SERVER_DOWN)
     throw new ApiError(res.status, err.code ?? 'error', err.message ?? 'Something went wrong.', err as Record<string, unknown>)
   }
   return data as T
@@ -63,7 +74,7 @@ export const api = {
   get: <T>(url: string) => request<T>('GET', url),
   post: <T>(url: string, body: unknown = {}) => request<T>('POST', url, body),
   patch: <T>(url: string, body: unknown) => request<T>('PATCH', url, body),
-  del: <T>(url: string) => request<T>('DELETE', url),
+  del: <T>(url: string, body?: unknown) => request<T>('DELETE', url, body),
 }
 
 /** POSTs and reads a server-sent event stream (used by the coach chat). */
@@ -89,7 +100,7 @@ export async function streamPost(
     })
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
-    throw new ApiError(0, 'network', 'No internet connection. Please check and try again.')
+    throw unreachable()
   }
   if (!res.ok || !res.body) {
     const data = await res.json().catch(() => ({}))

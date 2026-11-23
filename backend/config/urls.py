@@ -8,15 +8,21 @@ from apps.billing import views as billing
 from apps.coach import views as coach
 from apps.core import views as core
 from apps.growth import views as growth
-from apps.learning import packs
+from apps.core import beta
+from apps.learning import calendar, daily, missions, packs, push, ready, weekly_plan
 from apps.learning import views as learning
 
-admin.site.site_header = "InGage AI admin"
-admin.site.site_title = "InGage AI"
+admin.site.site_header = "Growth Pilot admin"
+admin.site.site_title = "Growth Pilot"
 admin.site.index_title = "Pilot operations"
 
 api = [
     path("health", core.health),
+    path("beta/waitlist", beta.waitlist),
+    path("feedback", beta.feedback),
+    path("ready", ready.ready),
+    path("ready/again", ready.ready_again),
+    path("ready/shared", ready.ready_shared),
     path("auth/csrf", accounts.csrf),
     path("auth/otp/request", accounts.request_otp),
     path("auth/otp/verify", accounts.verify_otp),
@@ -27,6 +33,7 @@ api = [
     path("stories", core.stories),
 
     path("onboarding/questions", growth.onboarding_questions),
+    path("onboarding/score", growth.onboarding_score),
     path("interview", growth.interview),
     path("interview/bulk", growth.bulk_answers),
     path("interview/answer", growth.save_answer),
@@ -36,6 +43,7 @@ api = [
     path("results", growth.results),
     path("checkin", growth.checkin),
     path("business", growth.business),
+    path("business/logo", growth.business_logo),
 
     path("home", learning.home),
     path("reports/weekly", learning.weekly_report),
@@ -50,9 +58,12 @@ api = [
     path("challenge/<int:day>", learning.challenge_day),
     path("challenge/<int:day>/done", learning.challenge_day_done),
     path("content", learning.content),
+    path("calendar", calendar.calendar_week),
     path("content/<int:pk>", learning.content_item),
 
     path("plans", billing.plans),
+    path("site", billing.site),
+    path("trial/start", billing.trial_start),
     path("checkout", billing.checkout),
     path("checkout/verify", billing.verify),
     path("checkout/failed", billing.payment_failed),
@@ -68,10 +79,28 @@ api = [
     path("ai/posters", coach.posters),
     path("ai/backgrounds", coach.backgrounds),
     path("ai/backgrounds/<int:pk>", coach.background),
+    path("daily", daily.daily),
+    path("daily/goals", daily.daily_goals),
+    path("daily/goal", daily.daily_goal),
+    path("daily/reminder", daily.daily_reminder),
+    path("daily/week", daily.week_numbers),
+    path("weekplan", weekly_plan.week_plan),
+    path("weekplan/<str:key>/done", weekly_plan.week_plan_done),
+    path("push/key", push.push_key),
+    path("push/subscribe", push.push_subscribe),
+    path("daily/<int:n>", daily.daily_day),
+    path("daily/<int:n>/learned", daily.daily_learned),
+    path("daily/<int:n>/tasks/<int:t>/words", daily.task_words),
+    path("daily/<int:n>/tasks/<int:t>/made", daily.task_made),
+    path("daily/<int:n>/tasks/<int:t>/posted", daily.task_posted),
+    path("missions", missions.missions_view),
+    path("missions/<int:number>", missions.mission_detail),
+    path("missions/<int:number>/learned", missions.mission_learned),
+    path("missions/<int:number>/check", missions.mission_check),
+    path("missions/<int:number>/done", missions.mission_done),
     path("packs", packs.packs),
     path("packs/<slug:code>", packs.pack_detail),
     path("packs/<slug:code>/done", packs.pack_done),
-    path("services", core.services),
     path("ai/pack", coach.pack),
     path("ai/quota", coach.quotas),
 ]

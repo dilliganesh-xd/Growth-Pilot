@@ -7,7 +7,8 @@ import { Button, ButtonLink } from '@/components/ui/button'
 import { Card, IconTile } from '@/components/ui/primitives'
 import { useT } from '@/i18n'
 import { useCheckout } from '@/lib/checkout'
-import { track, usePlans, type PlansData, type TierFacts } from '@/lib/queries'
+import { FirstWeekRecap } from '@/components/journey'
+import { track, usePlans, type PlansData, type TierFacts, useMe } from '@/lib/queries'
 import type { Plan, Tier } from '@/lib/types'
 import { cn, inr } from '@/lib/utils'
 import {
@@ -170,13 +171,18 @@ export default function Plans() {
   const { t, pick, lang } = useT()
   const nav = useNavigate()
   const { data, isLoading, isError, refetch } = usePlans()
+  const { data: me } = useMe()
   const [selected, setSelected] = useState<string>()
   const fmt = (d: string) => new Date(d).toLocaleDateString(`${lang}-IN`, { day: 'numeric', month: 'long' })
   const checkout = useCheckout((r) => {
     if (r.starts_at) {
       toast.success(t('plans.switched', { date: fmt(r.starts_at) }))
       nav('/app/me', { replace: true })
-    } else nav(`/welcome?tier=${r.tier}`, { replace: true })
+    } else {
+      // Trial completed -> select plan -> payment -> subscription activated.
+      toast.success(t('plans.activated'))
+      nav('/app', { replace: true })
+    }
   })
 
   useEffect(() => {
@@ -214,11 +220,24 @@ export default function Plans() {
       <div className="mx-auto max-w-4xl pb-32">
         <div className="text-center">
           <h1 className="mx-auto max-w-2xl text-[1.75rem] font-extrabold leading-tight text-balance sm:text-4xl">
-            {cur ? t('plans.switchTitle') : data.score !== null ? t('plans.title', { name: data.name, score: data.score }) : t('plans.titleNoScore')}
+            {cur ? t('plans.switchTitle')
+              : data.growth?.percent ? t('plans.title', { name: data.name, pct: data.growth.percent })
+                : data.growth ? t('plans.titleRupees', { name: data.name, v: inr(data.growth.year) })
+                  : t('plans.titleNoScore')}
           </h1>
+          {!cur && data.growth && (
+            <p className="mx-auto mt-2 max-w-xl text-[13px] text-subtle">{t('plans.growthNote', { v: inr(data.growth.year) })}</p>
+          )}
+          {!cur && <FirstWeekRecap />}
           <p className="mx-auto mt-3 max-w-xl text-muted">
             {cur ? t('plans.switchSub', { plan: pick(cur.name), date: cur.renews_at ? fmt(cur.renews_at) : '' }) : t('plans.sub')}
           </p>
+          {!cur && me?.trial.used && (
+            <p className={cn('mx-auto mt-4 flex max-w-xl items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold',
+              me.trial.active ? 'bg-primary-soft text-primary' : 'bg-warning-soft text-warning')}>
+              {me.trial.active ? t('plans.trialLeft', { n: me.trial.days_left }) : t('plans.trialOver')}
+            </p>
+          )}
           {launch && !cur && (
             <p className="mx-auto mt-4 inline-flex max-w-xl items-center gap-2 rounded-full bg-success-soft px-4 py-2 text-sm font-semibold text-success">
               <PSparkle weight="fill" className="h-4 w-4 shrink-0" /> {t('plans.launchNote')}

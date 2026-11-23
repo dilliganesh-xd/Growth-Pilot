@@ -1,38 +1,32 @@
 import { useMutation } from '@tanstack/react-query'
 import { Check, Copy, Download, ImagePlus, Loader2, RefreshCw, Share2, Sparkles, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { BackgroundPicker } from '@/components/background-picker'
-import { backTo, tickTask } from '@/components/campaign'
+import { backLabel, backTo, tickTask } from '@/components/campaign'
+import { useProductChoices } from '@/components/daily'
 import { useErrorText, useWriteLang, WriteIn } from '@/components/generator'
 import { PageHeader } from '@/components/layout'
+import { ShareSheet } from '@/components/share-sheet'
 import { Button } from '@/components/ui/button'
 import { Card, Field, Input } from '@/components/ui/primitives'
 import i18n, { useT } from '@/i18n'
 import { api } from '@/lib/api'
-import { downloadFile, renderPoster, sharePosters, THEMES, type PosterLayout, type PosterTheme } from '@/lib/poster'
+import { downloadFile, POSTER_TEMPLATES, renderPoster, sharePosters, type PosterLayout, type PosterSpec, type PosterTemplate } from '@/lib/poster'
 import { loadImage } from '@/lib/post-image'
+import { useBrandAssets } from '@/lib/brand'
+import { useProductPhoto } from '@/lib/product-photo'
 import { queryClient, useBusiness } from '@/lib/queries'
 import type { PosterWords, Quota } from '@/lib/types'
 import { cn, copyText } from '@/lib/utils'
 
 const LAYOUTS: PosterLayout[] = ['new', 'style', 'offer']
 const OFFERS = ['off10', 'delivery', 'few'] as const
-const THEME_KEYS = Object.keys(THEMES) as PosterTheme[]
 
-/** Product names from the business profile, for one-tap choice. */
-export function useProductChoices() {
-  const { data: biz } = useBusiness()
-  return useMemo(() => {
-    const raw = `${biz?.fields.best_sellers ?? ''},${biz?.fields.products ?? ''}`
-    const seen = new Set<string>()
-    return raw.split(',').map((s) => s.trim()).filter((s) => s && !seen.has(s.toLowerCase()) && seen.add(s.toLowerCase())).slice(0, 4)
-  }, [biz])
-}
+export { useProductChoices }
 
 /** One poster: its preview, a headline the owner can retype (redraws at once), and its caption. */
-function PosterCard({ index, words, blob, onHeadline }: { index: number; words: PosterWords; blob: Blob | undefined; onHeadline: (v: string) => void }) {
+function PosterCard({ index, words, blob, template, onHeadline }: { index: number; words: PosterWords; blob: Blob | undefined; template: PosterTemplate; onHeadline: (v: string) => void }) {
   const { t } = useT()
   const [url, setUrl] = useState('')
   const [copied, setCopied] = useState(false)
@@ -47,9 +41,9 @@ function PosterCard({ index, words, blob, onHeadline }: { index: number; words: 
     <Card className="w-[84vw] max-w-[340px] shrink-0 snap-center overflow-hidden p-0 sm:w-auto sm:max-w-none">
       <div className="relative aspect-[4/5] bg-surface-2">
         {url ? <img src={url} alt={t('posters.previewAlt', { n: index + 1 })} className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center"><Loader2 className="h-6 w-6 animate-spin text-muted" /></div>}
-        <span className="absolute left-3 top-3 rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold text-white">{index + 1} / 3</span>
       </div>
       <div className="space-y-3 p-4">
+        <p className="text-xs font-bold uppercase tracking-wide text-primary">{index + 1}. {t(`posters.templates.${template}`)}</p>
         <Field label={t('posters.headline')} htmlFor={`poster-h-${index}`}>
           <Input id={`poster-h-${index}`} value={words.headline} maxLength={40} onChange={(e) => onHeadline(e.target.value)} />
         </Field>
@@ -57,17 +51,10 @@ function PosterCard({ index, words, blob, onHeadline }: { index: number; words: 
           <p className="text-xs font-bold uppercase tracking-wide text-muted">{t('post.caption')}</p>
           <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-fg">{words.caption}</p>
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          <Button size="sm" variant="secondary" onClick={async () => { if (await copyText(words.caption)) { setCopied(true); setTimeout(() => setCopied(false), 1600) } }}>
-            {copied ? <Check className="h-4 w-4 text-success" /> : <Copy className="h-4 w-4" />} {copied ? t('common.copied') : t('post.copyCaption')}
-          </Button>
-          <Button size="sm" variant="secondary" disabled={!blob} onClick={() => blob && downloadFile(blob, `poster-${index + 1}.png`)}>
-            <Download className="h-4 w-4" /> PNG
-          </Button>
-        </div>
-        <Button size="sm" variant="success" block disabled={!blob} onClick={async () => { await copyText(words.caption); if (blob) await sharePosters([blob], words.caption) }}>
-          <Share2 className="h-4 w-4" /> {t('posters.shareOne')}
+        <Button size="sm" variant="secondary" block onClick={async () => { if (await copyText(words.caption)) { setCopied(true); setTimeout(() => setCopied(false), 1600) } }}>
+          {copied ? <Check className="h-4 w-4 text-success" /> : <Copy className="h-4 w-4" />} {copied ? t('common.copied') : t('post.copyCaption')}
         </Button>
+        <ShareSheet file={blob ? { blob, name: `poster-${index + 1}.png` } : null} caption={words.caption} note={false} />
       </div>
     </Card>
   )
@@ -88,9 +75,17 @@ export default function Posters() {
   const [product, setProduct] = useState(params.get('product') ?? '')
   const [offerKey, setOfferKey] = useState<(typeof OFFERS)[number] | 'own' | ''>('off10')
   const [ownOffer, setOwnOffer] = useState('')
-  const [theme, setTheme] = useState<PosterTheme>('navy')
-  const [photo, setPhoto] = useState<HTMLImageElement | null>(null)
-  const [bg, setBg] = useState<HTMLImageElement | null>(null)
+  // The logo and contact come from the brand kit; the colours come with each template.
+  const { logo, contact } = useBrandAssets()
+  const [picked, setPhoto] = useState<HTMLImageElement | null>(null)
+  // The brand-kit product photo is used until the owner picks another one here.
+  const { img: kitPhoto } = useProductPhoto()
+  const [noPhoto, setNoPhoto] = useState(false)
+  const photo = picked ?? (noPhoto ? null : kitPhoto)
+  const [previews, setPreviews] = useState<string[]>([])
+  // The owner picks 3 of the designs; poster 1, 2, 3 use them in the order picked.
+  const [chosen, setChosen] = useState<PosterTemplate[]>(['cover', 'royal', 'scrapbook'])
+  const toggle = (k: PosterTemplate) => setChosen((c) => (c.includes(k) ? (c.length > 1 ? c.filter((x) => x !== k) : c) : [...c, k].slice(-3)))
   const [photoName, setPhotoName] = useState('')
   const [words, setWords] = useState<PosterWords[] | null>(null)
   const [blobs, setBlobs] = useState<Blob[]>([])
@@ -114,25 +109,51 @@ export default function Posters() {
     onError: (e) => toast.error(errText(e)),
   })
 
-  // Redraw when the words, theme or photo change. Only the text layer differs, so it is quick.
+  // Each of the 3 posters is one boutique template: Royal Silk, Blush Edit, Festive Bloom.
+  const spec = (i: number, headline: string, cta: string): PosterSpec => ({
+    template: chosen[i] ?? POSTER_TEMPLATES[i], layout: LAYOUTS[i], theme: 'navy', headline, cta, offer, shop, photo, logo, contact,
+    product: product.trim() || products[0] || '',
+  })
+
+  // Redraw when the words or photo change.
   useEffect(() => {
     if (!words) return
     let alive = true
-    const product1 = product.trim() || products[0] || ''
-    Promise.all(words.map((w, i) => renderPoster({
-      layout: LAYOUTS[i], theme, headline: w.headline, product: product1, offer: LAYOUTS[i] === 'offer' ? offer : '',
-      cta: w.cta, shop, photo, background: bg,
-    }))).then((b) => alive && setBlobs(b)).catch(() => undefined)
+    Promise.all(words.map((w, i) => renderPoster(spec(i, w.headline, w.cta)))).then((b) => alive && setBlobs(b)).catch(() => undefined)
     return () => {
       alive = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [words, theme, photo, shop, bg])
+  }, [words, photo, shop, logo, contact, offer, chosen])
+
+  // Before the words are written: small previews of the 3 designs with this product, offer and photo.
+  useEffect(() => {
+    if (words) return
+    let alive = true
+    const urls: string[] = []
+    const timer = setTimeout(() => {
+      const name = product.trim() || products[0] || shop
+      Promise.all(POSTER_TEMPLATES.map((k) => renderPoster({ ...spec(0, name, t('posters.sampleCta')), template: k })))
+        .then((bs) => {
+          if (!alive) return
+          bs.forEach((b) => urls.push(URL.createObjectURL(b)))
+          setPreviews(urls)
+        })
+        .catch(() => undefined)
+    }, 350)
+    return () => {
+      alive = false
+      clearTimeout(timer)
+      urls.forEach((u) => URL.revokeObjectURL(u))
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [words, product, offer, photo, shop, logo, contact, products])
 
   async function pickPhoto(file?: File) {
     if (!file) return
     try {
       setPhoto(await loadImage(file))
+      setNoPhoto(false)
       setPhotoName(file.name)
     } catch {
       toast.error(t('post.badPhoto'))
@@ -188,16 +209,23 @@ export default function Posters() {
           </div>
 
           <div>
-            <p className="mb-2 text-sm font-semibold text-fg">{t('posters.colours')}</p>
-            <div className="flex gap-2" role="radiogroup" aria-label={t('post.color')}>
-              {THEME_KEYS.map((k) => (
-                <button key={k} type="button" role="radio" aria-checked={theme === k} aria-label={t(`posters.themes.${k}`)} onClick={() => setTheme(k)}
-                  className={cn('grid h-11 w-11 place-items-center rounded-full border border-line ring-offset-2 ring-offset-surface', theme === k && 'ring-2 ring-primary')}
-                  style={{ background: `linear-gradient(135deg, ${THEMES[k].bg} 55%, ${THEMES[k].accent} 55%)` }}>
-                  {theme === k && <Check className="h-4 w-4" style={{ color: THEMES[k].fg }} strokeWidth={3} />}
-                </button>
-              ))}
+            <p className="mb-2 text-sm font-semibold text-fg">{t('posters.designs')}</p>
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+              {POSTER_TEMPLATES.map((k, i) => {
+                const n = chosen.indexOf(k)
+                return (
+                  <button key={k} type="button" onClick={() => toggle(k)} aria-pressed={n >= 0}
+                    className="min-w-0 cursor-pointer rounded-xl text-left focus-visible:outline-2 focus-visible:outline-primary">
+                    <div className={cn('relative aspect-[4/5] overflow-hidden rounded-xl border-2 bg-surface-2 transition-colors', n >= 0 ? 'border-primary' : 'border-line')}>
+                      {previews[i] ? <img src={previews[i]} alt={t(`posters.templates.${k}`)} className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center"><Loader2 className="h-5 w-5 animate-spin text-muted" /></div>}
+                      {n >= 0 && <span className="absolute right-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-full bg-primary text-xs font-bold text-white">{n + 1}</span>}
+                    </div>
+                    <span className="mt-1.5 block truncate text-center text-xs font-semibold text-fg">{t(`posters.templates.${k}`)}</span>
+                  </button>
+                )
+              })}
             </div>
+            <p className="mt-2 text-xs text-muted">{t('posters.designsNote')}</p>
           </div>
 
           <div>
@@ -207,7 +235,7 @@ export default function Posters() {
               <div className="flex items-center gap-3 rounded-2xl border border-line p-2.5">
                 <img src={photo.src} alt="" className="h-14 w-14 rounded-xl object-cover" />
                 <span className="min-w-0 flex-1 truncate text-sm font-medium text-fg">{photoName}</span>
-                <Button size="sm" variant="ghost" onClick={() => { setPhoto(null); setPhotoName('') }} aria-label={t('posters.removePhoto')}><X className="h-4 w-4" /></Button>
+                <Button size="sm" variant="ghost" onClick={() => { setPhoto(null); setPhotoName(''); setNoPhoto(true) }} aria-label={t('posters.removePhoto')}><X className="h-4 w-4" /></Button>
               </div>
             ) : (
               <Button variant="secondary" onClick={() => fileRef.current?.click()}><ImagePlus className="h-5 w-5" /> {t('posters.addPhoto')}</Button>
@@ -227,17 +255,13 @@ export default function Posters() {
         <>
           <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0">
             {words.map((w, i) => (
-              <PosterCard key={i} index={i} words={w} blob={blobs[i]}
+              <PosterCard key={i} index={i} words={w} blob={blobs[i]} template={chosen[i] ?? POSTER_TEMPLATES[i]}
                 onHeadline={(v) => setWords((ws) => ws!.map((x, j) => (j === i ? { ...x, headline: v } : x)))} />
             ))}
           </div>
 
           <Card className="space-y-3 p-5">
-            <div>
-              <p className="mb-2 text-sm font-semibold text-fg">{t('posters.background')}</p>
-              <BackgroundPicker onChange={setBg} />
-            </div>
-            <h2 className="pt-2 font-bold">{t('posters.readyTitle')}</h2>
+            <h2 className="font-bold">{t('posters.readyTitle')}</h2>
             <div className="grid gap-2 sm:grid-cols-2">
               <Button size="lg" variant="success" disabled={blobs.length < 3} onClick={async () => { await copyText(allCaptions); await sharePosters(blobs, allCaptions) }}>
                 <Share2 className="h-5 w-5" /> {t('posters.shareAll')}
@@ -252,9 +276,10 @@ export default function Posters() {
             <div className="flex flex-wrap gap-2">
               <Button variant="ghost" size="sm" onClick={() => create.mutate()} disabled={create.isPending}><RefreshCw className="h-4 w-4" /> {t('posters.again')}</Button>
               <Button variant="ghost" size="sm" onClick={() => setWords(null)}>{t('posters.change')}</Button>
-              {back && saved && <Button variant="ghost" size="sm" onClick={() => navigate(back)}>{t(params.get('pack') ? 'packs.back' : 'campaign.back')}</Button>}
+              {back && saved && <Button variant="ghost" size="sm" onClick={() => navigate(back)}>{t(backLabel(params))}</Button>}
             </div>
             <p className="text-xs text-muted">{t('posters.checkNote')}</p>
+            <p className="text-xs text-muted">{t('shareSheet.note')}</p>
           </Card>
         </>
       )}

@@ -141,7 +141,7 @@ export function GrowthChart({
 
 /* ---------- Before / After ---------- */
 
-/** Two cards side by side: what it's like now, and with ingage. */
+/** Two cards side by side: what it's like now, and with Growth Pilot. */
 export function BeforeAfter({ before, after, beforeLabel, afterLabel }: { before: string[]; after: string[]; beforeLabel: string; afterLabel: string }) {
   return (
     <div className="relative grid grid-cols-2 gap-3">

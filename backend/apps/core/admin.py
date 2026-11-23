@@ -1,7 +1,11 @@
 from django.contrib import admin
 from modeltranslation.admin import TranslationAdmin
 
-from .models import Event, ServiceRequest, SiteConfig, Story
+import secrets
+
+from django.contrib import messages
+
+from .models import BetaRequest, Event, Feedback, ServiceRequest, SiteConfig, Story
 
 
 @admin.register(SiteConfig)
@@ -41,3 +45,39 @@ class ServiceRequestAdmin(admin.ModelAdmin):
     list_filter = ("kind", "status")
     list_editable = ("status",)
     search_fields = ("user__phone", "note")
+
+
+@admin.register(BetaRequest)
+class BetaRequestAdmin(admin.ModelAdmin):
+    list_display = ("name", "phone", "business", "city", "created_at", "invite")
+    search_fields = ("name", "phone", "business", "city")
+    list_filter = ("city",)
+    readonly_fields = ("created_at",)
+    actions = ["give_invites"]
+
+    @admin.action(description="Give each one a personal invite code (Growth, 60 days)")
+    def give_invites(self, request, queryset):
+        from apps.billing.models import InviteCode
+        made = []
+        for r in queryset.filter(invite__isnull=True):
+            code = "GP-" + secrets.token_hex(3).upper()
+            r.invite = InviteCode.objects.create(code=code, note=f"Waitlist: {r.name} {r.phone}", max_uses=1)
+            r.save(update_fields=["invite"])
+            made.append(f"{r.name}: {code}")
+        if made:
+            self.message_user(request, "Send these codes: " + "; ".join(made), messages.SUCCESS)
+        else:
+            self.message_user(request, "Everyone selected already has a code.", messages.WARNING)
+
+
+@admin.register(Feedback)
+class FeedbackAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "user", "rating", "short_text", "page", "language", "status")
+    list_filter = ("status", "rating", "language")
+    list_editable = ("status",)
+    search_fields = ("text", "user__phone", "page")
+    readonly_fields = ("user", "rating", "text", "page", "language", "device", "created_at")
+
+    @admin.display(description="Feedback")
+    def short_text(self, obj):
+        return (obj.text[:80] + "...") if len(obj.text) > 80 else obj.text

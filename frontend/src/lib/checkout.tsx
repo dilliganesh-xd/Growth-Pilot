@@ -68,7 +68,7 @@ export function useCheckout(onPaid: (r: Paid) => void) {
       // Plans renew by themselves (UPI autopay / card mandate); packs and credits are one-time orders.
       const target = o.recurring ? { subscription_id: o.razorpay_subscription_id } : { order_id: o.razorpay_order_id, amount: o.amount_inr * 100, currency: 'INR' }
       const rzp = new window.Razorpay({
-        key: o.key_id, ...target, name: 'InGage AI', description: it.label, prefill: o.prefill,
+        key: o.key_id, ...target, name: 'Growth Pilot', description: it.label, prefill: o.prefill,
         theme: { color: '#7C5CFF' }, config: { display: { preferences: { show_default_blocks: true } } },
         handler: (r: Record<string, string>) => verify.mutate({ order_id: o.order_id, ...r }),
       })
@@ -88,7 +88,7 @@ export function useCheckout(onPaid: (r: Paid) => void) {
         <div className="flex items-center justify-between gap-3 rounded-2xl bg-surface-2 p-4">
           <div className="min-w-0">
             <p className="font-bold text-fg">{item?.label}</p>
-            <p className="text-sm text-muted">{item?.note ?? 'InGage AI'}</p>
+            <p className="text-sm text-muted">{item?.note ?? 'Growth Pilot'}</p>
           </div>
           <p className="shrink-0 text-2xl font-extrabold text-fg">{mockOrder && inr(mockOrder.amount_inr)}</p>
         </div>

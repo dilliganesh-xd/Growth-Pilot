@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useInView } from 'motion/react'
-import { ArrowRight, ArrowUpRight, BadgeCheck, Check, FileText, Menu, ShieldCheck, X } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, Check, FileText, Menu, X } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -8,27 +8,30 @@ import { GrowthBackdrop } from '@/components/growth-backdrop'
 import { EASE } from '@/components/layout'
 import { CountUp, Reveal, Stagger, StaggerItem, TiltCard } from '@/components/motion'
 import { GrowthChart } from '@/components/charts'
-import { AREA_COLOR, AreaDonut, ScoreRing } from '@/components/score'
+import { AREA_COLOR, ScoreRing } from '@/components/score'
 import { AreaIcon } from '@/components/visual'
 import { ButtonLink, buttonStyles } from '@/components/ui/button'
-import { AccentText, Badge, Card, SectionLabel, StatTile, IconTile } from '@/components/ui/primitives'
+import { AccentText, Badge, SectionLabel, IconTile } from '@/components/ui/primitives'
 import { useT } from '@/i18n'
 import { projectScore } from '@/lib/projection'
 import { api } from '@/lib/api'
-import { useMe } from '@/lib/queries'
+import { useMe, useSite } from '@/lib/queries'
 import { AREA_KEYS, type Tr } from '@/lib/types'
 import { cn, jumpTo } from '@/lib/utils'
 import {
-  BookOpenText as PBookOpenText, CalendarCheck as PCalendarCheck, Camera as PCamera, Clock as PClock, Coffee as PCoffee, Diamond as PDiamond, Dress as PDress, HandHeart as PHandHeart,
-  Lightning as PLightning, ListChecks as PListChecks, Scissors as PScissors, ShieldCheck as PShieldCheck,
+  Camera as PCamera, Coffee as PCoffee, Diamond as PDiamond, Dress as PDress, 
+  ListChecks as PListChecks, Scissors as PScissors, 
   Sparkle as PSparkle, Storefront as PStorefront, TShirt as PTShirt,
-  Translate as PTranslate, TrendUp as PTrendUp,
+  TrendUp as PTrendUp, Compass as PCompass, GraduationCap as PGraduationCap, MagicWand as PMagicWand,
+  Megaphone as PMegaphone, ChatsCircle as PChatsCircle, BookOpen as PBookOpen, PencilLine as PPencil, Rocket as PRocket,
+  SquaresFour as PSquares,
 } from '@phosphor-icons/react'
 
 function useCta() {
   const { data: me } = useMe()
   if (me?.interview_completed) return { to: '/app', loggedIn: true }
   if (me) return { to: '/interview', loggedIn: true }
+  // Questions first, then the score and marks, then the OTP to save the report.
   return { to: '/interview', loggedIn: false }
 }
 
@@ -52,7 +55,7 @@ function FloatingNav({ cta }: { cta: ReturnType<typeof useCta> }) {
     window.addEventListener('scroll', on, { passive: true })
     return () => window.removeEventListener('scroll', on)
   }, [])
-  const links = [['#areas', 'ds.navAreas'], ['#how', 'landing.navHow'], ['#report', 'ds.reportName'], ['#faq', 'landing.navFaq']]
+  const links = [['#about', 'site.nav.about'], ['#how', 'landing.navHow'], ['#studios', 'site.nav.studios'], ['#plans', 'site.nav.plans'], ['#faq', 'landing.navFaq']]
   return (
     <header className="fixed inset-x-3 top-3 z-40 sm:inset-x-4 sm:top-4" style={{ marginTop: 'env(safe-area-inset-top)' }}>
       <div
@@ -287,8 +290,9 @@ function Showcase() {
   )
 }
 
-const SAMPLE = { online_presence: 40, social_media: 50, customer_followup: 35, offers_promotions: 55, repeat_business: 65, ai_usage: 15 } as const
-const SAMPLE_PROJECTION = projectScore(SAMPLE, ['customer_followup', 'online_presence', 'social_media'])
+// Weighted like the real score: 40x0.20 + 35x0.25 + 55x0.15 + 30x0.15 + 50x0.15 + 60x0.10 = 43.
+const SAMPLE = { discovery: 40, conversion: 35, repeat_business: 55, reactivation: 30, consistency: 50, engagement: 60 } as const
+const SAMPLE_PROJECTION = projectScore(SAMPLE, ['conversion', 'reactivation', 'discovery'])
 
 /** Where the sample shop could be in 4 weeks: the same projection the real report shows. */
 function ProjectionCard() {
@@ -380,36 +384,6 @@ function ScorePreview() {
   )
 }
 
-const TIMELINE_ICONS = [PClock, PStorefront, PLightning, PTrendUp, PCalendarCheck]
-
-/** What an owner gets, and when: concrete things done, not promised sales numbers. */
-function GrowthTimeline() {
-  const { t, tl } = useT()
-  const steps = tl<{ when: string; t: string; b: string }[]>('landing.timeline')
-  const from = SAMPLE_PROJECTION[0]
-  const to = SAMPLE_PROJECTION[SAMPLE_PROJECTION.length - 1]
-  return (
-    <section className="mx-auto max-w-6xl px-4 py-16 sm:py-24">
-      <SectionHead title={t('landing.timelineTitle')} sub={t('landing.timelineSub')} accentWords={2} />
-      <Stagger className="relative mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-5" gap={0.08}>
-        {steps.map((s, i) => {
-          const Icon = TIMELINE_ICONS[i]
-          return (
-            <StaggerItem key={s.when}>
-              <div className={cn('relative flex h-full flex-col rounded-card border bg-surface p-5', i === 2 ? 'border-primary/40 shadow-pop' : 'border-line')}>
-                <span className={cn('self-start rounded-full px-3 py-1 text-xs font-bold', i === 2 ? 'bg-primary text-white' : 'bg-primary-soft text-primary')}>{s.when}</span>
-                <IconTile icon={Icon} tone={i === 2 ? 'brand' : 'leaf'} size="md" className="mt-4" />
-                <h3 className="mt-3 text-lg leading-snug">{s.t}</h3>
-                <p className="mt-1.5 text-[14.5px] text-muted">{s.b.replace('{{from}}', String(from)).replace('{{to}}', String(to))}</p>
-              </div>
-            </StaggerItem>
-          )
-        })}
-      </Stagger>
-      <p className="mx-auto mt-6 max-w-2xl text-center text-sm text-subtle">{t('landing.timelineNote')}</p>
-    </section>
-  )
-}
 
 interface StoryRow {
   name: string; business: string; city: string; photo: string; quote: Tr
@@ -518,41 +492,6 @@ function StatStrip() {
   )
 }
 
-function ReportPreview() {
-  const { t } = useT()
-  const sample = { online_presence: 40, social_media: 50, customer_followup: 35, offers_promotions: 55, repeat_business: 65, ai_usage: 20 } as const
-  return (
-    <div className="relative">
-      <div className="absolute -inset-10 rounded-[48px] bg-[radial-gradient(closest-side,var(--bg-glow-1),transparent)]" aria-hidden />
-      <Card className="relative overflow-hidden p-5 shadow-pop sm:p-6">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="label-mono text-subtle">{t('ds.reportName')} · GR-0042</p>
-            <h3 className="mt-1 text-xl">Priya Boutique</h3>
-          </div>
-          <Badge tone="leaf"><BadgeCheck className="h-3.5 w-3.5" /> {t('ds.reportComplete')}</Badge>
-        </div>
-        <div className="mt-5 grid grid-cols-3 gap-2.5">
-          <StatTile tone="brand" icon={<PTrendUp weight="fill" className="h-[18px] w-[18px]" />} label={t('ds.statScore')} value="43" />
-          <StatTile tone="accent" icon={<PClock weight="fill" className="h-[18px] w-[18px]" />} label={t('ds.statTime')} value="5m" />
-          <StatTile tone="leaf" icon={<PListChecks weight="fill" className="h-[18px] w-[18px]" />} label={t('ds.statActions')} value="3" />
-        </div>
-        <div className="mt-4 rounded-tile border border-line bg-surface-2 p-4">
-          <p className="text-sm font-semibold text-fg">{t('ds.areaOverview')}</p>
-          <div className="mt-3 grid grid-cols-3 gap-y-4 sm:grid-cols-6">
-            {AREA_KEYS.map((k, i) => (
-              <div key={k} className="flex flex-col items-center gap-1.5">
-                <AreaDonut area={k} value={sample[k]} size={50} delay={i * 90} />
-                <span className="line-clamp-1 text-center text-[11px] font-medium text-muted">{t(`areas.${k}`)}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </Card>
-    </div>
-  )
-}
-
 function Faq() {
   const { tl } = useT()
   const items = tl<{ q: string; a: string }[]>('landing.faq')
@@ -586,131 +525,288 @@ function SectionHead({ n, label, title, sub, accentWords = 1, className, align =
   )
 }
 
-export default function Landing() {
+/* ---------- The infographic's sections ---------- */
+
+const STUDIO_ITEMS: Record<string, string[]> = {
+  skilling: ['lessons', 'ai', 'activities', 'path', 'progress', 'checks'],
+  creative: ['posters', 'posts', 'captions', 'festival', 'videos', 'brand'],
+  marketing: ['plans', 'calendar', 'campaign', 'offers', 'customers', 'insights'],
+  assistant: ['chat', 'sales', 'engagement', 'recommendations', 'strategies', 'steps'],
+}
+
+/** About Growth Pilot: one platform for AI skilling and business growth; the Learn -> Grow path. */
+function About() {
   const { t, tl } = useT()
-  const cta = useCta()
-  const how = tl<{ t: string; b: string }[]>('landing.how')
-  const why = tl<{ t: string; b: string }[]>('landing.why')
-  const howIcons = [PBookOpenText, PLightning, PCalendarCheck, PTrendUp]
-  const whyIcons = [PStorefront, PShieldCheck, PTranslate, PHandHeart]
-
+  const steps = tl<string[]>('site.difference')
+  const subs = tl<string[]>('site.differenceSub')
+  const pillars = tl<string[]>('site.pillars')
+  const colors = ['#1F9D55', '#0E9384', '#2563EB', '#5B3FD6', '#8B5CF6']
+  const icons = [PBookOpen, PPencil, PMagicWand, PMegaphone, PTrendUp]
+  const pillarIcons = [PGraduationCap, PRocket, PSquares]
+  const last = steps.length - 1
   return (
-    <div className="relative min-h-dvh overflow-x-clip bg-bg">
-      <FloatingNav cta={cta} />
-      <Hero cta={cta} />
-      <RealVoices />
-      <StatStrip />
+    <section id="about" className="mx-auto max-w-6xl scroll-mt-24 px-4 py-20 sm:py-28">
+      <SectionHead n={1} label={t('site.nav.about')} title={t('site.aboutTitle')} sub={t('site.aboutBody')} accentWords={3} />
 
-      {/* 01 — Six areas, one 3D object each */}
-      <section id="areas" className="mx-auto max-w-6xl scroll-mt-24 px-4 py-20 sm:py-32">
-        <SectionHead n={1} label={t('ds.areasEyebrow')} title={t('ds.areasTitle')} sub={t('ds.areasSub')} accentWords={2} />
-        <Stagger className="mt-14 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
-          {AREA_KEYS.map((k, i) => (
-            <StaggerItem key={k}>
-              <div className="group relative flex h-full flex-col overflow-hidden rounded-card border border-line bg-surface p-4 shadow-card transition-[border-color,box-shadow] duration-300 hover:border-line-strong hover:shadow-pop sm:p-6 dark:bg-surface/70 dark:shadow-none">
-                <div className="absolute -right-12 -top-12 hidden h-44 w-44 rounded-full opacity-20 blur-3xl transition-opacity duration-500 group-hover:opacity-45 dark:block" style={{ background: AREA_COLOR[k] }} aria-hidden />
-                <div className="relative flex items-start justify-between">
-                  <AreaIcon area={k} size="lg" />
-                  <span className="font-display text-2xl font-medium text-subtle tabular sm:text-3xl">{String(i + 1).padStart(2, '0')}</span>
-                </div>
-                <h3 className="relative mt-8 text-[17px] leading-tight sm:mt-12 sm:text-[22px]">{t(`areas.${k}`)}</h3>
-                <p className="relative mt-1.5 text-[13px] text-muted sm:text-[15px]">{t(`ds.areaInfo.${k}`)}</p>
-              </div>
-            </StaggerItem>
-          ))}
-        </Stagger>
-      </section>
-
-      {/* 02 — How it works */}
-      <section id="how" className="relative scroll-mt-24 overflow-hidden border-y border-line bg-surface/40 py-20 sm:py-32">
-        <div className="mx-auto max-w-6xl px-4">
-          <SectionHead n={2} label={t('landing.navHow')} title={t('landing.howTitle')} accentWords={2} />
-          <Stagger className="mt-14 grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4" gap={0.1}>
-            {how.map((s, i) => {
-              const Icon = howIcons[i]
-              return (
-                <StaggerItem key={s.t}>
-                  <div className="relative flex h-full min-h-64 flex-col rounded-card border border-line bg-surface p-6 sm:p-7">
-                    <IconTile icon={Icon} variant="ink" size="lg" />
-                    <h3 className="mt-6 text-[22px]">{s.t}</h3>
-                    <p className="mt-2 text-muted">{s.b}</p>
-                    <span className="mt-auto self-end pt-6 font-display text-5xl font-medium leading-none tracking-[-0.04em] text-line-strong tabular">{String(i + 1).padStart(2, '0')}</span>
-                  </div>
-                </StaggerItem>
-              )
-            })}
-          </Stagger>
-        </div>
-      </section>
-
-      {/* The sample report, then what an owner gets and when */}
-      <Showcase />
-      <GrowthTimeline />
-
-      {/* 03 — The report */}
-      <section id="report" className="mx-auto grid max-w-6xl scroll-mt-24 items-center gap-14 px-4 py-20 sm:py-32 lg:grid-cols-[1fr_1.1fr]">
-        <div>
-          <SectionHead n={3} label={t('ds.reportName')} title={t('ds.reportShow')} accentWords={3} align="left" />
-          <Reveal delay={0.1} className="mt-6 space-y-3">
-            <p className="text-lg text-muted">{t('landing.previewBody')}</p>
-            <div className="flex items-start gap-3 rounded-tile border border-warning/30 bg-warning-soft p-4">
-              <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
-              <div>
-                <p className="font-semibold text-fg">{t('results.avoidTitle')}</p>
-                <p className="mt-0.5 text-sm text-muted">{t('results.avoidBody')}</p>
-              </div>
-            </div>
-            <ButtonLink to={cta.to} variant="contrast" size="lg" className="mt-3">{t('landing.finalCta')} <ArrowRight className="h-4 w-4" /></ButtonLink>
-          </Reveal>
-        </div>
-        <Reveal delay={0.1}><ReportPreview /></Reveal>
-      </section>
-
-      {/* 04 — Why */}
-      <section className="mx-auto max-w-6xl px-4 pb-20 sm:pb-32">
-        <SectionHead n={4} label={t('brand.tagline')} title={t('landing.whyTitle')} accentWords={2} />
-        <Stagger className="mt-14 grid gap-3 sm:grid-cols-2 sm:gap-4">
-          {why.map((w, i) => {
-            const Icon = whyIcons[i]
+      <div className="relative mt-14">
+        {/* The road that joins the five steps (desktop): it draws itself in, green to violet. */}
+        <motion.div
+          aria-hidden
+          initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true, margin: '-80px' }}
+          transition={{ duration: 1.1, ease: EASE }}
+          className="absolute left-[10%] right-[10%] top-8 hidden h-1.5 origin-left rounded-full lg:block"
+          style={{ background: `linear-gradient(90deg, ${colors.join(', ')})` }}
+        />
+        <Stagger className="relative grid gap-3 lg:grid-cols-5 lg:gap-4" gap={0.12}>
+          {steps.map((x, i) => {
+            const Icon = icons[i % icons.length]
+            const c = colors[i % colors.length]
+            const goal = i === last
             return (
-              <StaggerItem key={w.t}>
-                <div className="flex h-full gap-5 rounded-card border border-line bg-surface p-6 sm:p-7">
-                  <IconTile icon={Icon} tone="brand" size="lg" />
-                  <div>
-                    <h3 className="text-lg sm:text-xl">{w.t}</h3>
-                    <p className="mt-1.5 text-muted">{w.b}</p>
+              <StaggerItem key={x} className="relative">
+                {/* Phone: a vertical road down the left */}
+                {i < last && (
+                  <span aria-hidden className="absolute left-[27px] top-14 h-[calc(100%-2rem)] w-1 rounded-full lg:hidden"
+                    style={{ background: `linear-gradient(${c}, ${colors[i + 1]})` }} />
+                )}
+                <div className="flex items-start gap-4 lg:flex-col lg:items-center lg:gap-0 lg:text-center">
+                  <span className="relative z-[1] grid h-14 w-14 shrink-0 place-items-center rounded-2xl text-white shadow-pop ring-[6px] ring-bg lg:h-16 lg:w-16 lg:rounded-full"
+                    style={{ background: `linear-gradient(135deg, ${c}, color-mix(in oklab, ${c} 70%, #000))` }}>
+                    <Icon weight="fill" className="h-6 w-6 lg:h-7 lg:w-7" />
+                    <span className="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full bg-surface font-display text-[11px] font-extrabold shadow-card" style={{ color: c }}>
+                      {i + 1}
+                    </span>
+                  </span>
+                  <div className={cn(
+                    'min-w-0 flex-1 rounded-card border bg-surface px-4 py-3.5 shadow-card transition-[box-shadow,border-color] duration-200 hover:shadow-pop lg:mt-5 lg:min-h-[7.5rem] lg:w-full lg:px-3 lg:py-4',
+                    goal ? 'border-transparent' : 'border-line',
+                  )}
+                    style={goal ? { background: `linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(135deg, ${colors[0]}, ${c}) border-box`, borderWidth: 2 } : undefined}>
+                    <p className="font-display text-lg font-extrabold tracking-[-0.01em]" style={{ color: c }}>{x}</p>
+                    <p className="mt-0.5 text-[14.5px] leading-snug text-muted">{subs[i]}</p>
+                    {goal && <span className="mt-2 inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold text-white" style={{ background: c }}>{t('site.goalBadge')}</span>}
                   </div>
                 </div>
               </StaggerItem>
             )
           })}
         </Stagger>
-      </section>
+      </div>
 
-      {/* Price: always dark, like a spotlight */}
-      <section className="px-3 sm:px-4">
-        <Reveal className="grain relative mx-auto max-w-6xl overflow-hidden rounded-[36px] bg-[#07060c] px-6 py-16 text-center text-white sm:px-12 sm:py-20">
-          <div className="absolute -bottom-32 left-1/2 h-80 w-[80%] -translate-x-1/2 rounded-full bg-[#6d4bff]/55 blur-[100px]" aria-hidden />
-          <div className="absolute -bottom-20 right-[10%] h-56 w-56 rounded-full bg-[#ff7a3d]/40 blur-[90px]" aria-hidden />
-          <p className="label-mono relative text-white/55">[ {t('landing.priceFrom')} ₹149 ]</p>
-          <h2 className="relative mx-auto mt-4 max-w-2xl text-[2.2rem] leading-[1.04] tracking-[-0.04em] text-white sm:text-[3.4rem]"><AccentText text={t('landing.priceTitle')} n={2} /></h2>
-          <p className="relative mx-auto mt-5 max-w-xl text-lg text-white/70">{t('landing.priceBody')}</p>
-          <ButtonLink to={cta.to} size="xl" className="relative mt-9 bg-white text-[#07060c] shadow-[0_18px_40px_-14px_rgb(255_255_255/0.45)] hover:bg-white/90">
-            {t('landing.priceCta')} <ArrowRight className="h-5 w-5" />
-          </ButtonLink>
-        </Reveal>
-      </section>
+      <Reveal className="mt-10">
+        <div className="relative overflow-hidden rounded-card border border-line bg-surface p-6 text-center shadow-card sm:p-8">
+          <div aria-hidden className="absolute -left-20 -top-20 h-56 w-56 rounded-full bg-[#1F9D55]/10 blur-3xl" />
+          <div aria-hidden className="absolute -bottom-20 -right-20 h-56 w-56 rounded-full bg-[#8B5CF6]/15 blur-3xl" />
+          <p className="relative mx-auto max-w-2xl text-[17px] leading-relaxed text-fg text-pretty sm:text-lg">{t('site.differenceBody')}</p>
+          <ul className="relative mt-6 flex flex-wrap justify-center gap-2.5">
+            {pillars.map((x, i) => {
+              const Icon = pillarIcons[i % pillarIcons.length]
+              return (
+                <li key={x} className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2 px-4 py-2 text-sm font-semibold text-fg">
+                  <Icon weight="fill" className="h-4 w-4" style={{ color: colors[i * 2] }} /> {x}
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      </Reveal>
+    </section>
+  )
+}
 
-      <section id="faq" className="mx-auto max-w-3xl scroll-mt-24 px-4 py-20 sm:py-32">
-        <SectionHead n={5} label={t('landing.navFaq')} title={t('landing.faqTitle')} className="mb-12" />
+/** How it works: Discover -> Assess -> Learn (7 days free) -> Grow. */
+function Journey() {
+  const { t, tl } = useT()
+  const steps = tl<{ t: string; b: string }[]>('site.journey')
+  const icons = [PCompass, PListChecks, PGraduationCap, PTrendUp]
+  const colors = ['#2563EB', '#8B5CF6', '#1F9D55', '#3730A3']
+  return (
+    <section id="how" className="relative scroll-mt-24 overflow-hidden border-y border-line bg-surface/40 py-20 sm:py-28">
+      <div className="mx-auto max-w-6xl px-4">
+        <SectionHead n={2} label={t('landing.navHow')} title={t('site.journeyTitle')} accentWords={2} />
+        <Stagger className="mt-14 grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4" gap={0.1}>
+          {steps.map((s, i) => {
+            const Icon = icons[i]
+            return (
+              <StaggerItem key={s.t}>
+                <div className="relative flex h-full flex-col overflow-hidden rounded-card border border-line bg-surface">
+                  <div className="flex items-center gap-3 px-6 py-4 text-white" style={{ background: colors[i] }}>
+                    <span className="font-display text-3xl font-extrabold leading-none">{String(i + 1).padStart(2, '0')}</span>
+                    <span className="font-display text-lg font-extrabold uppercase tracking-wide">{s.t}</span>
+                  </div>
+                  <div className="flex flex-1 flex-col gap-3 p-6">
+                    <IconTile icon={Icon} color={colors[i]} size="md" />
+                    <p className="text-muted">{s.b}</p>
+                  </div>
+                </div>
+              </StaggerItem>
+            )
+          })}
+        </Stagger>
+      </div>
+    </section>
+  )
+}
+
+/** The four studios, each with what it does. */
+function StudiosSection() {
+  const { t } = useT()
+  const colors: Record<string, string> = { skilling: '#1F9D55', creative: '#8B5CF6', marketing: '#2563EB', assistant: '#0E9384' }
+  const icons: Record<string, typeof PGraduationCap> = { skilling: PGraduationCap, creative: PMagicWand, marketing: PMegaphone, assistant: PChatsCircle }
+  return (
+    <section id="studios" className="mx-auto max-w-6xl scroll-mt-24 px-4 py-20 sm:py-28">
+      <SectionHead n={3} label={t('site.nav.studios')} title={t('site.studiosTitle')} sub={t('site.studiosSub')} accentWords={2} />
+      <Stagger className="mt-14 grid gap-3 sm:grid-cols-2 sm:gap-4">
+        {Object.entries(STUDIO_ITEMS).map(([key, items], i) => {
+          const Icon = icons[key]
+          return (
+            <StaggerItem key={key}>
+              <div className="h-full overflow-hidden rounded-card border border-line bg-surface shadow-card">
+                <div className="flex items-center gap-3 px-6 py-4" style={{ background: `color-mix(in oklab, ${colors[key]} 12%, var(--surface))` }}>
+                  <IconTile icon={Icon} color={colors[key]} size="md" />
+                  <h3 className="flex-1 text-lg font-extrabold uppercase tracking-wide" style={{ color: colors[key] }}>{t(`studios.${key}.title`)}</h3>
+                  <span className="font-display text-xl font-extrabold text-subtle">{String.fromCharCode(65 + i)}</span>
+                </div>
+                <ul className="grid gap-2 p-6 sm:grid-cols-2">
+                  {items.map((it) => (
+                    <li key={it} className="flex items-start gap-2 text-[15px] text-fg">
+                      <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: colors[key] }} />
+                      {t(`studios.${key}.items.${it}.t`)}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </StaggerItem>
+          )
+        })}
+      </Stagger>
+      <Reveal className="mt-4">
+        <div className="rounded-card border border-dashed border-line p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-bold text-fg">{t('studios.more.title')}</p>
+            <span className="rounded-full bg-primary-soft px-2.5 py-1 text-xs font-semibold text-primary">{t('site.moreNote')}</span>
+          </div>
+          <p className="mt-2 text-sm text-muted">{['crm', 'leads', 'followups', 'inbox', 'visibility', 'analytics'].map((k) => t(`studios.more.items.${k}`)).join(' · ')}</p>
+        </div>
+      </Reveal>
+    </section>
+  )
+}
+
+/** Business categories: the open one first, the rest coming soon. */
+function Categories() {
+  const { t, tl } = useT()
+  const names = tl<string[]>('landing.types')
+  return (
+    <section id="categories" className="mx-auto max-w-6xl scroll-mt-24 px-4 pb-20 sm:pb-28">
+      <SectionHead n={4} label={t('site.nav.categories')} title={t('site.categoriesTitle')} accentWords={2} />
+      <Stagger className="mt-12 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {TYPES.map((x, i) => {
+          const Icon = x.icon
+          return (
+            <StaggerItem key={i}>
+              <div className="flex h-full flex-col items-center gap-3 rounded-card border border-line bg-surface p-5 text-center">
+                <span className="grid h-14 w-14 place-items-center rounded-2xl" style={{ background: `color-mix(in oklab, ${x.color} 14%, var(--surface))`, color: x.color }}>
+                  <Icon weight="fill" className="h-7 w-7" />
+                </span>
+                <p className="font-bold text-fg">{names[i]}</p>
+                {x.open ? <Badge tone="leaf">{t('site.openNow')}</Badge> : <Badge tone="sun">{t('common.soon')}</Badge>}
+              </div>
+            </StaggerItem>
+          )
+        })}
+      </Stagger>
+    </section>
+  )
+}
+
+/** Subscription plans: 7 days free first, then Growth or Growth Pro. */
+function PlansSection({ cta }: { cta: ReturnType<typeof useCta> }) {
+  const { t, pick, pickList } = useT()
+  const { data } = useSite()
+  return (
+    <section id="plans" className="scroll-mt-24 px-3 py-4 sm:px-4">
+      <Reveal className="grain relative mx-auto max-w-6xl overflow-hidden rounded-[36px] bg-[#07060c] px-5 py-14 text-white sm:px-12 sm:py-20">
+        <div className="absolute -bottom-32 left-1/2 h-80 w-[80%] -translate-x-1/2 rounded-full bg-[#6d4bff]/55 blur-[100px]" aria-hidden />
+        <div className="relative text-center">
+          <p className="label-mono text-white/55">[ {t('site.nav.plans')} ]</p>
+          <h2 className="mx-auto mt-4 max-w-2xl text-[2.1rem] leading-[1.05] tracking-[-0.04em] text-white sm:text-[3.2rem]"><AccentText text={t('site.plansTitle', { n: data?.trial_days ?? 7 })} n={2} /></h2>
+          <p className="mx-auto mt-4 max-w-xl text-lg text-white/70">{t('site.plansSub')}</p>
+        </div>
+        <div className="relative mt-10 grid gap-4 lg:grid-cols-3">
+          <div className="rounded-3xl bg-gradient-to-br from-[#1F9D55] to-[#0E9384] p-6 text-left">
+            <p className="font-display text-6xl font-extrabold leading-none">{data?.trial_days ?? 7}</p>
+            <p className="mt-1 font-display text-2xl font-extrabold uppercase">{t('site.daysFree')}</p>
+            <p className="mt-3 text-white/85">{t('site.trialBody')}</p>
+            <ButtonLink to={cta.to} size="lg" className="mt-5 bg-white text-[#0b3d2a] hover:bg-white/90">{t('landing.cta')} <ArrowRight className="h-5 w-5" /></ButtonLink>
+          </div>
+          {(data?.plans ?? []).map((p) => (
+            <div key={p.code} className="rounded-3xl border border-white/15 bg-white/[0.06] p-6 text-left">
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-lg font-bold">{pick(p.name)}</p>
+                {p.badge && <span className="rounded-full bg-white/15 px-2.5 py-1 text-xs font-semibold">{pick(p.badge)}</span>}
+              </div>
+              <p className="mt-2 font-display text-4xl font-extrabold">
+                ₹{p.price_inr.toLocaleString('en-IN')}<span className="text-base font-semibold text-white/60">{p.billing === 'monthly' ? t('plans.perMonthShort') : p.billing === 'yearly' ? t('plans.perYearShort') : ''}</span>
+              </p>
+              <ul className="mt-4 space-y-2">
+                {pickList(p.features).slice(0, 5).map((f) => (
+                  <li key={f} className="flex items-start gap-2 text-sm text-white/80"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[#7CF0B4]" />{f}</li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </Reveal>
+    </section>
+  )
+}
+
+/** Contact under the FAQs. */
+function Contact() {
+  const { t } = useT()
+  const { data } = useSite()
+  const s = data?.support
+  if (!s?.whatsapp && !s?.email) return null
+  return (
+    <Reveal className="mt-10 flex flex-wrap items-center justify-center gap-3">
+      <p className="w-full text-center font-bold text-fg">{t('site.contactTitle')}</p>
+      {s.whatsapp && <a href={`https://wa.me/${s.whatsapp}`} target="_blank" rel="noopener noreferrer" className={buttonStyles({ variant: 'whatsapp' })}>WhatsApp</a>}
+      {s.email && <a href={`mailto:${s.email}`} className={buttonStyles({ variant: 'secondary' })}>{s.email}</a>}
+    </Reveal>
+  )
+}
+
+export default function Landing() {
+  const { t } = useT()
+  const cta = useCta()
+
+  return (
+    <div className="relative min-h-dvh overflow-x-clip bg-bg">
+      <FloatingNav cta={cta} />
+      <Hero cta={cta} />
+      <StatStrip />
+      <About />
+      <Journey />
+      <StudiosSection />
+      {/* Step 02's outcome: the personalised business profile with AI recommendations */}
+      <Showcase />
+      <Categories />
+      <PlansSection cta={cta} />
+      <RealVoices />
+
+      <section id="faq" className="mx-auto max-w-3xl scroll-mt-24 px-4 py-20 sm:py-28">
+        <SectionHead n={5} label={t('site.faqLabel')} title={t('landing.faqTitle')} className="mb-12" />
         <Reveal><Faq /></Reveal>
+        <Contact />
       </section>
 
       <section className="aurora relative overflow-hidden px-4 pb-10 pt-16 text-center">
         <Reveal className="relative z-[1]">
-          <h2 className="mx-auto max-w-3xl text-[2.2rem] leading-[1.04] tracking-[-0.04em] text-balance sm:text-[3.6rem]"><AccentText text={t('landing.finalTitle')} n={2} /></h2>
+          <p className="label-mono text-muted">{t('site.slogan')}</p>
+          <h2 className="mx-auto mt-3 max-w-3xl text-[2.2rem] leading-[1.04] tracking-[-0.04em] text-balance sm:text-[3.6rem]"><AccentText text={t('landing.finalTitle')} n={2} /></h2>
           <ButtonLink to={cta.to} variant="contrast" size="xl" className="mt-9">
-            {t('landing.finalCta')} <ArrowRight className="h-5 w-5" />
+            {t('site.register')} <ArrowRight className="h-5 w-5" />
           </ButtonLink>
           <TrustLine className="mt-5" />
         </Reveal>
@@ -719,7 +815,7 @@ export default function Landing() {
           aria-hidden
           className="pointer-events-none relative z-[1] mt-[calc(4rem-0.18em)] select-none pt-[0.18em] font-display text-[23vw] font-bold leading-[0.8] tracking-[-0.06em] text-transparent [background-clip:text] [-webkit-background-clip:text] bg-[linear-gradient(to_bottom,var(--line-strong),transparent_85%)] lg:text-[17rem]"
         >
-          InGage
+          Growth Pilot
         </p>
       </section>
 

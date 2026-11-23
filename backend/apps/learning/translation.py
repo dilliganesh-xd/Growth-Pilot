@@ -1,6 +1,7 @@
 from modeltranslation.translator import TranslationOptions, register
 
-from .models import ChallengeDay, Festival, Lesson, LessonExample, Pack, PackTask, QuizItem, Week, WeekAction
+from .models import (ChallengeDay, Module, Topic, TopicTask, Festival, Lesson, LessonExample, Mission, MissionAsset, MissionStep, Pack, PackTask, QuizItem, Week,
+                     WeekAction)
 
 
 @register(Week)
@@ -47,3 +48,33 @@ class PackTR(TranslationOptions):
 @register(PackTask)
 class PackTaskTR(TranslationOptions):
     fields = ("title", "why", "topic", "message")
+
+
+@register(Mission)
+class MissionTR(TranslationOptions):
+    fields = ("title", "subtitle", "goal", "outcome", "learn")
+
+
+@register(MissionStep)
+class MissionStepTR(TranslationOptions):
+    fields = ("title", "why", "topic", "message", "have")
+
+
+@register(MissionAsset)
+class MissionAssetTR(TranslationOptions):
+    fields = ("title", "summary", "body")
+
+
+@register(Module)
+class ModuleTR(TranslationOptions):
+    fields = ("title", "sub")
+
+
+@register(Topic)
+class TopicTR(TranslationOptions):
+    fields = ("title", "idea", "points", "video_url", "check_question", "check_options")
+
+
+@register(TopicTask)
+class TopicTaskTR(TranslationOptions):
+    fields = ("headline", "cta", "caption")

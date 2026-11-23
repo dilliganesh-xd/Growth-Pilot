@@ -1,8 +1,9 @@
-import { ChatsCircle, GraduationCap, House, MagicWand, Storefront } from '@phosphor-icons/react'
+import { ArrowLeft as PArrowLeft, ChartLineUp, ChatsCircle, House, ListChecks, MagicWand } from '@phosphor-icons/react'
+import { BetaBadge, FeedbackButton } from './beta'
 import { WifiOff } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { Navigate, NavLink, useLocation, useOutlet } from 'react-router-dom'
+import { Navigate, NavLink, useLocation, useNavigate, useOutlet } from 'react-router-dom'
 import { useT } from '@/i18n'
 import { useMe } from '@/lib/queries'
 import { cn } from '@/lib/utils'
@@ -85,6 +86,36 @@ export function PageEnter({ children, k, className }: { children: ReactNode; k?:
   )
 }
 
+/** Where "back" goes when the page was opened directly (no earlier screen in this app). */
+function parentOf(path: string, loggedIn: boolean) {
+  if (path.startsWith('/app/')) {
+    const top = `/${path.split('/').filter(Boolean).slice(0, 2).join('/')}`
+    const lists = ['/app/studio', '/app/learn', '/app/missions', '/app/packs', '/app/skilling', '/app/marketing']
+    return top !== path && lists.includes(top) ? top : '/app'
+  }
+  if (path === '/plans') return loggedIn ? '/results' : '/'
+  return loggedIn ? '/app' : '/'
+}
+
+/** One back button for every screen: the previous screen when there is one, else the page's parent. */
+export function BackButton({ className }: { className?: string }) {
+  const { t } = useT()
+  const nav = useNavigate()
+  const { pathname } = useLocation()
+  const { data: me } = useMe()
+  const back = () => {
+    const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0
+    if (idx > 0) nav(-1)
+    else nav(parentOf(pathname, !!me?.interview_completed), { replace: true })
+  }
+  return (
+    <button type="button" onClick={back} aria-label={t('common.back')}
+      className={cn('grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full border border-line bg-surface text-fg transition-colors hover:bg-surface-2', className)}>
+      <PArrowLeft weight="bold" className="h-5 w-5" />
+    </button>
+  )
+}
+
 /** Focused, distraction-free layout for sign-up, interview, results and plans. */
 export function FlowLayout({ children, progress, right, wide }: { children: ReactNode; progress?: number; right?: ReactNode; wide?: boolean }) {
   const { data: me } = useMe()
@@ -92,8 +123,11 @@ export function FlowLayout({ children, progress, right, wide }: { children: Reac
     <div className="relative min-h-dvh bg-app">
       <OfflineBar />
       <header className="sticky top-0 z-30 px-3 sm:px-4" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 0.75rem)' }}>
-        <div className={cn('glass relative mx-auto flex h-14 items-center justify-between gap-3 overflow-hidden rounded-full border border-line-strong pl-4 pr-2 shadow-card', wide ? 'max-w-5xl' : 'max-w-3xl')}>
-          <Logo to={me?.interview_completed ? '/app' : '/'} />
+        <div className={cn('glass relative mx-auto flex h-14 items-center justify-between gap-3 overflow-hidden rounded-full border border-line-strong pl-2 pr-2 shadow-card', wide ? 'max-w-5xl' : 'max-w-3xl')}>
+          <div className="flex min-w-0 items-center gap-2">
+            <BackButton />
+            <Logo to={me?.interview_completed ? '/app' : '/'} className="[&>span]:hidden min-[400px]:[&>span]:inline" />
+          </div>
           <div className="flex items-center gap-1.5">
             {right}
             <LanguageSwitcher loggedIn={!!me} compact />
@@ -111,12 +145,13 @@ export function FlowLayout({ children, progress, right, wide }: { children: Reac
   )
 }
 
+/** Home and the four studios: Learn (Skilling), Create (Creative), Market (Marketing), Assistant. Profile is the avatar. */
 const NAV = [
-  { to: '/app', key: 'home', icon: House, end: true },
-  { to: '/app/learn', key: 'learn', icon: GraduationCap, end: false },
-  { to: '/app/coach', key: 'coach', icon: ChatsCircle, end: false },
-  { to: '/app/studio', key: 'studio', icon: MagicWand, end: false },
-  { to: '/app/me', key: 'me', icon: Storefront, end: false },
+  { to: '/app', key: 'today', icon: House, end: true },
+  { to: '/app/plan', key: 'plan', icon: ListChecks, end: false },
+  { to: '/app/studio', key: 'createTab', icon: MagicWand, end: false },
+  { to: '/app/marketing', key: 'growTab', icon: ChartLineUp, end: false },
+  { to: '/app/coach', key: 'assistantTab', icon: ChatsCircle, end: false },
 ] as const
 
 export function AppLayout() {
@@ -125,17 +160,26 @@ export function AppLayout() {
   const { pathname } = useLocation()
   const outlet = useOutlet()
   const immersive = pathname.startsWith('/app/coach')
+  // A day is a focused flow with its own button at the bottom, so the tab bar steps aside.
+  const focus = pathname.startsWith('/app/day/')
+  // Every screen below the five tabs gets a back button.
+  const sub = !NAV.some((n) => n.to === pathname.replace(/\/$/, ''))
   const initial = (me?.first_name || '?').slice(0, 1).toUpperCase()
 
   return (
     <div className="relative min-h-dvh bg-app">
       <OfflineBar />
       <header className="sticky top-0 z-30 px-3 pt-3 sm:px-4" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 0.75rem)' }}>
-        <div className="glass mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 rounded-full border border-line-strong pl-4 pr-2 shadow-card">
-          <Logo to="/app" />
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
+        <div className={cn('glass mx-auto flex h-14 max-w-5xl items-center justify-between gap-2 rounded-full border border-line-strong pr-2 shadow-card sm:gap-3', sub ? 'pl-2' : 'pl-3 sm:pl-4')}>
+          <div className="flex min-w-0 items-center gap-2">
+            {sub && <BackButton />}
+            {/* On small phones the header holds feedback, language, theme and me: the logo shows its mark only. */}
+            <Logo to="/app" className={sub ? '[&>span]:hidden min-[480px]:[&>span]:inline' : '[&>span]:hidden min-[420px]:[&>span]:inline'} />
+            <BetaBadge className="hidden min-[430px]:inline-flex" />
+          </div>
+          <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
             {NAV.map(({ to, key, end }) => (
-              <NavLink key={key} to={to} end={end} className="relative rounded-full px-4 py-2 text-[14.5px] font-semibold">
+              <NavLink key={key} to={to} end={end} className="relative rounded-full px-3 py-2 text-[14.5px] font-semibold xl:px-4">
                 {({ isActive }) => (
                   <>
                     {isActive && (
@@ -147,7 +191,8 @@ export function AppLayout() {
               </NavLink>
             ))}
           </nav>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <FeedbackButton />
             <LanguageSwitcher loggedIn compact />
             <ThemeToggle />
             <NavLink to="/app/me" className="grid h-10 w-10 place-items-center rounded-full bg-accent font-display text-sm font-bold text-white ring-2 ring-surface" aria-label={t('nav.me')}>
@@ -157,12 +202,12 @@ export function AppLayout() {
         </div>
       </header>
 
-      <main className={cn('relative mx-auto max-w-3xl px-4', immersive ? 'pb-0 pt-0' : 'pb-32 pt-5 md:pb-16 md:pt-8')}>
+      <main className={cn('relative mx-auto max-w-3xl px-4', immersive ? 'pb-0 pt-0' : 'pb-32 pt-5 lg:pb-16 lg:pt-8')}>
         <PageEnter k={pathname}>{outlet}</PageEnter>
       </main>
 
-      {!immersive && (
-        <nav className="fixed inset-x-3 bottom-3 z-30 md:hidden" style={{ marginBottom: 'env(safe-area-inset-bottom)' }} aria-label="Main">
+      {!immersive && !focus && (
+        <nav className="fixed inset-x-3 bottom-3 z-30 lg:hidden" style={{ marginBottom: 'env(safe-area-inset-bottom)' }} aria-label="Main">
           <div className="glass mx-auto grid max-w-md grid-cols-5 rounded-[26px] border border-line p-1.5 shadow-pop">
             {NAV.map(({ to, key, icon: Icon, end }) => (
               <NavLink key={key} to={to} end={end} className="relative flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-[20px] text-[10.5px] font-semibold">
@@ -172,7 +217,7 @@ export function AppLayout() {
                       <motion.span layoutId="tab-pill" className="absolute inset-0 rounded-[20px] bg-surface-2 dark:bg-primary-soft" transition={{ type: 'spring', stiffness: 460, damping: 36 }} />
                     )}
                     <Icon weight={isActive ? 'fill' : 'regular'} className={cn('relative h-[23px] w-[23px] transition-colors', isActive ? 'text-fg dark:text-primary' : 'text-subtle')} />
-                    <span className={cn('relative max-w-full truncate px-1 transition-colors', isActive ? 'text-fg dark:text-primary' : 'text-subtle')}>{t(key === 'me' ? 'nav.meShort' : `nav.${key}`)}</span>
+                    <span className={cn('relative max-w-full truncate px-1 transition-colors', isActive ? 'text-fg dark:text-primary' : 'text-subtle')}>{t(`nav.${key}`)}</span>
                   </>
                 )}
               </NavLink>
@@ -191,7 +236,8 @@ export function RequireAuth({ children, needInterview = true, needPlan = false }
   if (isError) return <ErrorState onRetry={() => refetch()} />
   if (!me) return <Navigate to={`/start?next=${encodeURIComponent(loc.pathname)}`} replace />
   if (needInterview && !me.interview_completed) return <Navigate to="/interview" replace />
-  if (needPlan && !me.has_plan && !loc.pathname.startsWith('/app/me')) return <Navigate to="/results" replace />
+  // After the free trial owners still open the app (their profile and progress); new work asks for a plan.
+  if (needPlan && !me.has_plan && !me.member && !loc.pathname.startsWith('/app/me')) return <Navigate to="/results" replace />
   return <>{children}</>
 }
 

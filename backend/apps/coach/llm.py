@@ -12,7 +12,8 @@ from django.conf import settings
 
 from . import limits, mock
 from .prompts import (COACH_SYSTEM, FOLLOWUP_SYSTEM, GENERATE_SCHEMA, GENERATE_SYSTEM, GENERATE_TASKS,
-                      LANG_NAMES, MEMORY_SYSTEM, PACK_TASK, POSTERS_SCHEMA, POSTERS_TASK)
+                      DAILY_MESSAGE_TASK, DAILY_TASK, LANG_NAMES, MEMORY_SYSTEM, PACK_TASK, POSTERS_SCHEMA, POSTERS_TASK,
+                      READY_SCHEMA, READY_TASK)
 
 log = logging.getLogger("ingage")
 HISTORY_TURNS = 12
@@ -65,11 +66,11 @@ def _text_of(message):
 
 # --- Content generation (small model) ---------------------------------------
 
-def generate(user, kind, topic, language):
+def generate(user, kind, topic, language, feature="generate"):
     if kind not in GENERATE_TASKS:
         raise ValueError(f"unknown kind {kind}")
     if use_mock():
-        limits.record(user, "generate", "mock", 0, 0)
+        limits.record(user, feature, "mock", 0, 0)
         return mock.generate(kind, topic, language, user)
     task = GENERATE_TASKS[kind].format(topic=topic or "their main product", topic_suffix=f" (focus: {topic})" if topic else "")
     msg = _client().messages.create(
@@ -79,7 +80,7 @@ def generate(user, kind, topic, language):
         system=GENERATE_SYSTEM.format(language=LANG_NAMES.get(language, "English"), context=business_context(user)),
         messages=[{"role": "user", "content": task}],
     )
-    limits.record(user, "generate", settings.LLM_SMALL_MODEL, msg.usage.input_tokens, msg.usage.output_tokens)
+    limits.record(user, feature, settings.LLM_SMALL_MODEL, msg.usage.input_tokens, msg.usage.output_tokens)
     if msg.stop_reason == "refusal":
         return []
     try:
@@ -137,7 +138,7 @@ def invents_numbers(text, allowed):
     return bool(_numbers(text) - _numbers(allowed))
 
 
-def _json_call(user, task, schema, language, max_tokens=2000):
+def _json_call(user, task, schema, language, max_tokens=2000, feature="generate"):
     msg = _client().messages.create(
         model=settings.LLM_SMALL_MODEL,
         max_tokens=max_tokens,
@@ -145,7 +146,7 @@ def _json_call(user, task, schema, language, max_tokens=2000):
         system=GENERATE_SYSTEM.format(language=LANG_NAMES.get(language, "English"), context=business_context(user)),
         messages=[{"role": "user", "content": task}],
     )
-    limits.record(user, "generate", settings.LLM_SMALL_MODEL, msg.usage.input_tokens, msg.usage.output_tokens)
+    limits.record(user, feature, settings.LLM_SMALL_MODEL, msg.usage.input_tokens, msg.usage.output_tokens)
     if msg.stop_reason == "refusal":
         return {}
     try:
@@ -172,6 +173,46 @@ def posters(user, product, offer, language):
         ok = r.get("headline") and r.get("caption") and not invents_numbers(text, allowed)
         out.append({"headline": str(r["headline"])[:40], "cta": str(r.get("cta", ""))[:40] or fb["cta"],
                     "caption": str(r["caption"])[:600]} if ok else fb)
+    return out
+
+
+def daily_words(user, topic, make, product, offer, language, fallback):
+    """3 options of words for the day's poster or video. Without AI (or if it invents a number): the day's own words."""
+    if use_mock():
+        limits.record(user, "daily", "mock", 0, 0)
+        return [fallback] * 3
+    offer = offer or "none, do not invent one"
+    task = (DAILY_MESSAGE_TASK.format(topic=topic, product=product, offer=offer) if make == "message"
+            else DAILY_TASK.format(topic=topic, make="short video" if make == "video" else "poster", product=product, offer=offer))
+    data = _json_call(user, task, POSTERS_SCHEMA, language, feature="daily")
+    allowed = f"{product} {offer}"
+    out = []
+    for r in (data.get("posters") or [])[:3]:
+        text = " ".join(str(r.get(k, "")) for k in ("headline", "cta", "caption"))
+        if r.get("headline") and r.get("caption") and not invents_numbers(text, allowed):
+            out.append({"headline": str(r["headline"])[:40], "cta": str(r.get("cta", ""))[:40] or fallback["cta"],
+                        "caption": str(r["caption"])[:600]})
+    return (out + [fallback] * 3)[:3]
+
+
+def ready_words(user, theme, theme_name, product, festival, language, fallback, again=False):
+    """Today's ready pack words. Without AI, or when a line has a number the owner never gave: the template line."""
+    if use_mock():
+        limits.record(user, "ready", "mock", 0, 0)
+        return {}
+    task = READY_TASK.format(theme=theme_name, product=product, festival=f" The festival {festival} is in the next few days." if festival else "",
+                             again=" Write it differently from the usual wording." if again else "")
+    try:
+        data = _json_call(user, task, READY_SCHEMA, language, 1200, feature="ready")
+    except Exception:  # noqa: BLE001 - the template words are always there
+        log.exception("ready words failed")
+        return {}
+    allowed = f"{product} {festival}"
+    out = {}
+    for key, cap in (("headline", 40), ("cta", 40), ("caption", 600), ("status", 200), ("message", 400)):
+        v = str(data.get(key) or "").strip()
+        if v and not invents_numbers(v, allowed):
+            out[key] = v[:cap]
     return out
 
 

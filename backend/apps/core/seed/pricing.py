@@ -1,6 +1,6 @@
 """Plans, Business Packs and image credits (the pricing ladder agreed for the pilot).
 
-- 7-Day Challenge Rs 149 (one-time).
+- 7 days free: the skilling trial (no payment), then Growth or Growth Pro.
 - Growth Rs 699/month; Rs 499/month launch price for early users while the launch offer is on.
 - Growth yearly Rs 4,999 and Pro yearly Rs 8,999: offered after the owner's first success.
 - Growth Pro Rs 1,299/month: 75 AI backgrounds a month, all Business Packs, more AI help.
@@ -23,7 +23,6 @@ def plan(**kw):
 
 
 PLANS = [
-    plan(**{k: v for k, v in _base["sprint"].items() if k != "price"}, price=149),
     plan(code="growth_launch", tier="growth", billing="monthly", price=499, days=30, compare=699, default=True, order=2, launch=True,
          name=L("Growth", "Growth", "Growth"),
          tagline=L("Launch price for early users. Stays Rs 499 while you are subscribed.",
@@ -38,9 +37,9 @@ PLANS = [
          tagline=L("For busy businesses that post a lot. Cancel any time.", "அதிகம் post செய்யும் வணிகங்களுக்கு. எப்போது வேண்டுமானாலும் நிறுத்தலாம்.",
                    "ज़्यादा post करने वाले बिज़नेस के लिए। कभी भी बंद करें।"),
          badge=L("Most power", "அதிக வசதி", "सबसे ज़्यादा सुविधा"),
-         features=L("Everything in Growth\n75 AI poster backgrounds a month\nAll Business Packs included\nAI writes 100 a day, coach answers 60 a day\nPriority help on WhatsApp",
-                    "Growth-ல் உள்ள அனைத்தும்\nமாதம் 75 AI poster பின்னணிகள்\nஅனைத்து Business Packs சேர்த்து\nAI தினமும் 100 எழுதும், coach தினமும் 60 பதில்கள்\nWhatsApp-ல் முன்னுரிமை உதவி",
-                    "Growth की सारी चीज़ें\nहर महीने 75 AI poster backgrounds\nसभी Business Packs शामिल\nAI रोज़ 100 लिखेगा, coach रोज़ 60 जवाब\nWhatsApp पर पहले मदद")),
+         features=L("Everything in Growth\n75 AI poster backgrounds a month\nAll Business Packs included\nAI writes 100 a day, coach answers 60 a day",
+                    "Growth-ல் உள்ள அனைத்தும்\nமாதம் 75 AI poster பின்னணிகள்\nஅனைத்து Business Packs சேர்த்து\nAI தினமும் 100 எழுதும், coach தினமும் 60 பதில்கள்",
+                    "Growth की सारी चीज़ें\nहर महीने 75 AI poster backgrounds\nसभी Business Packs शामिल\nAI रोज़ 100 लिखेगा, coach रोज़ 60 जवाब")),
     plan(code="pro_yearly", tier="pro", billing="yearly", price=8999, days=365, compare=15588, order=5, after_success=True,
          name=L("Growth Pro yearly", "Growth Pro வருடம்", "Growth Pro सालाना"),
          tagline=L("Everything in Pro for a year. Save Rs 6,589.", "ஒரு வருடம் முழு Pro. ₹6,589 மிச்சம்.", "पूरे साल Pro। ₹6,589 की बचत।"),
@@ -187,3 +186,9 @@ PACKS = [
 for i, (code, price, *_rest) in enumerate(PACKS):
     name, summary = _rest[4], _rest[5]
     PLANS.append(plan(code=code, kind="pack", tier="", billing="once", price=price, days=365, order=10 + i, name=name, tagline=summary))
+
+# The free trial is an entitlement, not something on sale: its plan row is kept inactive.
+TRIAL = dict(code="trial", tier="trial", days=7,
+             name=L("7-day free trial", "7 நாள் இலவச trial", "7 दिन का free trial"),
+             tagline=L("Full skilling access for 7 days. No payment.", "7 நாள் முழு கற்றல் அணுகல். பணம் இல்லை.",
+                       "7 दिन पूरी skilling access। कोई payment नहीं।"))

@@ -135,7 +135,7 @@ export default function Coach() {
   const lastIsAssistant = messages.length > 0 && messages[messages.length - 1].role === 'assistant' && !streaming
 
   return (
-    <div className="-mx-4 flex h-[calc(100dvh-4rem-4rem-env(safe-area-inset-bottom))] flex-col md:h-[calc(100dvh-4rem)]">
+    <div className="-mx-4 flex h-[calc(100dvh-4rem-4rem-env(safe-area-inset-bottom))] flex-col lg:h-[calc(100dvh-4rem)]">
       <div className="flex items-center justify-between gap-3 border-b border-line/60 bg-surface/70 px-4 py-3">
         <div className="min-w-0">
           <h1 className="text-lg font-extrabold">{t('coach.title')}</h1>

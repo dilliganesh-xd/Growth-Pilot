@@ -27,6 +27,14 @@ const C = {
  * per question and let the icon itself progress.
  */
 export const OPTION_META: Record<string, Record<string, Meta>> = {
+  stage: { planning: m(Lightbulb, C.violet), new: m(Sparkle, C.blue), growing: m(TrendUp, C.green), established: m(Crown, C.amber) },
+  skill: { calls: m(Phone, C.blue), posts: m(Image, C.pink), edits: m(MagicWand, C.violet), apps: m(Lightning, C.amber) },
+  goal: { orders: m(ShoppingCart, C.green), reach: m(Megaphone, C.pink), repeat: m(Repeat, C.orange), walkins: m(Storefront, C.blue) },
+  interests: {
+    instagram: m(InstagramLogo, C.instagram), whatsapp: m(WhatsappLogo, C.whatsapp), ai_tools: m(Sparkle, C.violet), photos: m(Camera, C.pink),
+    offers: m(Tag, C.amber), repeat: m(Heart, C.orange), google: m(GoogleLogo, C.google),
+  },
+  language: { en: m(ChatTeardropText, C.blue), ta: m(ChatTeardropText, C.green), hi: m(ChatTeardropText, C.orange) },
   segment: { boutique: m(TShirt, C.pink), cafe: m(Coffee, C.amber), salon: m(Scissors, C.violet), home_insta: m(Camera, C.blue), retail: m(Storefront, C.green) },
   products: { sarees: m(Dress, C.pink), kurtis: m(TShirt, C.violet), blouses: m(Flower, C.orange), stitching: m(Needle, C.blue), bridal: m(Diamond, C.amber), other: m(PencilSimple, C.muted) },
   customers: { working_women: m(Briefcase, C.blue), students: m(GraduationCap, C.violet), brides: m(Heart, C.pink), homemakers: m(House, C.green), other: m(PencilSimple, C.muted) },

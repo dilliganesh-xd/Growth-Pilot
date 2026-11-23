@@ -1,10 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, LifeBuoy, Pencil, Trash2, TrendingUp } from 'lucide-react'
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
 import { changeLanguage } from '@/components/brand'
 import { useErrorText } from '@/components/generator'
+import { BrandCard, GoalCard } from '@/components/brand-card'
+import { ReminderCard } from '@/components/reminder'
 import { ErrorState, PageHeader } from '@/components/layout'
 import { AreaBars, ScoreLabel, ScoreRing, Sparkline } from '@/components/score'
 import { ShareScoreButton } from '@/components/share-score'
@@ -16,43 +18,11 @@ import { api } from '@/lib/api'
 import { useBilling, useBusiness, useMe } from '@/lib/queries'
 import { cn } from '@/lib/utils'
 import {
-  Brain as PBrain, ChartLineUp as PChartLineUp, ClipboardText as PClipboardText, CreditCard as PCreditCard, Envelope as PEnvelope,
-  FileText as PFileText, Globe as PGlobe, Stairs as PStairs, SignOut as PSignOut, WhatsappLogo as PWhatsappLogo,
+  Brain as PBrain, CreditCard as PCreditCard, Envelope as PEnvelope,
+  FileText as PFileText, Globe as PGlobe, SignOut as PSignOut, Target as PTarget, WhatsappLogo as PWhatsappLogo,
 } from '@phosphor-icons/react'
 
-const FIELDS = ['shop_name', 'city', 'products', 'customers', 'price_range', 'best_sellers', 'slow_movers', 'channels', 'posting_frequency', 'brand_voice', 'goal', 'notes'] as const
-
-/** Beginner: short lessons come first. Intermediate: lessons are optional, campaigns come first. */
-function LevelCard() {
-  const { t } = useT()
-  const qc = useQueryClient()
-  const errText = useErrorText()
-  const { data } = useBusiness()
-  const save = useMutation({
-    mutationFn: (level: string) => api.patch('business', { level }),
-    onSuccess: () => ['business', 'home', 'path', 'campaign'].forEach((k) => qc.invalidateQueries({ queryKey: [k] })),
-    onError: (e) => toast.error(errText(e)),
-  })
-  if (!data) return null
-  return (
-    <Card className="p-5 sm:p-6">
-      <h2 className="flex items-center gap-3 font-bold"><IconTile icon={PStairs} tone="leaf" size="sm" />{t('level.title')}</h2>
-      <p className="mt-1 text-sm text-muted">{t(data.level_choice ? 'level.chosen' : 'level.auto')}</p>
-      <div className="mt-3 grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={t('level.title')}>
-        {(['beginner', 'intermediate'] as const).map((l) => (
-          <button key={l} type="button" role="radio" aria-checked={data.level === l} disabled={save.isPending} onClick={() => save.mutate(l)}
-            className={cn('rounded-2xl border-2 p-3.5 text-left', data.level === l ? 'border-primary bg-primary-soft' : 'border-line hover:bg-surface-2')}>
-            <span className={cn('block font-bold', data.level === l ? 'text-primary' : 'text-fg')}>{t(`level.${l}.t`)}</span>
-            <span className="block text-sm text-muted">{t(`level.${l}.d`)}</span>
-          </button>
-        ))}
-      </div>
-      {data.level_choice && (
-        <button type="button" className="mt-2 text-sm font-semibold text-primary hover:underline" onClick={() => save.mutate('')}>{t('level.useScore')}</button>
-      )}
-    </Card>
-  )
-}
+const FIELDS = ['shop_name', 'city', 'stage', 'products', 'customers', 'price_range', 'best_sellers', 'slow_movers', 'channels', 'posting_frequency', 'skill_level', 'interests', 'brand_voice', 'notes'] as const
 
 function MemoryCard() {
   const { t, pick } = useT()
@@ -98,7 +68,7 @@ function MemoryCard() {
               )}
             </Field>
           ))}
-          <div className="sticky bottom-20 flex gap-2 bg-surface py-2 md:bottom-0">
+          <div className="sticky bottom-20 flex gap-2 bg-surface py-2 lg:bottom-0">
             <Button variant="secondary" block onClick={() => setEditing(false)}>{t('common.cancel')}</Button>
             <Button type="submit" block loading={save.isPending}>{t('common.save')}</Button>
           </div>
@@ -234,6 +204,7 @@ function PlanCard() {
 export default function MyBusiness() {
   const { t, lang } = useT()
   const nav = useNavigate()
+  const { hash } = useLocation()
   const qc = useQueryClient()
   const errText = useErrorText()
   const { data: me } = useMe()
@@ -258,13 +229,18 @@ export default function MyBusiness() {
     onError: (e) => toast.error(errText(e)),
   })
 
+  // Opened from the Creative Studio's "Brand templates": go straight to Brand identity.
+  useEffect(() => {
+    if (biz && hash === '#brand') setTimeout(() => document.getElementById('brand')?.scrollIntoView({ behavior: 'smooth' }), 150)
+  }, [biz, hash])
+
   if (isLoading) return <div className="space-y-3"><Skeleton className="h-10 w-1/2" /><Skeleton className="h-72" /></div>
   if (isError || !biz) return <ErrorState onRetry={() => refetch()} />
   const score = biz.score
 
   return (
     <div className="space-y-5">
-      <PageHeader title={t('me.title')} />
+      <PageHeader title={t('me.title')} sub={t('me.titleSub')} />
 
       {score && (
         <Card className="p-5 sm:p-6">
@@ -287,20 +263,19 @@ export default function MyBusiness() {
                 </div>
               )}
               <div className="mt-3 flex flex-wrap gap-2">
-                {biz.checkin_due && me?.has_plan ? (
-                  <ButtonLink to="/app/checkin" size="sm">{t('me.checkin')}</ButtonLink>
-                ) : null}
+                <ButtonLink to="/results#r-revenue" size="sm">{t('opp.title')}</ButtonLink>
                 <ShareScoreButton score={score} name={me?.first_name ?? ''} />
               </div>
-              {!biz.checkin_due && me?.has_plan && <p className="mt-2 text-xs text-muted">{t('me.checkinNotDue')}</p>}
             </div>
           </div>
           <AreaBars areas={score.areas} previous={score.previous?.areas} className="mt-6" />
         </Card>
       )}
 
-      <LevelCard />
       <MemoryCard />
+      <GoalCard />
+      <ReminderCard />
+      <BrandCard />
       <PlanCard />
 
       <Card className="divide-y divide-line">
@@ -320,13 +295,8 @@ export default function MyBusiness() {
             ))}
           </div>
         </div>
-        {me?.tier === 'growth' && (
-          <Link to="/app/month" className="flex min-h-14 items-center gap-3 px-5 py-3 hover:bg-surface-2">
-            <IconTile icon={PChartLineUp} tone="accent" size="sm" /><span className="flex-1 font-semibold text-fg">{t('month.title')}</span><ChevronRight className="h-5 w-5 text-muted" />
-          </Link>
-        )}
-        <Link to="/app/content" className="flex min-h-14 items-center gap-3 px-5 py-3 hover:bg-surface-2">
-          <IconTile icon={PClipboardText} tone="brand" size="sm" /><span className="flex-1 font-semibold text-fg">{t('me.contentLink')}</span><ChevronRight className="h-5 w-5 text-muted" />
+        <Link to="/goal" className="flex min-h-14 items-center gap-3 px-5 py-3 hover:bg-surface-2">
+          <IconTile icon={PTarget} tone="accent" size="sm" /><span className="flex-1 font-semibold text-fg">{t('daily.changeGoal')}</span><ChevronRight className="h-5 w-5 text-muted" />
         </Link>
         {me?.support.whatsapp && (
           <a href={`https://wa.me/${me.support.whatsapp}`} target="_blank" rel="noopener noreferrer" className="flex min-h-14 items-center gap-3 px-5 py-3 hover:bg-surface-2">

@@ -50,7 +50,7 @@ export default function WeeklyReport() {
     if (!ref.current) return
     setBusy(true)
     try {
-      await downloadPdf(ref.current, `InGage-Weekly-Report-W${data!.number}.pdf`)
+      await downloadPdf(ref.current, `Growth-Pilot-Weekly-Report-W${data!.number}.pdf`)
       track('weekly_report_pdf', { week: data!.number })
     } catch {
       toast.error(t('ds.downloadFailed'))

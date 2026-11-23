@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { BackgroundPicker } from '@/components/background-picker'
-import { backTo, tickTask } from '@/components/campaign'
+import { backLabel, backTo, tickTask } from '@/components/campaign'
 import { DraftCard, useErrorText, useWriteLang, WriteIn } from '@/components/generator'
 import { ErrorState, PageHeader } from '@/components/layout'
 import { Button, ButtonLink } from '@/components/ui/button'
@@ -42,7 +42,8 @@ export default function Pack() {
   const [saved, setSaved] = useState(false)
 
   const wanted = Number(params.get('festival')) || null
-  const festival = [camp?.current?.festival, camp?.festival].find((f) => f && (!wanted || f.id === wanted)) ?? camp?.current?.festival ?? camp?.festival ?? null
+  const festival = [camp?.current?.festival, camp?.festival, ...(camp?.festivals ?? [])].find((f) => f && (!wanted || f.id === wanted))
+    ?? camp?.current?.festival ?? camp?.festival ?? camp?.festivals?.[0] ?? null
   const goal: CampaignGoal = camp?.current?.goal ?? 'orders'
   const tw = i18n.getFixedT(writeLang)
 
@@ -174,7 +175,7 @@ export default function Pack() {
             <div className="flex flex-wrap gap-2">
               <Button variant="ghost" size="sm" onClick={async () => { await copyText(items.map((i) => `${i.label}\n${i.text}`).join('\n\n')); toast.success(t('common.copied')) }}>{t('pack.copyAll')}</Button>
               <Button variant="ghost" size="sm" onClick={() => setItems(null)}>{t('posters.change')}</Button>
-              {back && saved && <Button variant="ghost" size="sm" onClick={() => navigate(back)}>{t(params.get('pack') ? 'packs.back' : 'campaign.back')}</Button>}
+              {back && saved && <Button variant="ghost" size="sm" onClick={() => navigate(back)}>{t(backLabel(params))}</Button>}
             </div>
             <p className="text-xs text-muted">{t('posters.checkNote')}</p>
           </Card>

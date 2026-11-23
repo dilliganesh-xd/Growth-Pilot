@@ -7,12 +7,13 @@ import { ScoreRing, Sparkline } from '@/components/score'
 import { ButtonLink } from '@/components/ui/button'
 import { AccentText, Badge, Card, Progress, Skeleton, IconTile, type AppIcon } from '@/components/ui/primitives'
 import { FestivalAlert } from '@/components/campaign'
+import { MISSION_ICONS } from './Missions'
 import { useT } from '@/i18n'
 import { AI_KIND_META } from '@/lib/icons'
 import type { AiKind } from '@/lib/types'
 import { useHome, type HomeData } from '@/lib/queries'
 import { cn, inr } from '@/lib/utils'
-import { BookOpenText as PBookOpenText, ClipboardText as PClipboardText, Confetti as PConfetti, Megaphone as PMegaphone, PiggyBank as PPiggyBank, Sun as PSun, TrendUp as PTrendUp } from '@phosphor-icons/react'
+import { BookOpenText as PBookOpenText, ClipboardText as PClipboardText, Confetti as PConfetti, Megaphone as PMegaphone, PiggyBank as PPiggyBank, Sun as PSun, TrendUp as PTrendUp, Trophy as PTrophy } from '@phosphor-icons/react'
 
 function greetingKey() {
   const h = new Date().getHours()
@@ -115,6 +116,43 @@ function CampaignCard({ c }: { c: NonNullable<HomeData['campaign']> }) {
   )
 }
 
+/** This week's mission: one finished result and an asset pack (Growth). */
+function MissionCard({ m }: { m: NonNullable<HomeData['mission']> }) {
+  const { t, pick } = useT()
+  if (m.all_done) {
+    return (
+      <Link to="/app/missions" className="flex items-center gap-4 rounded-card border border-success/30 bg-success-soft/50 p-5 hover:border-success/60">
+        <IconTile icon={PTrophy} tone="leaf" size="lg" />
+        <div className="min-w-0 flex-1">
+          <p className="font-bold text-fg">{t('missions.homeAllDone', { n: m.total })}</p>
+          <p className="text-sm text-muted">{t('missions.homeAllDoneBody')}</p>
+        </div>
+        <ChevronRight className="h-5 w-5 text-muted" />
+      </Link>
+    )
+  }
+  return (
+    <Card className="relative overflow-hidden p-6">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-xs font-bold uppercase tracking-[0.08em] text-accent">{t('missions.homeLabel')}</p>
+        <Badge tone="accent">{t('missions.weekOf', { n: m.number, total: m.total })}</Badge>
+      </div>
+      <div className="mt-3 flex items-start gap-3">
+        <IconTile icon={MISSION_ICONS[m.icon] ?? PTrophy} tone="accent" size="lg" />
+        <div className="min-w-0">
+          <h2 className="text-xl font-extrabold leading-snug">{pick(m.title)}</h2>
+          <p className="mt-1 text-sm text-muted"><span className="font-semibold text-fg">{t('missions.outcome')} </span>{pick(m.outcome)}</p>
+        </div>
+      </div>
+      <Progress value={(m.steps_done / Math.max(1, m.steps_total)) * 100} tone="leaf" className="mt-4" />
+      <p className="mt-1.5 text-xs font-semibold text-muted">{t('missions.steps', { n: m.steps_done, total: m.steps_total })}</p>
+      <ButtonLink to={`/app/missions/${m.number}`} size="lg" variant={m.steps_done ? 'primary' : 'secondary'} className="mt-5">
+        {t(m.steps_done ? 'missions.continueCta' : 'missions.startCta')} <ArrowRight className="h-5 w-5" />
+      </ButtonLink>
+    </Card>
+  )
+}
+
 /** Progress along the whole path: one bar per day, weeks the plan doesn't include shown faint. */
 function PathCard({ data }: { data: HomeData }) {
   const { t } = useT()
@@ -180,7 +218,9 @@ export default function Home() {
       {data.streak && <StreakStrip streak={data.streak} />}
 
       {data.campaign && (data.level === 'intermediate' || data.today.kind === 'campaign') && <CampaignCard c={data.campaign} />}
+      {data.mission && data.level === 'intermediate' && <MissionCard m={data.mission} />}
       {data.today.kind !== 'campaign' && <TodayCard data={data} />}
+      {data.mission && data.level === 'beginner' && <MissionCard m={data.mission} />}
       {data.campaign && data.level === 'beginner' && data.today.kind !== 'campaign' && <CampaignCard c={data.campaign} />}
       {!data.campaign && data.tier === 'sprint' && (
         <Link to="/plans" className="flex items-center gap-4 rounded-card border border-dashed border-line-strong bg-surface p-5 hover:border-primary/40">
@@ -188,6 +228,16 @@ export default function Home() {
           <div className="min-w-0 flex-1">
             <p className="font-bold text-fg">{t('campaign.previewTitle')}</p>
             <p className="text-sm text-muted">{t('campaign.previewBody')}</p>
+          </div>
+          <ChevronRight className="h-5 w-5 text-muted" />
+        </Link>
+      )}
+      {data.tier === 'sprint' && (
+        <Link to="/app/missions" className="flex items-center gap-4 rounded-card border border-dashed border-line-strong bg-surface p-5 hover:border-primary/40">
+          <IconTile icon={PTrophy} tone="muted" size="lg" />
+          <div className="min-w-0 flex-1">
+            <p className="font-bold text-fg">{t('missions.previewTitle')}</p>
+            <p className="text-sm text-muted">{t('missions.previewBody')}</p>
           </div>
           <ChevronRight className="h-5 w-5 text-muted" />
         </Link>

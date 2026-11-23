@@ -123,7 +123,7 @@ export default function Lesson() {
   }
 
   return (
-    <div className="pb-44 md:pb-28">
+    <div className="pb-44 lg:pb-28">
       <Link to={fromDay ? `/app/challenge/${fromDay}` : '/app/learn'} className="-ml-2 inline-flex h-10 items-center gap-1.5 rounded-full px-2 text-sm font-semibold text-primary hover:bg-primary-soft">
         <ArrowLeft className="h-4 w-4" /> {fromDay ? t('path.backToDay', { n: fromDay }) : t('learn.backToPlan')}
       </Link>
@@ -263,7 +263,7 @@ export default function Lesson() {
         )}
       </div>
 
-      <div className="fixed inset-x-0 bottom-16 z-20 border-t border-line/70 bg-surface/95 backdrop-blur md:bottom-0">
+      <div className="fixed inset-x-0 bottom-16 z-20 border-t border-line/70 bg-surface/95 backdrop-blur lg:bottom-0">
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
           {step > 0 && (
             <Button variant="secondary" size="lg" className="shrink-0" onClick={() => goto(step - 1)} aria-label={t('common.back')}>

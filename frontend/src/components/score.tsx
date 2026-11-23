@@ -6,12 +6,12 @@ import { cn } from '@/lib/utils'
 
 /** Fixed colour per area, so owners learn them once and read every chart faster. */
 export const AREA_COLOR: Record<AreaKey, string> = {
-  online_presence: 'var(--a-online)',
-  social_media: 'var(--a-social)',
-  customer_followup: 'var(--a-followup)',
-  offers_promotions: 'var(--a-offers)',
+  discovery: 'var(--a-online)',
+  conversion: 'var(--a-followup)',
   repeat_business: 'var(--a-repeat)',
-  ai_usage: 'var(--a-ai)',
+  reactivation: 'var(--a-ai)',
+  consistency: 'var(--a-social)',
+  engagement: 'var(--a-offers)',
 }
 
 export function useCountUp(target: number, duration = 1100, delay = 0) {
@@ -34,7 +34,7 @@ export function useCountUp(target: number, duration = 1100, delay = 0) {
   return value
 }
 
-export function ScoreRing({ value, size = 132, stroke = 12, className, label }: { value: number; size?: number; stroke?: number; className?: string; label?: string }) {
+export function ScoreRing({ value, size = 132, stroke = 12, className, label, suffix }: { value: number; size?: number; stroke?: number; className?: string; label?: string; suffix?: string }) {
   const shown = useCountUp(value)
   const id = useId().replace(/:/g, '')
   const r = (size - stroke) / 2
@@ -58,7 +58,9 @@ export function ScoreRing({ value, size = 132, stroke = 12, className, label }: 
       </svg>
       <div className="absolute inset-0 grid place-items-center text-center" role="img" aria-label={`${value} / 100`}>
         <div>
-          <div className="font-display font-bold leading-none tracking-[-0.04em] text-fg tabular" style={{ fontSize: size * 0.32 }}>{shown}</div>
+          <div className="font-display font-bold leading-none tracking-[-0.04em] text-fg tabular" style={{ fontSize: size * 0.32 }}>
+            {shown}{suffix && <span className="ml-0.5 align-top font-semibold text-muted" style={{ fontSize: size * 0.14 }}>{suffix}</span>}
+          </div>
           {label && <div className="mt-1 text-xs font-medium text-muted">{label}</div>}
         </div>
       </div>

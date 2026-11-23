@@ -8,7 +8,7 @@ from apps.core.models import Event
 
 ACTIVE_EVENTS = [
     "interview_completed", "challenge_day_completed", "lesson_completed", "content_saved",
-    "coach_message", "ai_generate", "checkin_completed", "plan_task_completed", "week_action_done",
+    "coach_message", "ai_generate", "checkin_completed", "plan_task_completed", "week_action_done", "daily_learned", "daily_posted",
 ]
 
 

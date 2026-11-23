@@ -10,9 +10,11 @@ from django.http import HttpResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
+from apps.core.beta import invite_only
 from apps.core.api import AppError
 from apps.core.i18n import tr, tr_lines
 from apps.core.models import SiteConfig, track
@@ -139,6 +141,21 @@ def tier_facts(user, segment):
     }
 
 
+def revenue_growth(user, biz, score):
+    """The headline for the plans page: potential revenue growth in a year, from the owner's own
+    opportunity estimate (combined Potential Additional Revenue / today's estimated sales). Never a fixed number."""
+    if not score:
+        return None
+    from apps.growth import report  # local: growth imports billing
+    opp = score.opportunity or report.opportunity(biz, score.areas, user)
+    c = opp.get("combined") or {}
+    month = (c.get("monthly") or {}).get("value") or 0
+    if month <= 0:
+        return None
+    sales = c.get("current_sales")
+    return {"percent": round(100 * month / sales) if sales else None, "year": month * 12}
+
+
 @api_view(["GET"])
 def plans(request):
     user = request.user
@@ -154,6 +171,7 @@ def plans(request):
         "launch": launch_on(),
         "name": user.first_name,
         "score": score.overall if score else None,
+        "growth": revenue_growth(user, biz, score),
         "tier": tier(user),
         "mode": "mock" if mock_mode() else "razorpay",
         "refund_days": SiteConfig.get().refund_window_days,
@@ -481,3 +499,33 @@ def approve_refund(rr, staff_user):
     rr.save()
     if order.user:
         track("refund_approved", order.user, order=order.pk)
+
+
+@api_view(["POST"])
+def trial_start(request):
+    """Starts the 7-day free skilling trial after the assessment. Safe to call twice."""
+    from apps.accounts.serializers import me_payload
+    from apps.billing.access import start_trial
+    from apps.growth.views import require_interview
+    require_interview(request.user)
+    if start_trial(request.user):
+        track("trial_started", request.user)
+    return Response(me_payload(request.user))
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def site(request):
+    """Public: what the landing page shows (plans, trial length, contact)."""
+    cfg = SiteConfig.get()
+    public = [p for p in Plan.objects.filter(active=True, kind="access", after_success=False)
+              if launch_on() or not p.launch_price]
+    if launch_on():
+        cheap = {p.tier for p in public if p.launch_price}
+        public = [p for p in public if not (p.billing == "monthly" and not p.launch_price and p.tier in cheap)]
+    return Response({
+        "trial_days": cfg.trial_days,
+        "plans": [plan_row(p) for p in sorted(public, key=lambda p: p.order)],
+        "support": {"whatsapp": cfg.support_whatsapp, "email": cfg.support_email},
+        "beta": {"invite_only": invite_only()},
+    })

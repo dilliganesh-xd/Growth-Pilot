@@ -1,4 +1,4 @@
-"""InGage AI backend settings.
+"""Growth Pilot backend settings.
 
 Everything environment-specific comes from environment variables (see
 .env.example). Local development needs nothing: SQLite, console OTP, mock LLM
@@ -180,3 +180,13 @@ LOGGING = {
         "django.request": {"handlers": ["console"], "level": "WARNING", "propagate": False},
     },
 }
+
+# Phone notifications (Web Push). Generate keys once: see README, "Phone notifications".
+WEBPUSH_PUBLIC_KEY = os.environ.get("WEBPUSH_PUBLIC_KEY", "")
+WEBPUSH_PRIVATE_KEY = os.environ.get("WEBPUSH_PRIVATE_KEY", "")
+WEBPUSH_SUBJECT = os.environ.get("WEBPUSH_SUBJECT", "mailto:support@example.com")
+
+# Beta: new sign-ups need an invite code (can also be switched on in the admin, Site settings).
+BETA_INVITE_ONLY = env_bool("BETA_INVITE_ONLY", False)
+# The address owners open, used for invite links in the admin, e.g. https://app.growthpilot.in
+SITE_URL = os.environ.get("SITE_URL", "").rstrip("/")

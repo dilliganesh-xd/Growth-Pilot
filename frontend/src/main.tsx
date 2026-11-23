@@ -8,9 +8,11 @@ import App from './App'
 import './i18n'
 import './index.css'
 import { ensureCsrf } from './lib/api'
+import { captureInvite } from './lib/invite'
 import { queryClient } from './lib/queries'
 
 ensureCsrf()
+captureInvite()
 
 // The static demo uses #/ URLs so any static host can serve it, in any folder, with no rewrite rules.
 const Router = import.meta.env.VITE_DEMO === '1' ? HashRouter : BrowserRouter

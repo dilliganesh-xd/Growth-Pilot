@@ -202,8 +202,15 @@ def next_festival():
     return {"id": f.pk, "name": tr(f, "name"), "date": f.date, "days": (f.date - today).days, "topic": tr(f, "offer_topic")} if f else None
 
 
+def upcoming_festivals(days=120):
+    """Festivals a pack can be made for now (a mission or pack task may point at one further out than next_festival)."""
+    today = timezone.localdate()
+    return [{"id": f.pk, "name": tr(f, "name"), "date": f.date, "days": (f.date - today).days, "topic": tr(f, "offer_topic")}
+            for f in Festival.objects.filter(date__gte=today, date__lte=today + datetime.timedelta(days=days))]
+
+
 def payload(user, biz):
-    base = {"available": available(user), "level": owner_level(biz), "festival": next_festival()}
+    base = {"available": available(user), "level": owner_level(biz), "festival": next_festival(), "festivals": upcoming_festivals()}
     if not base["available"]:
         return base | {"current": None, "next": None, "last": None}
     cur, nxt = current(user), upcoming(user)

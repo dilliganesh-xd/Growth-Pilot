@@ -12,7 +12,7 @@ import { IconTile, type AppIcon } from './ui/primitives'
 const OPTIONAL_TOPIC: AiKind[] = ['profile', 'plan', 'replies']
 
 /** A campaign task or a pack task. */
-export interface TaskLike { tool: CampaignTool; ai_kind?: AiKind | ''; topic?: Tr | null; message?: Tr | null; festival?: number; done?: boolean }
+export interface TaskLike { tool: CampaignTool; ai_kind?: AiKind | ''; topic?: Tr | null; message?: Tr | null; festival?: number | null; done?: boolean }
 
 /** After saving on a tool screen, tick the campaign or pack task it was opened from. */
 export async function tickTask(params: URLSearchParams) {
@@ -21,10 +21,19 @@ export async function tickTask(params: URLSearchParams) {
   const ptask = params.get('ptask')
   if (task) await api.post('campaign/done', { key: task, done: true }).catch(() => undefined)
   if (pack && ptask) await api.post(`packs/${pack}/done`, { task: ptask, done: true }).catch(() => undefined)
+  const mission = params.get('mission')
+  const mstep = params.get('mstep')
+  if (mission && mstep) await api.post(`missions/${mission}/done`, { step: mstep, done: true }).catch(() => undefined)
+}
+
+/** Which "Back" label fits the screen the tool was opened from. */
+export function backLabel(params: URLSearchParams) {
+  return params.get('mission') ? 'missions.back' : params.get('pack') ? 'packs.back' : 'campaign.back'
 }
 
 /** Where "Back" goes from a tool screen opened from a task. */
 export function backTo(params: URLSearchParams) {
+  if (params.get('mission')) return `/app/missions/${params.get('mission')}`
   if (params.get('pack')) return `/app/packs/${params.get('pack')}`
   return params.get('task') ? '/app/campaign' : null
 }
@@ -86,9 +95,10 @@ export function TaskAction({ item, params, source }: { item: TaskLike; params: s
     return <ButtonLink size="sm" className="mt-3" to={`/app/studio/posters?${params}${topic ? `&product=${encodeURIComponent(topic)}` : ''}`}>{t('campaign.open.posters')} <ArrowRight className="h-4 w-4" /></ButtonLink>
   }
   if (item.tool === 'pack') {
-    return <ButtonLink size="sm" className="mt-3" to={`/app/studio/pack?${params}&festival=${item.festival}`}>{t('campaign.open.pack')} <ArrowRight className="h-4 w-4" /></ButtonLink>
+    return <ButtonLink size="sm" className="mt-3" to={`/app/studio/pack?${params}${item.festival ? `&festival=${item.festival}` : ''}`}>{t('campaign.open.pack')} <ArrowRight className="h-4 w-4" /></ButtonLink>
   }
   if (item.tool === 'numbers') return <ButtonLink size="sm" variant="soft" className="mt-3" to="/app/checkin">{t('campaign.open.numbers')}</ButtonLink>
+  if (item.tool === 'campaign') return <ButtonLink size="sm" className="mt-3" to="/app/campaign">{t('campaign.open.campaign')} <ArrowRight className="h-4 w-4" /></ButtonLink>
   if (item.tool === 'review') return <ButtonLink size="sm" variant="soft" className="mt-3" to="/app/month">{t('campaign.open.review')}</ButtonLink>
   if (item.tool === 'message' && item.message) {
     const text = pick(item.message)

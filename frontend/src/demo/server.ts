@@ -10,15 +10,16 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ApiError } from '@/lib/api'
 import raw from './content.json'
+import { ANY_PRODUCT, FESTIVAL_DAYS, LAYOUT, READY_WORDS, REWRITES, THEME_NAME, WEEK } from './ready-words'
 
 type Tr = Record<string, string>
-type Tier = 'free' | 'sprint' | 'growth' | 'pro'
+type Tier = 'free' | 'trial' | 'sprint' | 'growth' | 'pro'
 type Lang = 'en' | 'ta' | 'hi'
 type Answer = { values: string[]; text: string }
 
 const C = raw as any
-const AREA_KEYS = ['online_presence', 'social_media', 'customer_followup', 'offers_promotions', 'repeat_business', 'ai_usage']
-const TIER_RANK: Record<Tier, number> = { free: 0, sprint: 1, growth: 2, pro: 3 }
+const AREA_KEYS = ['conversion', 'discovery', 'repeat_business', 'reactivation', 'consistency', 'engagement']
+const TIER_RANK: Record<Tier, number> = { free: 0, trial: 1, sprint: 1, growth: 2, pro: 3 }
 const DEFAULT_AREA_SCORE = 30
 const ACTIVE_EVENTS = ['interview_completed', 'challenge_day_completed', 'lesson_completed', 'content_saved', 'coach_message', 'ai_generate', 'checkin_completed', 'plan_task_completed', 'campaign_task_done']
 const DAY = 86_400_000
@@ -29,15 +30,15 @@ const KEY = 'ingage.demo.v1'
 interface Ent { plan: string; tier: Tier; starts_at: string; ends_at: string; revoked: boolean; order_id: number }
 interface Order { id: number; plan: string; amount_inr: number; status: 'created' | 'paid' | 'refunded'; paid_at: string | null; refund: { status: string; reason: string } | null; sub?: boolean; next?: boolean }
 interface Sub { plan: string; status: 'created' | 'active' | 'cancelled'; current_end: string | null; cancel_at_period_end: boolean; starts_at?: string | null }
-type Numbers = { enquiries: number | null; sales: number | null; repeat_customers: number | null }
+type Numbers = { enquiries: number | null; sales: number | null; repeat_customers: number | null; reactivated?: number | null; revenue?: number | null }
 interface Camp { id: number; start: string; goal: string; festival: number | null; weeks: any[][]; orders_inr: number | null; reviewed_at: string | null }
 interface State {
   nextId: number
   user: { id: number; phone: string; name: string; language: Lang; date_joined: string } | null
   loggedIn: boolean
   otp: { phone: string; code: string } | null
-  biz: { answers: Record<string, Answer>; followup_question: string; notes: string; fields: Record<string, string>; segment: string | null; completed_at: string | null }
-  scores: { overall: number; areas: Record<string, number>; created_at: string; source: string }[]
+  biz: { answers: Record<string, Answer>; followup_question: string; notes: string; fields: Record<string, string>; segment: string | null; completed_at: string | null; order_value?: number | null }
+  scores: { overall: number; areas: Record<string, number>; created_at: string; source: string; opportunity?: any }[]
   ents: Ent[]
   orders: Order[]
   events: { name: string; at: string }[]
@@ -56,9 +57,20 @@ interface State {
   credits: number
   imageJobs: { id: number; style: string; variant: number; paid_with: 'allowance' | 'credit'; at: string }[]
   services: { id: number; kind: string; status: string; created_at: string; note: string }[]
+  missions: Record<number, { learned: boolean; checked: boolean; done: string[]; skipped: string[]; started_at: string; completed_at: string | null }>
+  daily: Record<number, { learned_at: string | null; posted_at: string | null; check_correct?: boolean | null }>
+  dailyTasks: Record<string, { made_at: string | null; posted_at: string | null; made: any }>
+  goal: { key: string; target: number } | null
+  brand: { primary: string; secondary: string; tagline: string; logo: string; theme?: string; phone?: string; email?: string; instagram?: string }
+  path?: { topics: string[]; goal: string; level: string } | null
+  reminder?: { enabled: boolean; time: string; evening: boolean } | null
+  weekPlans?: Record<string, { tier: string; items: any[] }>
+  ready?: Record<string, ReadyPackS>
 }
 
-const EDITABLE_FIELDS = ['shop_name', 'city', 'products', 'customers', 'price_range', 'best_sellers', 'slow_movers', 'channels', 'posting_frequency', 'brand_voice', 'goal', 'notes']
+interface ReadyPackS { language: Lang; theme: string; product: string; festival: number | null; words: Record<string, string>; shared: string[]; rewrites: number }
+
+const EDITABLE_FIELDS = ['shop_name', 'city', 'stage', 'products', 'customers', 'price_range', 'best_sellers', 'slow_movers', 'channels', 'posting_frequency', 'skill_level', 'interests', 'brand_voice', 'goal', 'notes']
 
 function fresh(): State {
   return {
@@ -66,7 +78,8 @@ function fresh(): State {
     biz: { answers: {}, followup_question: '', notes: '', fields: Object.fromEntries(EDITABLE_FIELDS.map((f) => [f, ''])), segment: null, completed_at: null },
     scores: [], ents: [], orders: [], events: [], lessons: {}, run: null, content: [], messages: [], usage: [],
     sub: null, campaigns: [], results: {}, level: '',
-    nextSub: null, packsOwned: [], packDone: {}, credits: 0, imageJobs: [], services: [],
+    nextSub: null, packsOwned: [], packDone: {}, credits: 0, imageJobs: [], services: [], missions: {}, daily: {}, dailyTasks: {}, goal: null,
+    brand: { primary: '', secondary: '', tagline: '', logo: '' },
   }
 }
 
@@ -147,11 +160,33 @@ function mePayload() {
   return {
     id: u.id, name: u.name, first_name: u.name.split(' ')[0], phone: u.phone, language: u.language, arm: 'paywall',
     tier: ent?.tier ?? 'free', plan_ends_at: ent?.ends_at ?? null, interview_completed: !!S.biz.completed_at,
-    challenge_unlocked: hasPlan(), has_plan: hasPlan(), support: C.support,
+    challenge_unlocked: hasPlan(), has_plan: hasPlan(), member: isMember(), trial: trialState(), support: C.support,
   }
 }
 
-function quota(feature: 'coach' | 'generate') {
+// --- The 7-day free skilling trial (apps/billing/access.py) ---
+
+function trialEnt() {
+  return S.ents.filter((e) => e.tier === 'trial').sort((a, b) => Date.parse(b.starts_at) - Date.parse(a.starts_at))[0] ?? null
+}
+
+function trialState() {
+  const ent = trialEnt()
+  if (!ent) return { active: false, used: false, ends_at: null, days_left: 0 }
+  const t = now().getTime()
+  const active = !ent.revoked && Date.parse(ent.starts_at) <= t && t < Date.parse(ent.ends_at)
+  const left = Math.round((startOfDay(new Date(ent.ends_at)).getTime() - startOfDay(now()).getTime()) / DAY)
+  return { active, used: true, ends_at: ent.ends_at, days_left: active ? Math.max(1, left) : 0 }
+}
+
+const isMember = () => hasPlan() || S.ents.length > 0
+
+function requireMember() {
+  requireInterview()
+  if (!isMember()) err(402, 'plan_required', 'Start your free trial or choose a plan.')
+}
+
+function quota(feature: 'coach' | 'generate' | 'daily') {
   const limit = C.limits[feature][tier()]
   const today = startOfDay(now()).getTime()
   const used = S.usage.filter((u) => u.feature === feature && Date.parse(u.at) >= today).length
@@ -177,15 +212,18 @@ function saveAnswer(q: any, values: unknown, text: unknown) {
   if (!vals.includes('other') && q.kind !== 'text') txt = ''
   S.biz.answers[q.key] = { values: vals, text: txt }
   if (q.key === 'segment' && vals.length) S.biz.segment = vals[0]
+  if (q.key === 'shop' && txt) S.biz.fields.shop_name = txt.slice(0, 120)
+  if (q.key === 'language' && ['en', 'ta', 'hi'].includes(vals[0]) && S.user) S.user.language = vals[0] as Lang
+  if (q.key === 'goal' && vals.length) goalFromAnswer(vals[0])
   for (const v of vals) if (valid.get(v)?.reaction) return valid.get(v).reaction
   return null
 }
 
-function computeAreas() {
+function computeAreas(answers: Record<string, Answer> = S.biz.answers) {
   const per: Record<string, number[]> = {}
   for (const q of questions()) {
     if (!q.is_scored) continue
-    const a = S.biz.answers[q.key]
+    const a = answers[q.key]
     if (!a) continue
     const best: Record<string, number> = {}
     for (const v of a.values) {
@@ -195,11 +233,12 @@ function computeAreas() {
     for (const [area, p] of Object.entries(best)) (per[area] ??= []).push(p)
   }
   const areas = Object.fromEntries(AREA_KEYS.map((k) => [k, per[k]?.length ? pyRound(mean(per[k])) : DEFAULT_AREA_SCORE]))
-  return { overall: pyRound(mean(Object.values(areas))), areas }
+  return { overall: weighted(areas), areas }
 }
 
 function snapshot(source: string) {
-  S.scores.unshift({ ...computeAreas(), created_at: iso(), source })
+  const sc = computeAreas()
+  S.scores.unshift({ ...sc, created_at: iso(), source, opportunity: ownerOpportunity(sc.areas) })
 }
 
 const scoreLabel = (o: number) => (o < 35 ? 'just_starting' : o < 55 ? 'getting_traction' : o < 75 ? 'growing_well' : 'strong')
@@ -228,7 +267,7 @@ function focusItems(areas: Record<string, number>, limit = 3) {
   return ranked.slice(0, limit).map(([, it]) => ({ key: it.key, area: it.area, title: it.title, body: it.body }))
 }
 
-const basicsReady = (a: Record<string, number>) => (a.social_media ?? 0) >= 60 && (a.customer_followup ?? 0) >= 60
+const basicsReady = (a: Record<string, number>) => (a.consistency ?? 0) >= 60 && (a.conversion ?? 0) >= 60
 
 function labels(key: string, a: Answer | undefined) {
   if (!a) return ''
@@ -248,18 +287,22 @@ function fillProfile() {
   f.posting_frequency = lab('posting') || f.posting_frequency
   f.goal ||= lab('challenge')
   f.city = lab('city') || f.city
+  f.stage = lab('stage') || f.stage
+  f.skill_level = lab('skill') || f.skill_level
+  f.interests = lab('interests') || f.interests
+  f.shop_name ||= S.biz.answers.shop?.text ?? ''
 }
 
 function projection(areas: Record<string, number>, focusAreas: Set<string>, weeks = 4) {
   const target = Object.fromEntries(AREA_KEYS.map((k) => {
-    const gain = k === 'ai_usage' ? 35 : focusAreas.has(k) ? 25 : 8
+    const gain = focusAreas.has(k) ? 25 : 8
     return [k, Math.min(95, (areas[k] ?? 0) + gain)]
   }))
   const points = []
   for (let w = 0; w <= weeks; w++) {
     const p = 1 - (1 - w / weeks) ** 2
-    const wa = AREA_KEYS.map((k) => pyRound((areas[k] ?? 0) + (target[k] - (areas[k] ?? 0)) * p))
-    points.push({ week: w, overall: pyRound(mean(wa)) })
+    const wa = Object.fromEntries(AREA_KEYS.map((k) => [k, pyRound((areas[k] ?? 0) + (target[k] - (areas[k] ?? 0)) * p)]))
+    points.push({ week: w, overall: weighted(wa) })
   }
   return { points, areas: target }
 }
@@ -274,6 +317,233 @@ function tiles() {
     out.push({ key, icon, value: opt.label, tone: pts >= 65 ? 'good' : pts >= 40 ? 'warn' : 'bad' })
   }
   return out
+}
+
+// --- Your Revenue Opportunity (apps/growth/report.py opportunities; same rules and numbers) ---
+const TYPICAL_ORDER: Record<string, number> = { boutique: 1500, cafe: 250, salon: 700, home_insta: 800, retail: 600 }
+const ORDER_BANDS: Record<string, number> = { lt500: 350, '500_1000': 750, '1000_2500': 1750, '2500_5000': 3750, '5000plus': 6500 }
+const ENQUIRIES_PER_WEEK: Record<string, number> = { lt5: 4, '5_15': 10, '15_30': 22, '30plus': 35 }
+const CUSTOMERS_PER_MONTH: Record<string, number> = { lt20: 12, '20_50': 35, '50_100': 75, '100plus': 130 }
+const SAVED_NUMBERS: Record<string, number> = { none: 0, lt50: 25, '50_200': 125, '200plus': 300 }
+const POSTS_PER_WEEK: Record<string, number> = { daily: 6, '2_3_week': 2.5, weekly: 1, '8_10_days': 0.75, rarely: 0.25 }
+const CONVERSION_NOW: Record<string, number> = { always: 30, sometimes: 22, rarely: 15, never: 10 }
+const FOLLOWUP_LIFT: Record<string, number> = { always: 4, sometimes: 8, rarely: 12, never: 14 }
+const OFFER_LIFT: Record<string, number> = { never: 4, rarely: 3, festivals: 2, monthly: 1 }
+const REPEAT_NOW: Record<string, number> = { most: 60, half: 45, few: 20, not_sure: 25 }
+const REACTIVATION_NOW: Record<string, number> = { monthly: 6, sometimes: 3, rarely: 1, never: 0 }
+const RANGE: Record<string, number> = { high: 0, medium: 0.25, low: 0.4 }
+const AREA_WEIGHTS: Record<string, number> = { discovery: 0.2, conversion: 0.25, repeat_business: 0.15, reactivation: 0.15, consistency: 0.15, engagement: 0.1 }
+
+const weighted = (areas: Record<string, number>) => pyRound(Object.entries(AREA_WEIGHTS).reduce((s, [k, w]) => s + (areas[k] ?? DEFAULT_AREA_SCORE) * w, 0))
+const rnd = (v: number, step = 100) => pyRound(v / step) * step
+function money(monthly: number, conf: string) {
+  const spread = RANGE[conf]
+  const step = spread ? 500 : 100
+  const m = { value: rnd(monthly), low: rnd(monthly * (1 - spread), step), high: rnd(monthly * (1 + spread), step) }
+  return [m, { value: m.value * 12, low: m.low * 12, high: m.high * 12 }]
+}
+function confidence(sources: string[]) {
+  if (sources.includes('typical') || sources.includes('default')) return 'low'
+  if (sources.every((s) => ['numbers', 'owner', 'model'].includes(s))) return 'high'
+  return 'medium'
+}
+const priorityOf = (score: number) => (score < 40 ? 'high' : score < 65 ? 'medium' : 'low')
+
+function orderValueOf(a: Record<string, string>, slug: string, own?: number | null): [number, string] {
+  if (own) return [own, 'owner']
+  if (a.order_value in ORDER_BANDS) return [ORDER_BANDS[a.order_value], 'answer']
+  return [TYPICAL_ORDER[slug] ?? 800, 'typical']
+}
+
+function opportunities(a: Record<string, string>, slug: string, areas: Record<string, number>, own?: number | null, actualWeek?: number | null) {
+  const [aov, aovSrc] = orderValueOf(a, slug, own)
+  const items: any[] = []
+  const fu = a.followup
+  const off = a.offers
+  let perWeek: number
+  let enqSrc: string
+  if (actualWeek != null) [perWeek, enqSrc] = [actualWeek, 'numbers']
+  else if (a.enquiries in ENQUIRIES_PER_WEEK) [perWeek, enqSrc] = [ENQUIRIES_PER_WEEK[a.enquiries], 'answer']
+  else [perWeek, enqSrc] = [10, 'default']
+  const now = CONVERSION_NOW[fu] ?? 18
+  const target = Math.min(40, now + (FOLLOWUP_LIFT[fu] ?? 10) + (OFFER_LIFT[off] ?? 2))
+  const enquiries = pyRound(perWeek * 4)
+  let extra = (enquiries * (target - now)) / 100
+  let conf = confidence([enqSrc, aovSrc, fu ? 'model' : 'default'])
+  let [monthly, yearly] = money(extra * aov, conf)
+  items.push({
+    key: 'conversion', monetized: extra > 0, confidence: conf, finding: { followup: fu ?? '', offers: off ?? '' },
+    metric: { unit: '%', now, potential: target }, extra: { kind: 'orders', value: Math.round(extra * 10) / 10 }, monthly, yearly,
+    assumptions: [
+      { key: 'enquiries_month', value: enquiries, source: enqSrc }, { key: 'conversion_now', value: now, source: 'model' },
+      { key: 'conversion_potential', value: target, source: 'model' }, { key: 'order_value', value: aov, source: aovSrc },
+    ],
+    missing: [],
+  })
+
+  const rp = a.repeat
+  const base = CUSTOMERS_PER_MONTH[a.monthly_customers]
+  if (base && rp) {
+    const rNow = REPEAT_NOW[rp] ?? 25
+    const rTarget = Math.min(70, rNow + 10)
+    extra = (base * (rTarget - rNow)) / 100
+    conf = confidence(['answer', aovSrc, 'model', ...(rp === 'not_sure' ? ['default'] : [])]);
+    [monthly, yearly] = money(extra * aov, conf)
+    items.push({
+      key: 'repeat_business', monetized: extra > 0, confidence: conf, finding: { repeat: rp },
+      metric: { unit: '%', now: rNow, potential: rTarget }, extra: { kind: 'orders', value: Math.round(extra * 10) / 10 }, monthly, yearly,
+      assumptions: [
+        { key: 'customers_month', value: base, source: 'answer' }, { key: 'repeat_now', value: rNow, source: 'model' },
+        { key: 'repeat_potential', value: rTarget, source: 'model' }, { key: 'order_value', value: aov, source: aovSrc },
+      ],
+      missing: [],
+    })
+  } else {
+    items.push({ key: 'repeat_business', monetized: false, confidence: 'low', finding: { repeat: rp ?? '' }, metric: null, extra: null, monthly: null, yearly: null,
+      assumptions: [], missing: ['monthly_customers', 'repeat'].filter((k) => !a[k]) })
+  }
+
+  const saved = SAVED_NUMBERS[a.customer_list]
+  const ra = a.reactivation
+  if (saved && ra) {
+    const inactive = pyRound(saved * 0.5)
+    const aNow = REACTIVATION_NOW[ra] ?? 0
+    const aTarget = Math.min(8, aNow + 4)
+    extra = (inactive * (aTarget - aNow)) / 100
+    conf = confidence(['answer', aovSrc, 'model']);
+    [monthly, yearly] = money(extra * aov, conf)
+    items.push({
+      key: 'reactivation', monetized: extra > 0, confidence: conf, finding: { reactivation: ra, customer_list: a.customer_list },
+      metric: { unit: '%', now: aNow, potential: aTarget }, extra: { kind: 'customers', value: Math.round(extra * 10) / 10 }, monthly, yearly,
+      assumptions: [
+        { key: 'saved_numbers', value: saved, source: 'answer' }, { key: 'inactive_customers', value: inactive, source: 'model' },
+        { key: 'reactivation_now', value: aNow, source: 'model' }, { key: 'reactivation_potential', value: aTarget, source: 'model' },
+        { key: 'order_value', value: aov, source: aovSrc },
+      ],
+      missing: [],
+    })
+  } else {
+    const noList = a.customer_list === 'none'
+    items.push({ key: 'reactivation', monetized: false, confidence: 'low', finding: { reactivation: ra ?? '', customer_list: a.customer_list ?? '' },
+      metric: null, extra: null, monthly: null, yearly: null, assumptions: [], missing: noList ? [] : ['customer_list', 'reactivation'].filter((k) => !a[k]) })
+  }
+
+  const posts = POSTS_PER_WEEK[a.posting]
+  if ((areas.discovery ?? 100) < 70 || (posts != null && posts < 3)) {
+    items.push({ key: 'discovery', monetized: false, confidence: 'low', finding: { posting: a.posting ?? '', google_profile: a.google_profile ?? '' },
+      metric: posts != null ? { unit: 'posts', now: posts, potential: Math.max(3, posts) } : null, extra: null, monthly: null, yearly: null, assumptions: [], missing: [] })
+  }
+  for (const it of items) {
+    it.dimension = it.key
+    it.score = areas[it.key] ?? null
+    it.priority = priorityOf(it.score ?? 50)
+  }
+  items.sort((x, y) => Number(!x.monetized) - Number(!y.monetized) || (y.monetized ? y.monthly.value : 0) - (x.monetized ? x.monthly.value : 0))
+  const mon = items.filter((it) => it.monetized)
+  if (mon.length) mon[0].priority = 'high'
+
+  let total: Record<string, number> = Object.fromEntries(['value', 'low', 'high'].map((k) => [k, mon.reduce((s, it) => s + it.monthly[k], 0)]))
+  const keys = new Set(mon.map((it) => it.key))
+  const overlap = keys.has('conversion') && keys.has('repeat_business')
+  if (overlap) total = Object.fromEntries(Object.entries(total).map(([k, v]) => [k, v * 0.85]))
+  const customers = CUSTOMERS_PER_MONTH[a.monthly_customers]
+  const currentSales = customers ? customers * aov : null
+  let capped = false
+  if (currentSales && total.value > currentSales * 0.5) {
+    const cap = currentSales * 0.5
+    total = Object.fromEntries(Object.entries(total).map(([k, v]) => [k, Math.min(v, cap)]))
+    capped = true
+  }
+  const spread = mon.some((it) => it.confidence !== 'high')
+  const m = { value: rnd(total.value), low: rnd(total.low, spread ? 500 : 100), high: rnd(total.high, spread ? 500 : 100) }
+  const ranked = [...AREA_KEYS].sort((x, y) => (areas[x] ?? 0) - (areas[y] ?? 0))
+  const strongestTop = [...ranked].reverse().filter((k) => (areas[k] ?? 0) >= 50).slice(0, 2)
+  const strongest = strongestTop.length ? strongestTop : [ranked[ranked.length - 1]]
+  const gaps = AREA_KEYS.filter((k) => !strongest.includes(k)).sort((x, y) => (100 - (areas[y] ?? 0)) * AREA_WEIGHTS[y] - (100 - (areas[x] ?? 0)) * AREA_WEIGHTS[x])
+  return {
+    items,
+    combined: {
+      monthly: m, yearly: { value: m.value * 12, low: m.low * 12, high: m.high * 12 }, drivers: mon.map((it) => it.key).slice(0, 3),
+      overlap_adjusted: overlap, capped, current_sales: currentSales ? rnd(currentSales) : null, range: spread,
+    },
+    order_value: aov, order_value_source: aovSrc,
+    strongest, weakest: ranked.slice(0, 3), priorities: gaps.slice(0, 3),
+  }
+}
+
+const firstValues = (answers: Record<string, Answer>) => Object.fromEntries(Object.entries(answers).map(([k, v]) => [k, v.values[0] ?? '']))
+
+function actualEnquiriesWeek() {
+  const rows = Object.entries(S.results).sort((x, y) => (x[0] < y[0] ? 1 : -1)).map(([, r]) => r.enquiries).filter((v): v is number => v != null).slice(0, 4)
+  return rows.length ? Math.round((rows.reduce((s, v) => s + v, 0) / rows.length) * 10) / 10 : null
+}
+
+function ownerOpportunity(areas: Record<string, number>) {
+  return opportunities(firstValues(S.biz.answers), S.biz.segment ?? '', areas, S.biz.order_value, actualEnquiriesWeek())
+}
+
+/** {dimension: first day in the owner's own plan that works on it}. */
+function gapDays() {
+  const out: Record<string, { day: number; title: Tr }> = {}
+  userPath().forEach((key, i) => {
+    const tp = D().topics.find((x: any) => x.key === key)
+    if (tp?.area && !out[tp.area]) out[tp.area] = { day: i + 1, title: fillTr(tp.title) }
+  })
+  return out
+}
+
+function opportunityPayload(areas: Record<string, number>) {
+  const opp: any = ownerOpportunity(areas)
+  const days = gapDays()
+  for (const it of opp.items) it.day = days[it.key] ?? null
+  opp.priority_days = Object.fromEntries(opp.priorities.map((k: string) => [k, days[k] ?? null]))
+  return opp
+}
+
+/** Plans page headline: potential revenue growth in a year from the owner's own estimate (billing/views.py revenue_growth). */
+function revenueGrowth() {
+  const snap = S.scores[0]
+  if (!snap) return null
+  const c = (snap.opportunity ?? ownerOpportunity(snap.areas)).combined
+  const month = c?.monthly?.value ?? 0
+  if (month <= 0) return null
+  return { percent: c.current_sales ? pyRound((100 * month) / c.current_sales) : null, year: month * 12 }
+}
+
+function progressPayload() {
+  if (!S.scores.length) return null
+  const start = S.scores[S.scores.length - 1]
+  const cur = S.scores[0]
+  const est: any = start.opportunity ?? {}
+  const conv = est.items?.find((it: any) => it.key === 'conversion')
+  const as = Object.fromEntries((conv?.assumptions ?? []).map((x: any) => [x.key, x.value]))
+  const baseWeek = (as.enquiries_month ?? 0) / 4
+  const baseRate = as.conversion_now ?? null
+  const aov = est.order_value ?? orderValueOf(firstValues(S.biz.answers), S.biz.segment ?? '', S.biz.order_value)[0]
+  const logged = Object.values(S.results).filter((w) => w.enquiries != null || w.sales != null)
+  const n = logged.length
+  let actual = null
+  if (n) {
+    const enq = logged.reduce((s, w) => s + (w.enquiries ?? 0), 0)
+    const sales = logged.reduce((s, w) => s + (w.sales ?? 0), 0)
+    const extraOrders = sales - (baseWeek * (baseRate ?? 0) / 100) * n
+    const react = logged.reduce((s, w) => s + (w.reactivated ?? 0), 0)
+    const revenue = logged.reduce((s, w) => s + (w.revenue ?? 0), 0)
+    actual = {
+      weeks: n, enquiries: enq, orders: sales, enquiries_week: Math.round((enq / n) * 10) / 10,
+      extra_enquiries_week: Math.round((enq / n - baseWeek) * 10) / 10, conversion: enq ? pyRound((100 * sales) / enq) : null,
+      conversion_start: baseRate, extra_orders: Math.round(extraOrders * 10) / 10,
+      repeat_customers: logged.reduce((s, w) => s + (w.repeat_customers ?? 0), 0), reactivated: react, revenue: revenue || null,
+      realized: rnd(Math.max(0, extraOrders) * aov + react * aov),
+    }
+  }
+  const months = Math.max(1, pyRound((now().getTime() - new Date(start.created_at).getTime()) / 86400000 / 30))
+  const worked = est.combined?.monthly?.value ?? null
+  return {
+    start: { overall: start.overall, areas: start.areas, date: localDate(new Date(start.created_at)) },
+    current: { overall: cur.overall, areas: cur.areas, date: localDate(new Date(cur.created_at)) },
+    estimate_month: worked, estimate_to_date: worked ? worked * months : null, months, actual,
+  }
 }
 
 function lessonRows() {
@@ -301,6 +571,7 @@ function resultsPayload() {
     profile: {
       name: S.user!.name.split(' ')[0], segment: S.biz.segment ? C.segments[S.biz.segment] : null, city: f.city,
       products: f.products, customers: f.customers, channels: f.channels, posting_frequency: f.posting_frequency, goal: f.goal,
+      shop_name: f.shop_name, stage: f.stage, skill_level: f.skill_level, interests: f.interests, language: S.user!.language,
       strength: ranked[ranked.length - 1], weakness: ranked[0], opportunity: focus[0]?.title ?? null,
     },
     score, focus, level: level(),
@@ -309,11 +580,14 @@ function resultsPayload() {
       name: t.name, icon: t.icon, url: t.url, best_for: t.best_for, description: t.description, status: t.is_later && !ready ? 'later' : 'start',
     })) : [],
     plan: { weeks: C.weeks, lessons: lessonRows() },
-    challenge_days: C.days.filter((d: any) => d.week === 1).map((d: any) => ({ day: d.day, title: d.title })),
+    challenge_days: firstWeek(),
     challenge_unlocked: hasPlan(),
-    benchmark: { source: 'estimate', owners: 0, areas: bench, overall: pyRound(mean(Object.values(bench) as number[])) },
+    trial: trialState(), daily_goal: goalPayload(),
+    benchmark: { source: 'estimate', owners: 0, areas: bench, overall: weighted(bench) },
     projection: projection(areas, new Set(focus.map((x) => x.area))),
     tiles: tiles(),
+    opportunity: opportunityPayload(areas),
+    progress: progressPayload(),
     generated_at: iso(),
     phone_last4: S.user!.phone.slice(-4),
   }
@@ -352,6 +626,7 @@ function pathDays() {
 /** ['open' | 'plan' | 'day', day]: a lesson opens with its day in the path. */
 function lessonAccess(les: any, days?: any[]): [string, number | null] {
   const first = C.days.find((d: any) => d.lesson === les.slug)
+  if (tier() === 'trial') return ['open', first?.day ?? null]
   if (!hasTier(les.min_tier)) return ['plan', first?.day ?? null]
   if (!first) return ['open', null]
   const status = (days ?? pathDays()).find((d: any) => d.day === first.day)?.status
@@ -456,6 +731,20 @@ const routes: [RegExp, Handler][] = []
 const on = (pattern: string, h: Handler) => routes.push([new RegExp(`^${pattern}$`), h])
 
 on('auth/csrf', () => ({ ok: true }))
+
+// Beta (apps/core/beta.py): the demo is open sign-up; feedback and waitlist are kept with the demo data.
+on('beta/waitlist', (_m, b) => {
+  const phone = String(b.phone ?? '').replace(/\D/g, '')
+  if (!/^[6-9]\d{9}$/.test(phone)) err(400, 'invalid_phone', 'Enter a valid 10-digit mobile number.')
+  if (String(b.name ?? '').trim().length < 2) err(400, 'name_required', 'Please tell us your name.')
+  return { ok: true }
+})
+on('feedback', (_m, b) => {
+  requireUser()
+  if (!String(b.text ?? '').trim() && !b.rating) err(400, 'feedback_empty', 'Tell us what you think, or pick a face.')
+  track('feedback_sent')
+  return { ok: true }
+})
 on('health', () => ({ ok: true }))
 
 on('auth/otp/request', (_m, b) => {
@@ -521,6 +810,21 @@ on('stories', () => {
 })
 
 on('onboarding/questions', () => ({ questions: questions().map(questionPayload) }))
+
+// Questions, then marks, then OTP: the score from answers given before sign-up (apps/growth/views.py onboarding_score).
+on('onboarding/score', (_m, b) => {
+  const data = b.answers ?? {}
+  const answers: Record<string, Answer> = {}
+  for (const q of questions()) {
+    const item = data[q.key]
+    const valid = new Set(q.options.map((o: any) => o.value))
+    const values = (item?.values ?? []).map(String).filter((v: string) => valid.has(v))
+    if (values.length) answers[q.key] = { values, text: '' }
+  }
+  if (!questions().some((q) => q.is_scored && answers[q.key])) err(400, 'interview_incomplete', 'A few questions are still unanswered.')
+  const sc = computeAreas(answers)
+  return { score: { ...sc, label: scoreLabel(sc.overall) }, opportunity: opportunities(firstValues(answers), answers.segment?.values[0] ?? '', sc.areas) }
+})
 
 on('interview', () => {
   requireUser()
@@ -607,11 +911,92 @@ on('business', (m, b) => {
   if (m === 'PATCH') {
     for (const f of EDITABLE_FIELDS) if (f in b) S.biz.fields[f] = String(b[f] ?? '').trim().slice(0, 1000)
     if (['', 'beginner', 'intermediate'].includes(b.level)) S.level = b.level
+    if ('order_value' in b) {
+      const raw = String(b.order_value ?? '').replace(/,/g, '').trim()
+      if (raw && !(/^\d+$/.test(raw) && +raw >= 10 && +raw <= 1_000_000)) err(400, 'bad_order_value', 'Type your usual order in rupees, like 1500.')
+      S.biz.order_value = raw ? +raw : null
+    }
+    const kit = [['brand_primary', 'primary'], ['brand_secondary', 'secondary'], ['brand_tagline', 'tagline'], ['brand_theme', 'theme'],
+      ['contact_phone', 'phone'], ['contact_email', 'email'], ['instagram_handle', 'instagram']] as const
+    for (const [field, key] of kit) {
+      if (!(field in b)) continue
+      S.brand[key] = brandValue(key, b[field])
+    }
   }
   return {
     fields: S.biz.fields, segment: S.biz.segment ? C.segments[S.biz.segment] : null,
-    memory_summary: '', score: scorePayload(), checkin_due: checkinDue(), level: level(), level_choice: S.level,
+    memory_summary: '', score: scorePayload(), checkin_due: checkinDue(), level: level(), level_choice: S.level, brand: brandPayload(),
   }
+})
+
+function brandValue(key: string, raw: unknown) {
+  const v = String(raw ?? '').trim()
+  if (!v) return ''
+  if (key === 'primary' || key === 'secondary') {
+    if (!/^#[0-9a-fA-F]{6}$/.test(v)) err(400, 'bad_colour', 'Pick a colour.')
+    return v.toUpperCase()
+  }
+  if (key === 'theme') {
+    if (!['elegant', 'bold', 'minimal', 'festive'].includes(v)) err(400, 'bad_theme', 'Pick a style.')
+    return v
+  }
+  if (key === 'phone') {
+    let d = v.replace(/\D/g, '')
+    if (d.length === 12 && d.startsWith('91')) d = d.slice(2)
+    if (!/^[6-9]\d{9}$/.test(d)) err(400, 'bad_phone', 'Type a 10-digit mobile number.')
+    return d
+  }
+  if (key === 'email') {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) err(400, 'bad_email', 'Type a valid email.')
+    return v.toLowerCase().slice(0, 120)
+  }
+  if (key === 'instagram') {
+    const h = v.includes('instagram.com') ? v.replace(/\/+$/, '').split('/').pop()! : v.replace(/^@/, '')
+    if (!/^[A-Za-z0-9._]{1,30}$/.test(h)) err(400, 'bad_handle', 'Type your Instagram name, like @meenaboutique.')
+    return h
+  }
+  return v.slice(0, 80)
+}
+
+/** The brand kit: everything a poster needs. `complete` gates the poster and video makers. */
+function brandPayload() {
+  const b = S.brand
+  const out: any = {
+    primary: b.primary, secondary: b.secondary, tagline: b.tagline, logo: b.logo, theme: b.theme ?? '', phone: b.phone ?? '',
+    email: b.email ?? '', instagram: b.instagram ?? '', account_phone: S.user?.phone ?? '',
+  }
+  out.theme ||= 'elegant'
+  out.complete = ['logo', 'phone', 'email'].every((k) => !!out[k])
+  return out
+}
+
+on('business/logo', (m, b) => {
+  requireInterview()
+  if (m === 'DELETE') S.brand.logo = ''
+  else {
+    const url = String(b.data_url ?? '')
+    if (!/^data:image\/(png|jpeg|webp);base64,/.test(url) || url.length > 2_900_000) err(400, 'bad_logo', 'Use a PNG, JPG or WebP picture under 2 MB.')
+    S.brand.logo = url
+  }
+  return brandPayload()
+})
+
+on('trial/start', () => {
+  requireInterview()
+  if (!S.ents.length) {
+    const start = now()
+    const days = C.site?.trial_days ?? 7
+    S.ents.push({ plan: 'trial', tier: 'trial', starts_at: iso(start), ends_at: iso(new Date(start.getTime() + days * DAY)), revoked: false, order_id: 0 })
+    track('trial_started')
+  }
+  return mePayload()
+})
+
+on('site', () => {
+  let plans = C.plans.filter((p: any) => p.kind === 'access' && !p.after_success)
+  const cheap = new Set(plans.filter((p: any) => p.launch_price).map((p: any) => p.tier))
+  plans = plans.filter((p: any) => !(p.billing === 'monthly' && !p.launch_price && cheap.has(p.tier)))
+  return { trial_days: C.site?.trial_days ?? 7, plans, support: C.support }
 })
 
 on('home', () => {
@@ -629,7 +1014,7 @@ on('home', () => {
   else today = { kind: 'focus', focus: focus[0] ?? null }
   return {
     streak: streak(), weeks_available: weeksAvailable(), name: S.user!.name.split(' ')[0], tier: tier(), today,
-    level: level(), campaign: homeCampaign(), upsell: homeUpsell(), images: hasTier('growth') ? imageQuota() : null,
+    level: level(), campaign: homeCampaign(), mission: homeMission(), upsell: homeUpsell(), images: hasTier('growth') ? imageQuota() : null,
     path: {
       done_count: p.done_count, total: p.total, current: p.current, week1_done: p.week1_done, growth: p.growth,
       weeks: p.weeks.map((w: any) => ({ number: w.number, unlocked: w.unlocked, days: w.days.map((d: any) => ({ day: d.day, status: d.status })) })),
@@ -857,7 +1242,10 @@ function nextFestival() {
 }
 
 function campaignPayload() {
-  const base = { available: campaignsOn(), level: level(), festival: nextFestival() }
+  const t = today()
+  const festivals = C.festivals.filter((f: any) => f.date >= t && f.date <= addDays(t, 120))
+    .map((f: any) => ({ id: f.id, name: f.name, date: f.date, days: daysBetween(dateOf(t), dateOf(f.date)), topic: f.offer_topic }))
+  const base = { available: campaignsOn(), level: level(), festival: nextFestival(), festivals }
   if (!base.available) return { ...base, current: null, next: null, last: null }
   const cur = current()
   const nxt = upcoming()
@@ -1038,9 +1426,10 @@ on('content', (m, b) => {
     const kind = b.kind || 'posts'
     if (!KINDS.includes(kind)) err(400, 'bad_kind', 'Unknown content type.')
     const start = startOfDay(now())
+    const day = b.planned_for ? validDay(b.planned_for) : null
     const created = (b.items ?? []).slice(0, 10).map((it: any, i: number) => String(it.text ?? '').trim() ? {
       id: id(), kind, label: String(it.label ?? '').slice(0, 60), text: String(it.text).trim().slice(0, 4000), source: String(b.source || 'studio').slice(0, 60),
-      planned_for: ['posts', 'caption'].includes(kind) ? localDate(new Date(start.getTime() + i * 2 * DAY)) : null, done: false, created_at: iso(),
+      planned_for: day ?? (['posts', 'caption'].includes(kind) ? localDate(new Date(start.getTime() + i * 2 * DAY)) : null), done: false, created_at: iso(),
     } : null).filter(Boolean)
     S.content.push(...created)
     track('content_saved')
@@ -1060,8 +1449,129 @@ on('content/(\\d+)', (m, b, _q, [idS]) => {
   }
   if ('done' in b) item.done = !!b.done
   if ('text' in b) item.text = String(b.text).slice(0, 4000)
-  if ('planned_for' in b) item.planned_for = b.planned_for || null
+  if ('planned_for' in b) item.planned_for = b.planned_for ? validDay(b.planned_for) : null
   return item
+})
+
+/** A YYYY-MM-DD date from the app (apps/learning/calendar.py parse_day). */
+function validDay(v: unknown): string {
+  const s = String(v ?? '')
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || Number.isNaN(dateOf(s).getTime())) err(400, 'bad_date', 'Pick a valid date.')
+  return s
+}
+
+// Ready every morning (apps/learning/ready.py): today's post, Status and customer message.
+const readyLang = (): Lang => (S.user?.language === 'ta' || S.user?.language === 'hi' ? S.user.language : 'en')
+const listOf = (s?: string) => String(s ?? '').split(',').map((x) => x.trim()).filter(Boolean)
+function readyPool(theme: string) {
+  const f = S.biz.fields
+  const best = listOf(f.best_sellers)
+  const main = listOf(f.products)
+  const slow = listOf(f.slow_movers)
+  const pool = theme === 'weekend' ? [...slow, ...main, ...best] : theme === 'best' || theme === 'festival' ? [...best, ...main, ...slow] : [...main, ...best, ...slow]
+  return [...new Set(pool)]
+}
+function readyPlan(day: string) {
+  const fest = C.festivals.find((f: any) => f.date >= day && f.date <= addDays(day, FESTIVAL_DAYS)) ?? null
+  const theme: string = fest ? 'festival' : WEEK[(dateOf(day).getDay() + 6) % 7]
+  const pool = readyPool(theme)
+  const week = Math.floor(dateOf(day).getTime() / DAY / 7)
+  return { theme, product: pool.length ? pool[week % pool.length] : ANY_PRODUCT[readyLang()], fest }
+}
+function readyWords(theme: string, product: string, fest: any, lang: Lang) {
+  const w = (READY_WORDS as any)[lang][theme]
+  const fname = fest ? (fest.name[lang] || fest.name.en) : ''
+  // "Sarees" reads better mid-sentence as "sarees" in English (ready.in_sentence).
+  const p = lang === 'en' && /^[A-Z][^A-Z]*$/.test(product) ? product[0].toLowerCase() + product.slice(1) : product
+  const fill = (s: string) => s.replaceAll('{p}', p).replaceAll('{f}', fname)
+  return { headline: fill(w.headline).slice(0, 40), cta: fill(w.cta).slice(0, 40), caption: fill(w.caption), status: fill(w.status), message: fill(w.message), tip: w.tip }
+}
+function readyPack(): [string, ReadyPackS] {
+  requirePlan()
+  const day = localDate(now())
+  S.ready ??= {}
+  const lang = readyLang()
+  const old = S.ready[day]
+  if (old && (old.language === lang || old.shared.length)) return [day, old]
+  const plan = old ? { theme: old.theme, product: old.product, fest: C.festivals.find((f: any) => f.id === old.festival) ?? null } : readyPlan(day)
+  const p: ReadyPackS = {
+    language: lang, theme: plan.theme, product: plan.product, festival: plan.fest?.id ?? null,
+    words: readyWords(plan.theme, plan.product, plan.fest, lang), shared: old?.shared ?? [], rewrites: old?.rewrites ?? 0,
+  }
+  S.ready[day] = p
+  save()
+  return [day, p]
+}
+function readyStreak(day: string) {
+  const has = (d: string) => !!S.ready?.[d]?.shared.length
+  let d = has(day) ? day : addDays(day, -1)
+  let n = 0
+  while (has(d)) {
+    n += 1
+    d = addDays(d, -1)
+  }
+  return n
+}
+function readyPayload(day: string, p: ReadyPackS) {
+  const fest = C.festivals.find((f: any) => f.id === p.festival) ?? null
+  const names = (THEME_NAME as any)[p.theme]
+  const theme_name = Object.fromEntries((['en', 'ta', 'hi'] as Lang[]).map((l) => [l, String(names[l]).replace('{f}', fest ? (fest.name[l] || fest.name.en) : '').trim()]))
+  const f = S.biz.fields
+  return {
+    date: day, theme: p.theme, theme_name, layout: (LAYOUT as any)[p.theme], product: p.product,
+    festival: fest ? { id: fest.id, name: fest.name, date: fest.date } : null, language: p.language, ...p.words,
+    shared: p.shared, again_left: Math.max(0, REWRITES - p.rewrites), streak: readyStreak(day),
+    has_products: !!(f.products || f.best_sellers || f.slow_movers),
+  }
+}
+on('ready', () => {
+  const [day, p] = readyPack()
+  return readyPayload(day, p)
+})
+on('ready/again', () => {
+  const [day, p] = readyPack()
+  if (p.rewrites >= REWRITES) err(429, 'limit_reached', "You have written today's post again a few times. Tomorrow's will be ready in the morning.")
+  const pool = [...new Set([...listOf(S.biz.fields.best_sellers), ...listOf(S.biz.fields.products), ...listOf(S.biz.fields.slow_movers)])]
+  const product = pool.length > 1 && pool.includes(p.product) ? pool[(pool.indexOf(p.product) + 1) % pool.length] : p.product
+  const fest = C.festivals.find((f: any) => f.id === p.festival) ?? null
+  Object.assign(p, { product, language: readyLang(), rewrites: p.rewrites + 1, words: readyWords(p.theme, product, fest, readyLang()) })
+  save()
+  return readyPayload(day, p)
+})
+on('ready/shared', (_m, b) => {
+  const [day, p] = readyPack()
+  const item = String(b.item)
+  if (!['post', 'status', 'message'].includes(item)) err(400, 'bad_item', 'Unknown item.')
+  if (!p.shared.includes(item)) {
+    p.shared = [...p.shared, item]
+    track('ready_shared')
+    save()
+  }
+  return readyPayload(day, p)
+})
+
+// Content calendar: one week with plan tasks, scheduled posts and festivals (apps/learning/calendar.py).
+on('calendar', (_m, _b, q) => {
+  requirePlan()
+  const thisWeek = monday()
+  const start = q.get('start') ? monday(dateOf(validDay(q.get('start')))) : thisWeek
+  const end = addDays(start, 6)
+  let items: any[] = []
+  if (start === thisWeek) items = weekPlanPayload().items
+  else items = S.weekPlans?.[start]?.items ?? []
+  const row = (c: any) => c
+  return {
+    start, end, today: localDate(now()), this_week: thisWeek, plan_soon: start > thisWeek,
+    days: [0, 1, 2, 3, 4, 5, 6].map((n) => {
+      const date = addDays(start, n)
+      return {
+        date, weekday: n, plan: items.filter((i) => i.weekday === n),
+        posts: S.content.filter((c) => c.planned_for === date).map(row),
+        festivals: C.festivals.filter((f: any) => f.date === date).map((f: any) => ({ id: f.id, date: f.date, name: f.name })),
+      }
+    }),
+    unscheduled: S.content.filter((c) => !c.planned_for && !c.done).sort((a, c) => c.created_at.localeCompare(a.created_at)).slice(0, 50).map(row),
+  }
 })
 
 // --- Plans, switches, Business Packs and image credits (same rules as apps/billing/views.py) ---
@@ -1118,7 +1628,7 @@ on('plans', () => {
   track('paywall_viewed')
   const live = livePlan()
   return {
-    plans: plansFor(), name: S.user!.name.split(' ')[0], score: S.scores[0]?.overall ?? null, tier: tier(), mode: 'mock',
+    plans: plansFor(), name: S.user!.name.split(' ')[0], score: S.scores[0]?.overall ?? null, growth: revenueGrowth(), tier: tier(), mode: 'mock',
     refund_days: C.refund_days, tiers: { sprint: facts('sprint'), growth: facts('growth'), pro: facts('pro') },
     current: live ? { code: live.plan, name: planOf(live.plan).name, renews_at: live.current_end, cancel_at_period_end: live.cancel_at_period_end } : null,
     scheduled: S.nextSub ? { code: S.nextSub.plan, name: planOf(S.nextSub.plan).name, starts_at: S.nextSub.starts_at } : null,
@@ -1281,6 +1791,626 @@ on('packs/([a-z0-9_-]+)/done', (_m, b, _q, [code]) => {
   return packRow(pack, true)
 })
 
+// --- Weekly Missions (apps/learning/missions.py) ---
+
+function fillMission(text: string, lang: string) {
+  const F = C.mission_fill
+  for (const [key, field] of Object.entries(F.fields as Record<string, string>)) {
+    const tag = `[${key}]`
+    if (!text.includes(tag)) continue
+    let value = (S.biz.fields[field] || '').trim()
+    if (F.first_only.includes(key)) value = value.split(',')[0].trim() || (S.biz.fields.products || '').split(',')[0].trim()
+    text = text.split(tag).join(value || F.fallback[key][lang])
+  }
+  return text
+}
+const fillTr = (t: Tr) => Object.fromEntries(Object.entries(t).map(([l, v]) => [l, fillMission(v as string, l)])) as Tr
+
+const missionSteps = (m: any) => m.steps.filter((s: any) => !s.level || s.level === level())
+
+function missionDerived(step: any, prog: State['missions'][number] | undefined) {
+  const since = prog ? localDate(new Date(prog.started_at)) : today()
+  if (step.tool === 'numbers') return Object.keys(S.results).some((w) => w >= monday(dateOf(since)))
+  if (step.tool === 'campaign') return !!(current() || upcoming())
+  if (step.tool === 'review') return S.campaigns.some((c) => c.reviewed_at && localDate(new Date(c.reviewed_at)) >= since)
+  return false
+}
+
+function missionStates(m: any) {
+  const prog = S.missions[m.number]
+  return missionSteps(m).map((s: any) => ({ s, done: !!prog?.done.includes(s.id) || missionDerived(s, prog), skipped: !!prog?.skipped.includes(s.id) }))
+}
+const missionComplete = (states: any[]) => states.length > 0 && states.every((x) => x.done || x.skipped)
+
+function syncMission(m: any) {
+  const prog = S.missions[m.number]
+  if (!prog || prog.completed_at || !missionComplete(missionStates(m))) return false
+  prog.completed_at = iso()
+  track('mission_completed')
+  return true
+}
+
+function missionRows() {
+  const open0 = hasTier('growth')
+  let prevDone = true
+  return C.missions.map((m: any) => {
+    const open = open0 && prevDone
+    if (open) syncMission(m)
+    const prog = S.missions[m.number]
+    const states = open ? missionStates(m) : []
+    prevDone = !!prog?.completed_at
+    return {
+      number: m.number, icon: m.icon, minutes: m.minutes, title: m.title, subtitle: m.subtitle, goal: m.goal, outcome: m.outcome,
+      state: prog?.completed_at ? 'done' : open ? 'open' : 'locked',
+      steps_total: states.length || missionSteps(m).length, steps_done: states.filter((x: any) => x.done || x.skipped).length,
+      asset_titles: m.assets.map((a: any) => a.title),
+    }
+  })
+}
+
+function missionLesson(m: any) {
+  const les = m.lesson && C.lessons.find((l: any) => l.slug === m.lesson)
+  if (!les) return null
+  const [state, day] = lessonAccess(les)
+  return { slug: les.slug, title: les.title, minutes: les.minutes, completed: !!S.lessons[les.slug]?.completed_at, lock_day: state === 'day' ? day : null }
+}
+
+function missionDetail(n: number) {
+  const rows = missionRows()
+  const idx = C.missions.findIndex((m: any) => m.number === n)
+  if (idx < 0) err(404, 'not_found', 'Mission not found.')
+  const m = C.missions[idx]
+  const row = rows[idx]
+  const base = { ...row, level: level(), available: hasTier('growth'), total: C.missions.length, next: C.missions[idx + 1]?.number ?? null }
+  if (row.state === 'locked') return { ...base, steps: [], assets: [], learn: null, lesson: null, needs: null }
+  const prog = S.missions[n]
+  const t = today()
+  const fest = nextFestival()?.id ?? C.festivals.find((f: any) => f.date >= addDays(t, 4) && f.date <= addDays(t, 120))?.id ?? null
+  const steps = missionStates(m).map(({ s, done, skipped }: any) => ({
+    id: s.id, phase: s.phase, extra: s.level === 'intermediate', tool: s.tool, ai_kind: s.ai_kind, title: fillTr(s.title), why: fillTr(s.why),
+    topic: s.topic ? fillTr(s.topic) : null, message: s.message ? fillTr(s.message) : null, have: s.have, festival: s.tool === 'pack' ? fest : null, done, skipped,
+  }))
+  const assets = m.assets.map((a: any) => ({
+    ...a, body: a.body ? fillTr(a.body) : null,
+    ...(a.kind === 'festivals'
+      ? { festivals: C.festivals.filter((f: any) => f.date >= t && f.date <= addDays(t, 365)).map((f: any) => ({ id: f.id, name: f.name, date: f.date, days: daysBetween(dateOf(t), dateOf(f.date)), topic: f.offer_topic })) }
+      : {}),
+  }))
+  const learned = !!prog?.learned
+  const checked = !!prog?.checked
+  const needs = level() === 'beginner' && !learned ? 'learn' : level() === 'intermediate' && !checked && steps.some((s: any) => s.have) ? 'check' : null
+  return { ...base, learn: m.learn, lesson: missionLesson(m), learned, checked, needs, steps, assets, completed_at: prog?.completed_at ?? null }
+}
+
+function homeMission() {
+  if (!hasTier('growth') || !C.missions.length) return null
+  const rows = missionRows()
+  const cur = rows.find((r: any) => r.state === 'open')
+  const done = rows.filter((r: any) => r.state === 'done').length
+  if (!cur) return { all_done: true, done_count: done, total: rows.length }
+  const { number, icon, title, outcome, steps_done, steps_total, minutes } = cur
+  return { all_done: false, done_count: done, total: rows.length, number, icon, title, outcome, steps_done, steps_total, minutes }
+}
+
+function openMission(n: number) {
+  requirePlan()
+  if (!hasTier('growth')) err(402, 'plan_required', 'Weekly missions are part of the Growth plan.', { min_tier: 'growth' })
+  const idx = C.missions.findIndex((m: any) => m.number === n)
+  if (idx < 0) err(404, 'not_found', 'Mission not found.')
+  if (missionRows()[idx].state === 'locked') err(409, 'mission_locked', 'Finish the mission before this one first.')
+  S.missions[n] ??= { learned: false, checked: false, done: [], skipped: [], started_at: iso(), completed_at: null }
+  return [C.missions[idx], S.missions[n]] as const
+}
+
+function afterMission(m: any) {
+  const just = syncMission(m)
+  return { ...missionDetail(m.number), just_completed: just }
+}
+
+on('missions', () => {
+  requirePlan()
+  const rows = missionRows()
+  const cur = rows.find((r: any) => r.state === 'open')
+  return {
+    available: hasTier('growth'), level: level(), missions: rows, current: cur?.number ?? null,
+    done_count: rows.filter((r: any) => r.state === 'done').length, total: rows.length,
+  }
+})
+
+on('missions/(\\d+)', (_m, _b, _q, [n]) => {
+  requirePlan()
+  return missionDetail(Number(n))
+})
+
+on('missions/(\\d+)/learned', (_m, _b, _q, [n]) => {
+  const [m, prog] = openMission(Number(n))
+  prog.learned = true
+  return afterMission(m)
+})
+
+on('missions/(\\d+)/check', (_m, b, _q, [n]) => {
+  const [m, prog] = openMission(Number(n))
+  const canSkip = new Set(missionSteps(m).filter((s: any) => s.have).map((s: any) => s.id))
+  prog.skipped = (Array.isArray(b.have) ? b.have.map(String) : []).filter((x: string) => canSkip.has(x)).sort()
+  prog.checked = true
+  return afterMission(m)
+})
+
+on('missions/(\\d+)/done', (_m, b, _q, [n]) => {
+  const [m, prog] = openMission(Number(n))
+  if (level() === 'beginner' && !prog.learned) err(409, 'learn_first', "Read this week's Learn points first.")
+  const step = String(b.step ?? '')
+  if (!missionSteps(m).some((s: any) => s.id === step)) err(404, 'not_found', 'This step is not in the mission.')
+  const done = new Set(prog.done)
+  const skipped = new Set(prog.skipped)
+  if (b.done ?? true) {
+    done.add(step)
+    track('mission_step_done')
+  } else {
+    done.delete(step)
+    skipped.delete(step)
+  }
+  prog.done = [...done].sort()
+  prog.skipped = [...skipped].sort()
+  return afterMission(m)
+})
+
+// --- The daily plan (apps/learning/path.py + daily.py): the owner's syllabus, one topic a day, 20-40 minutes. ---
+// One-a-day unlock is off in the demo.
+
+const D = () => C.daily
+const topicByKey = (k: string) => D().topics.find((t: any) => t.key === k)
+const BADGES: number[] = C.daily.badges ?? [1, 3, 7, 14, 28, 60]
+
+/** What the owner already has, from the assessment: those set-up topics can be skipped. */
+function pathHave() {
+  const channels: string[] = S.biz.answers.channels?.values ?? []
+  const have = new Set(['instagram', 'google', 'whatsapp'].filter((c) => channels.includes(c)))
+  if (['weekly', 'daily'].includes(S.biz.answers.ai?.values?.[0] ?? '')) have.add('ai')
+  return have
+}
+
+function weakestArea() {
+  const a = S.scores[0]?.areas
+  if (!a || !Object.keys(a).length) return ''
+  return Object.keys(a).reduce((x, y) => (a[y] < a[x] ? y : x))
+}
+
+function topicOrder(goal: string, lvl: string) {
+  const have = lvl !== 'beginner' ? pathHave() : new Set<string>()
+  const interests = new Set<string>(S.biz.answers.interests?.values ?? [])
+  const topics = D().topics.filter((t: any) => !t.review)
+  const byModule: Record<number, any[]> = {}
+  for (const t of topics) {
+    if (t.skip_if && have.has(t.skip_if)) continue
+    ;(byModule[t.module] ??= []).push(t)
+  }
+  let order: number[] = D().goal_modules[goal] ?? D().goal_modules.orders
+  order = [...order, ...Object.keys(byModule).map(Number).sort((a, b) => a - b).filter((m) => !order.includes(m))]
+  const keys: string[] = []
+  for (const m of order) {
+    const rows = [...(byModule[m] ?? [])].sort((a, b) => (a.interest && interests.has(a.interest) ? 0 : 1) - (b.interest && interests.has(b.interest) ? 0 : 1) || a.order - b.order)
+    keys.push(...rows.map((t) => t.key))
+  }
+  const weak = weakestArea()
+  const fix = topics.find((t: any) => weak && t.area === weak && keys.includes(t.key))?.key
+  if (fix && keys.indexOf(fix) > 1) {
+    keys.splice(keys.indexOf(fix), 1)
+    keys.splice(1, 0, fix)
+  }
+  return keys
+}
+
+function withReviews(start: string[], keys: string[]) {
+  const review = D().topics.find((t: any) => t.review)?.key
+  const every = D().review_every
+  const out = [...start]
+  for (const k of keys) {
+    if (review && out.length % every === every - 1) out.push(review)
+    out.push(k)
+  }
+  if (review && out.length % every === every - 1) out.push(review)
+  return out
+}
+
+/** The owner's path, built once and kept. Rebuilt when the goal or level changes; started days stay put. */
+function userPath(): string[] {
+  const goal = S.goal?.key || 'orders'
+  const lvl = level()
+  const p = S.path
+  if (p && p.goal === goal && p.level === lvl && p.topics.length) return p.topics
+  const order = topicOrder(goal, lvl)
+  if (!p) S.path = { topics: withReviews([], order), goal, level: lvl }
+  else {
+    const started = Math.max(0, ...Object.entries(S.daily).filter(([, v]) => v.learned_at).map(([k]) => Number(k)))
+    const keep = p.topics.slice(0, started)
+    S.path = { topics: withReviews(keep, order.filter((k) => !keep.includes(k))), goal, level: lvl }
+  }
+  return S.path!.topics
+}
+
+const tasksFor = (topic: any) => topic.tasks.filter((t: any) => !t.level || level() !== 'beginner').slice(0, D().max_tasks)
+const pathTopics = (): [number, any][] => userPath().map((k, i) => [i + 1, topicByKey(k)] as [number, any]).filter(([, t]) => !!t)
+const planDays = () => (hasTier('growth') ? pathTopics().length : Math.min(7, pathTopics().length))
+
+function goalOptions() {
+  return C.daily.goals
+    .filter((g: any) => !(g.key === 'walkins' && C.daily.online_only.includes(S.biz.segment)))
+    .map((g: any) => ({ key: g.key, icon: g.icon, title: g.title, sub: fillTr(g.sub), unit: g.unit, target: hasTier('growth') ? g.month : g.week }))
+}
+
+function goalPayload() {
+  const g = S.goal && C.daily.goals.find((x: any) => x.key === S.goal!.key)
+  return g ? { key: S.goal!.key, target: S.goal!.target, icon: g.icon, title: g.title, unit: g.unit } : null
+}
+
+const taskKey = (day: number, n: number) => `${day}-${n}`
+function taskStage(day: number, n: number) {
+  const tp = S.dailyTasks[taskKey(day, n)]
+  if (!tp?.made_at) return 'do'
+  if (!tp.posted_at) return 'run'
+  return 'done'
+}
+
+const moduleOf = (t: any) => {
+  const m = D().modules.find((x: any) => x.number === t.module)
+  return { number: m.number, icon: m.icon, title: m.title }
+}
+
+function dailyRows() {
+  const paid = hasPlan()
+  const days = pathTopics()
+  const limit = planDays()
+  const out: any[] = []
+  for (const [day, topic] of days) {
+    const p = S.daily[day]
+    const tasks = tasksFor(topic).map((t: any) => {
+      const stage = taskStage(day, t.n)
+      return { n: t.n, make: t.make, channel: t.channel, ai_kind: t.ai_kind, minutes: t.minutes, stage, done: stage === 'done' }
+    })
+    const row: any = {
+      day, week: Math.floor((day - 1) / 7) + 1, key: topic.key, review: topic.review, module: moduleOf(topic),
+      title: fillTr(topic.title), minutes: topic.learn_minutes + tasks.reduce((s: number, t: any) => s + t.minutes, 0),
+      tasks, tasks_done: tasks.filter((t: any) => t.done).length, tasks_total: tasks.length, plan_locked: false,
+      stage: p?.posted_at ? 'done' : p?.learned_at ? 'tasks' : 'learn',
+    }
+    const prevDone = day === 1 || out[out.length - 1]?.status === 'done'
+    row.status = p?.posted_at ? 'done' : prevDone ? 'open' : 'locked'
+    if (row.status !== 'done' && (!paid || day > limit)) {
+      row.status = 'locked'
+      row.plan_locked = true
+    }
+    out.push(row)
+  }
+  const places: Record<number, number> = {}
+  for (const r of out) if (!r.review && !(r.module.number in places)) places[r.module.number] = Object.keys(places).length + 1
+  for (const r of out) r.module.place = places[r.module.number] ?? r.module.number
+  return out
+}
+
+/** Days in a row with the day done; one missed day a week is covered by the streak saver. */
+function dailyStreak() {
+  const dates = new Set(Object.values(S.daily).filter((p) => p.posted_at).map((p) => localDate(new Date(p.posted_at!))))
+  const today = startOfDay(now())
+  let day = dates.has(localDate(today)) ? today : new Date(today.getTime() - DAY)
+  let count = 0
+  const saved = new Set<string>()
+  const weekOf = (d: Date) => monday(d)
+  for (;;) {
+    if (dates.has(localDate(day))) count++
+    else if (count && !saved.has(weekOf(day)) && dates.has(localDate(new Date(day.getTime() - DAY)))) saved.add(weekOf(day))
+    else break
+    day = new Date(day.getTime() - DAY)
+  }
+  return { count, today: dates.has(localDate(today)), saver_used: saved.has(weekOf(today)) }
+}
+
+function dailyHabit(rows: any[]) {
+  const doneDays = rows.filter((r) => r.status === 'done').length
+  const byDay = Object.fromEntries(rows.map((r) => [r.day, r]))
+  const kinds = { posts: 0, messages: 0, texts: 0 }
+  const since = now().getTime() - 7 * DAY
+  let weekTasks = 0
+  for (const [k, tp] of Object.entries(S.dailyTasks)) {
+    if (!tp.posted_at) continue
+    const [day, n] = k.split('-').map(Number)
+    const task = byDay[day]?.tasks.find((t: any) => t.n === n)
+    if (!task) continue
+    if (task.make === 'poster' || task.make === 'video') kinds.posts++
+    else if (task.make === 'message' || task.channel === 'whatsapp') kinds.messages++
+    else if (task.make === 'text') kinds.texts++
+    if (new Date(tp.posted_at).getTime() >= since) weekTasks++
+  }
+  const weekDays = Object.entries(S.daily).filter(([, p]) => p.posted_at && new Date(p.posted_at).getTime() >= since).map(([d]) => Number(d))
+  const results = Object.entries(S.results).sort(([a], [b]) => (a < b ? 1 : -1)).slice(0, 5).map(([, r]) => r)
+  return {
+    badges: BADGES.map((b) => ({ days: b, reached: doneDays >= b })),
+    proof: { ...kinds, enquiries: results.reduce((s, r) => s + (r.enquiries ?? 0), 0), orders: results.reduce((s, r) => s + (r.sales ?? 0), 0) },
+    week: { days: weekDays.length, tasks: weekTasks, minutes: weekDays.reduce((s, d) => s + (byDay[d]?.minutes ?? 0), 0) },
+  }
+}
+
+function dailySyllabus(rows: any[]) {
+  const mods: any[] = []
+  for (const r of rows) {
+    if (r.review) continue
+    let m = mods.find((x) => x.number === r.module.number)
+    if (!m) mods.push((m = { ...r.module, topics: [] }))
+    m.topics.push({ day: r.day, title: r.title, status: r.status })
+  }
+  for (const m of mods) {
+    m.done = m.topics.filter((t: any) => t.status === 'done').length
+    m.total = m.topics.length
+  }
+  return mods
+}
+
+function dailyPayload() {
+  requireMember()
+  const rows = dailyRows()
+  const limit = planDays()
+  const first = rows.slice(0, limit)
+  return {
+    goal: goalPayload(), tier: tier(), growth: hasTier('growth'), level: level(), plan_days: limit, total: rows.length,
+    done_count: rows.filter((r) => r.status === 'done').length,
+    current: rows.find((r) => r.status === 'open' || r.status === 'tomorrow') ?? null,
+    upgrade: first.length > 0 && first.every((r) => r.status === 'done') && !hasTier('growth') && limit < rows.length,
+    all_done: rows.length > 0 && rows.every((r) => r.status === 'done'),
+    streak: dailyStreak(), habit: dailyHabit(rows), syllabus: dailySyllabus(rows), days: rows, trial: trialState(), paid: hasPlan(),
+  }
+}
+
+function openDaily(n: number) {
+  requirePlan()
+  const row = dailyRows().find((r) => r.day === n)
+  if (!row) err(404, 'not_found', 'Day not found.')
+  if (row.plan_locked) err(402, 'plan_required', 'This day is part of the Growth plan.', { min_tier: 'growth' })
+  if (row.status !== 'open' && row.status !== 'done') err(409, 'day_locked', 'Finish the earlier days first.')
+  return pathTopics().find(([d]) => d === n)![1]
+}
+
+function openTask(n: number, t: number) {
+  const topic = openDaily(n)
+  const task = tasksFor(topic).find((x: any) => x.n === t)
+  if (!task) err(404, 'not_found', 'Task not found.')
+  if (!S.daily[n]?.learned_at) err(409, 'learn_first', 'Watch today\'s lesson first.')
+  return [topic, task]
+}
+
+function taskTemplates(task: any, product = '') {
+  const out: any = {}
+  for (const f of ['headline', 'cta', 'caption']) {
+    const v = product ? Object.fromEntries(Object.entries(task[f]).map(([l, x]) => [l, (x as string).split('[best]').join(product)])) : task[f]
+    out[f] = fillTr(v as Tr)
+  }
+  return out
+}
+
+function dailyDetail(n: number) {
+  requireMember()
+  const rows = dailyRows()
+  const idx = rows.findIndex((r) => r.day === n)
+  if (idx < 0) err(404, 'not_found', 'Day not found.')
+  const topic = pathTopics()[idx][1]
+  const nx = rows[idx + 1]
+  const p = S.daily[n]
+  return {
+    ...rows[idx], idea: fillTr(topic.idea),
+    points: Object.fromEntries(Object.entries(topic.points).map(([l, xs]) => [l, (xs as string[]).map((x) => fillMission(x, l))])),
+    video_url: topic.video_url, learn_minutes: topic.learn_minutes, check: topic.check, check_correct: p?.check_correct ?? null,
+    learned: !!p?.learned_at,
+    task_list: tasksFor(topic).map((t: any) => {
+      const tp = S.dailyTasks[taskKey(n, t.n)]
+      return {
+        n: t.n, make: t.make, layout: t.layout, channel: t.channel, ai_kind: t.ai_kind, minutes: t.minutes,
+        words: taskTemplates(t), stage: taskStage(n, t.n), made: tp?.made_at ? tp.made : null,
+      }
+    }),
+    next: nx ? { day: nx.day, title: nx.title, status: nx.status, plan_locked: nx.plan_locked } : null,
+    plan_days: planDays(), total: rows.length, streak: dailyStreak(), shop: (S.biz.fields.shop_name || '').trim(),
+  }
+}
+
+/** The assessment's goal answer becomes the plan goal, sized for the plan length. */
+function goalFromAnswer(key: string) {
+  const g = C.daily.goals.find((x: any) => x.key === key)
+  if (!g || S.goal?.key === key) return
+  S.goal = { key, target: hasTier('growth') ? g.month : g.week }
+}
+
+/** The first 7 days of the owner's own path (the free trial week). */
+const firstWeek = () => pathTopics().slice(0, 7).map(([day, t]) => ({ day, title: fillTr(t.title) }))
+
+on('daily', () => dailyPayload())
+on('daily/goals', () => {
+  requireMember()
+  return { goals: goalOptions(), goal: goalPayload(), plan_days: planDays() }
+})
+on('daily/goal', (_m, b) => {
+  requireMember()
+  const opt = goalOptions().find((g: any) => g.key === b.key)
+  if (!opt) err(400, 'bad_goal', 'Pick one of the goals.')
+  const target = Number.parseInt(b.target, 10)
+  S.goal = { key: opt.key, target: Math.max(1, Math.min(Number.isNaN(target) ? opt.target : target, 100000)) }
+  S.reminder ??= { enabled: true, time: '09:00', evening: true }
+  track('goal_set')
+  return dailyPayload()
+})
+// --- Grow mode: the weekly plan (apps/learning/weekly_plan.py) ---
+const WP_KINDS: Record<string, { tool: string; link: string; minutes: number; area: string }> = {
+  offer: { tool: 'write', link: '/app/marketing?kind=offer', minutes: 10, area: 'conversion' },
+  poster: { tool: 'posters', link: '/app/studio/posters?from=plan', minutes: 10, area: 'discovery' },
+  reel: { tool: 'video', link: '/app/studio/video?from=plan', minutes: 15, area: 'discovery' },
+  posts: { tool: 'write', link: '/app/studio?kind=posts', minutes: 10, area: 'consistency' },
+  followup: { tool: 'write', link: '/app/marketing?kind=followup', minutes: 10, area: 'conversion' },
+  replies: { tool: 'write', link: '/app/marketing?kind=replies', minutes: 10, area: 'conversion' },
+  oldcust: { tool: 'write', link: '/app/marketing?kind=offer', minutes: 10, area: 'reactivation' },
+  reviews: { tool: 'write', link: '/app/marketing?kind=complaint', minutes: 10, area: 'engagement' },
+  numbers: { tool: 'numbers', link: '/app/marketing#numbers', minutes: 2, area: '' },
+  campaign: { tool: 'campaign', link: '/app/campaign', minutes: 15, area: 'consistency' },
+  checkin: { tool: 'checkin', link: '/app/checkin', minutes: 3, area: '' },
+}
+const WP_WEEK: Record<string, [number, string][]> = {
+  growth: [[0, 'offer'], [1, 'poster'], [3, 'followup'], [4, 'oldcust'], [6, 'numbers']],
+  pro: [[0, 'offer'], [1, 'poster'], [2, 'reel'], [3, 'followup'], [4, 'oldcust'], [5, 'reviews'], [6, 'numbers']],
+}
+
+function buildWeek(week: string) {
+  const lvl = tier() === 'pro' ? 'pro' : 'growth'
+  const rows: Record<number, string> = Object.fromEntries(WP_WEEK[lvl])
+  const reasons: Record<number, string> = {}
+  const last = S.results[addDays(week, -7)]
+  if (last && last.enquiries != null) {
+    if (last.enquiries < 10) {
+      if (lvl === 'growth') { rows[4] = 'posts'; reasons[4] = 'few_enquiries' } else { reasons[2] = 'few_enquiries'; rows[5] = 'posts'; reasons[5] = 'few_enquiries' }
+    } else if ((last.sales ?? 0) / Math.max(1, last.enquiries) < 0.25) {
+      reasons[3] = 'low_conversion'
+      if (lvl === 'pro') { rows[5] = 'replies'; reasons[5] = 'low_conversion' }
+    }
+  }
+  const snap = S.scores[0]
+  const weak = snap ? Object.keys(snap.areas).sort((a, b) => snap.areas[a] - snap.areas[b])[0] : null
+  if (weak === 'engagement' && !Object.values(rows).includes('reviews') && !(4 in reasons)) { rows[4] = 'reviews'; reasons[4] = 'weakest' }
+  else if (weak === 'reactivation' && !(4 in reasons)) { rows[4] = 'oldcust'; reasons[4] = 'weakest' }
+  else if (weak === 'conversion' || weak === 'discovery') { const d = weak === 'conversion' ? 3 : 1; reasons[d] ??= 'weakest' }
+  const items: any[] = Object.entries(rows).map(([wd, kind]) => ({ weekday: Number(wd), kind, reason: reasons[Number(wd)] ?? null }))
+    .sort((a, b) => a.weekday - b.weekday)
+  if (lvl === 'pro' && Number(week.slice(8, 10)) <= 7) items.unshift({ weekday: 0, kind: 'campaign', reason: 'month' })
+  if (snap && (now().getTime() - new Date(snap.created_at).getTime()) / 86400000 >= 28) items.push({ weekday: 6, kind: 'checkin', reason: 'month' })
+  return { lvl, items: items.map((it, n) => ({ ...it, key: `${n}-${it.kind}`, ...WP_KINDS[it.kind], done_at: null })) }
+}
+
+function weekPlanPayload() {
+  const week = monday()
+  S.weekPlans ??= {}
+  if (!S.weekPlans[week]) {
+    const { lvl, items } = buildWeek(week)
+    S.weekPlans[week] = { tier: lvl, items }
+  }
+  const plan = S.weekPlans[week]
+  const today = (now().getDay() + 6) % 7
+  const rows = dailyRows()
+  return {
+    mode: rows.length && rows.every((r: any) => r.status === 'done') ? 'grow' : 'learning', week_start: week, tier: plan.tier, today,
+    items: plan.items, done: plan.items.filter((i: any) => i.done_at).length, total: plan.items.length,
+    today_items: plan.items.filter((i: any) => i.weekday === today),
+  }
+}
+
+on('weekplan', () => {
+  requireMember()
+  return weekPlanPayload()
+})
+
+on('weekplan/([^/]+)/done', (_m, _b, _q, [key]) => {
+  requireMember()
+  weekPlanPayload()
+  const it = S.weekPlans![monday()].items.find((i: any) => i.key === key)
+  if (!it) err(404, 'not_found', 'That task is not in this week\'s plan.')
+  it.done_at = it.done_at ? null : iso()
+  return weekPlanPayload()
+})
+
+on('push/key', () => ({ key: null, subscribed: false }))
+
+on('daily/week', (m, b) => {
+  requireMember()
+  const wk = monday()
+  if (m === 'POST') {
+    const num = (v: unknown) => (v === '' || v == null || Number.isNaN(Number(v)) ? null : Math.max(0, Math.min(Math.trunc(Number(v)), 100000)))
+    const enquiries = num(b.enquiries)
+    const orders = num(b.orders)
+    if (enquiries === null || orders === null) err(400, 'numbers_required', 'Type both numbers (0 is fine).')
+    S.results[wk] = { ...(S.results[wk] ?? { repeat_customers: null }), enquiries, sales: orders }
+  }
+  const r = S.results[wk]
+  return { week_start: wk, numbers: r && r.enquiries != null ? { enquiries: r.enquiries, orders: r.sales } : null }
+})
+
+on('daily/reminder', (m, b) => {
+  requireMember()
+  if (m === 'PATCH') {
+    const r = (S.reminder ??= { enabled: true, time: '09:00', evening: true })
+    if ('enabled' in b) r.enabled = !!b.enabled
+    if ('evening' in b) r.evening = !!b.evening
+    if ('time' in b) {
+      const tm = String(b.time ?? '').slice(0, 5)
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(tm)) err(400, 'bad_time', 'Pick a time.')
+      r.time = tm
+    }
+    track('reminder_set')
+  }
+  const r = S.reminder
+  return { enabled: !!r?.enabled, time: r?.time ?? '09:00', evening: r ? r.evening : true, set: !!r }
+})
+on('daily/(\\d+)', (_m, _b, _q, [n]) => dailyDetail(Number(n)))
+on('daily/(\\d+)/learned', (_m, b, _q, [n]) => {
+  const topic = openDaily(Number(n))
+  const p = (S.daily[Number(n)] ??= { learned_at: null, posted_at: null })
+  if (!p.learned_at) {
+    if (Number.isInteger(b?.answer) && topic.check) p.check_correct = b.answer === topic.check.answer
+    p.learned_at = iso()
+    track('daily_learned')
+  }
+  return dailyDetail(Number(n))
+})
+on('daily/(\\d+)/tasks/(\\d+)/words', (_m, b, _q, [n, t]) => {
+  const [topic, task] = openTask(Number(n), Number(t))
+  const q = quota('daily')
+  if (q.left <= 0) err(429, 'limit_reached', 'You have used today\'s AI drafts. They reset at midnight.', { quota: q })
+  const l = ['en', 'ta', 'hi'].includes(b.language) ? b.language : lang()
+  const product = String(b.product ?? '').trim().slice(0, 80)
+  const offer = String(b.offer ?? '').trim().slice(0, 60)
+  if (task.make === 'numbers') err(400, 'no_words', 'This task has no words to write.')
+  let options: any[]
+  if (task.make === 'text') {
+    const items = generateItems(task.ai_kind || 'caption', [product, offer].filter(Boolean).join(' '), l)
+    options = items.slice(0, 3).map((i: any) => ({ headline: String(i.label).slice(0, 60), cta: '', caption: String(i.text).slice(0, 2000) }))
+  } else {
+    const base = taskTemplates(task, product)
+    const fb: any = { headline: base.headline[l], cta: base.cta[l], caption: base.caption[l] }
+    if (offer && task.layout === 'offer') fb.caption = `${fb.caption} ${offer}`
+    options = [fb, { ...fb }, { ...fb }]
+  }
+  void topic
+  S.usage.push({ feature: 'daily', at: iso() })
+  track('ai_generate')
+  return { options, quota: quota('daily') }
+})
+on('daily/(\\d+)/tasks/(\\d+)/made', (_m, b, _q, [n, t]) => {
+  const [, task] = openTask(Number(n), Number(t))
+  const tp = (S.dailyTasks[taskKey(Number(n), Number(t))] ??= { made_at: null, posted_at: null, made: {} })
+  if (task.make === 'numbers') {
+    const num = (v: unknown) => (v === '' || v == null || Number.isNaN(Number(v)) ? null : Math.max(0, Math.min(Math.trunc(Number(v)), 100000)))
+    const enquiries = num(b.enquiries)
+    const orders = num(b.orders)
+    if (enquiries === null || orders === null) err(400, 'numbers_required', 'Type both numbers (0 is fine).')
+    const extra = { repeat_customers: num(b.repeat_customers), reactivated: num(b.reactivated),
+      revenue: b.revenue === '' || b.revenue == null || Number.isNaN(Number(b.revenue)) ? null : Math.max(0, Math.trunc(Number(b.revenue))) }
+    S.results[monday()] = { ...(S.results[monday()] ?? { repeat_customers: null }), enquiries, sales: orders, ...extra }
+    tp.made = { kind: 'numbers', headline: '', cta: '', caption: '', enquiries, orders }
+  } else {
+    tp.made = { kind: task.make, headline: String(b.headline ?? '').slice(0, 60), cta: String(b.cta ?? '').slice(0, 60), caption: String(b.caption ?? '').slice(0, 2000) }
+  }
+  tp.made_at ??= iso()
+  track('content_saved')
+  return dailyDetail(Number(n))
+})
+on('daily/(\\d+)/tasks/(\\d+)/posted', (_m, _b, _q, [n, t]) => {
+  const [topic] = openTask(Number(n), Number(t))
+  const tp = S.dailyTasks[taskKey(Number(n), Number(t))]
+  if (!tp?.made_at) err(409, 'make_first', 'Make this task\'s post first.')
+  tp.posted_at ??= iso()
+  const p = S.daily[Number(n)]
+  const allDone = tasksFor(topic).every((x: any) => S.dailyTasks[taskKey(Number(n), x.n)]?.posted_at)
+  const just = allDone && !p.posted_at
+  if (just) {
+    p.posted_at = iso()
+    track('daily_posted')
+  }
+  return { ...dailyDetail(Number(n)), just_done: just }
+})
+
 // --- AI poster backgrounds (apps/coach/images.py, mock provider: a drawn pattern) ---
 
 function imageQuota() {
@@ -1320,23 +2450,6 @@ on('ai/backgrounds/(\\d+)', (_m, _b, _q, [jid]) => {
   const job = S.imageJobs.find((j) => j.id === Number(jid))
   if (!job) err(404, 'not_found', 'Not found.')
   return jobRow(job)
-})
-
-// --- Expert help and Do-it-for-me (apps/core/views.services) ---
-
-on('services', (m, b) => {
-  requirePlan()
-  const open = firstSuccess()
-  if (m === 'POST') {
-    const kinds = ['expert_review', 'expert_call', 'expert_setup', 'difm']
-    if (!kinds.includes(b.kind)) err(400, 'bad_kind', 'Please pick what you need.')
-    if (b.kind !== 'difm' && !open) err(409, 'expert_later', 'Expert help opens after your first week of results.')
-    if (!S.services.some((r) => r.kind === b.kind && ['new', 'contacted'].includes(r.status))) {
-      S.services.unshift({ id: id(), kind: b.kind, status: 'new', created_at: iso(), note: String(b.note ?? '').slice(0, 500) })
-      track('service_requested')
-    }
-  }
-  return { expert_open: open, requests: S.services.slice(0, 20).map(({ id: rid, kind, status, created_at }) => ({ id: rid, kind, status, created_at })) }
 })
 
 on('billing/refund', (_m, b) => {

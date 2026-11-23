@@ -6,13 +6,22 @@ class SiteConfig(models.Model):
     """Single row of pilot switches the team can change from the admin."""
 
     challenge_daily_unlock = models.BooleanField(
-        default=True, help_text="Unlock one challenge day per calendar day. Turn off to let owners move faster.")
+        default=False, help_text="Off: the next day opens as soon as the owner finishes one (no waiting). "
+                                 "On: one day per calendar day.")
     refund_window_days = models.PositiveSmallIntegerField(default=7)
     support_whatsapp = models.CharField(max_length=20, blank=True, help_text="Support number shown in the app, e.g. 919876543210")
     support_email = models.EmailField(blank=True)
     launch_offer = models.BooleanField(default=True, help_text="Early users get the launch price (e.g. Growth at Rs 499/month) "
                                                               "for as long as they stay subscribed")
     launch_offer_ends = models.DateField(null=True, blank=True, help_text="Optional last day of the launch offer")
+    trial_days = models.PositiveSmallIntegerField(default=7, help_text="Length of the free skilling trial, in days")
+    trial_ai_per_day = models.PositiveSmallIntegerField(
+        default=3, help_text="Free trial: AI creations a day in the Creative and Marketing studios (0 locks them)")
+    trial_coach_per_day = models.PositiveSmallIntegerField(
+        default=5, help_text="Free trial: AI Business Assistant questions a day (0 locks it)")
+    beta_invite_only = models.BooleanField(
+        default=False, help_text="Beta: new owners need an invite code (Billing > Invite codes) to sign up. "
+                                 "Owners who already have an account can always log in.")
 
     class Meta:
         verbose_name = "Site settings"
@@ -99,3 +108,44 @@ class ServiceRequest(models.Model):
 
     def __str__(self):
         return f"{self.get_kind_display()} ({self.status})"
+
+
+class BetaRequest(models.Model):
+    """Waitlist: someone without an invite code asked to join the beta."""
+
+    name = models.CharField(max_length=80)
+    phone = models.CharField(max_length=10, unique=True)
+    business = models.CharField(max_length=120, blank=True)
+    city = models.CharField(max_length=60, blank=True)
+    note = models.CharField(max_length=300, blank=True)
+    invite = models.ForeignKey("billing.InviteCode", null=True, blank=True, on_delete=models.SET_NULL, related_name="requests")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "Waitlist request"
+
+    def __str__(self):
+        return f"{self.name} ({self.phone})"
+
+
+class Feedback(models.Model):
+    """In-app feedback from beta owners: what they were doing, how it felt, what to fix."""
+
+    STATUS_CHOICES = [("new", "New"), ("seen", "Seen"), ("planned", "Planned"), ("fixed", "Fixed"), ("closed", "Closed")]
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="feedback")
+    rating = models.PositiveSmallIntegerField(null=True, blank=True, help_text="1 (bad) to 5 (great)")
+    text = models.TextField(blank=True)
+    page = models.CharField(max_length=200, blank=True, help_text="The screen they were on")
+    language = models.CharField(max_length=5, blank=True)
+    device = models.CharField(max_length=200, blank=True)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="new", db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name_plural = "Feedback"
+
+    def __str__(self):
+        return f"{self.rating or '-'} from {self.user} on {self.page}"

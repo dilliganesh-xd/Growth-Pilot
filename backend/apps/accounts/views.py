@@ -10,6 +10,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
+from apps.core import beta
 from apps.core.api import AppError
 from apps.core.models import track
 
@@ -49,6 +50,9 @@ def csrf(request):
 @permission_classes([AllowAny])
 def request_otp(request):
     phone = _clean_phone(request.data.get("phone"))
+    is_new = not User.objects.filter(phone=phone).exists()
+    if is_new and beta.invite_only():
+        beta.find_invite(request.data.get("invite"))  # no SMS for numbers without a valid invite
     if cache.get(f"otp-cooldown:{phone}"):
         raise AppError("otp_cooldown", "Please wait a few seconds before asking for a new code.", status_code=429, retry_after=RESEND_COOLDOWN)
     hourly_key = f"otp-hour:{phone}"
@@ -66,7 +70,7 @@ def request_otp(request):
 
     payload = {
         "sent": True,
-        "is_new": not User.objects.filter(phone=phone).exists(),
+        "is_new": is_new,
         "resend_after": RESEND_COOLDOWN,
         "expires_in": OTPCode.TTL_SECONDS,
     }
@@ -92,6 +96,8 @@ def verify_otp(request):
             raise AppError("name_required", "Please tell us your name.")
         if not request.data.get("consent"):
             raise AppError("consent_required", "Please accept the terms to continue.")
+        if beta.invite_only():
+            beta.find_invite(request.data.get("invite"))
     if not otp.verify(code):
         left = max(0, OTPCode.MAX_ATTEMPTS - otp.attempts)
         raise AppError("otp_wrong", "That code is not right. Please check and try again.", attempts_left=left)
@@ -102,6 +108,16 @@ def verify_otp(request):
             user = User.objects.create_user(
                 phone=phone, name=name, language=language, arm=_assign_arm(),
                 consent_at=timezone.now(), consent_version=CONSENT_VERSION)
+            if beta.invite_only():
+                invite = beta.redeem(user, request.data.get("invite"))
+                track("invite_redeemed", user, code=invite.code)
+            elif request.data.get("invite"):
+                try:  # open sign-up: a good code still gives its free plan; a stale one is ignored
+                    with transaction.atomic():
+                        invite = beta.redeem(user, request.data.get("invite"))
+                    track("invite_redeemed", user, code=invite.code)
+                except AppError:
+                    pass
         user.last_seen_at = timezone.now()
         user.save(update_fields=["last_seen_at"])
     login(request, user)

@@ -9,10 +9,23 @@ from apps.billing.access import tier
 from .models import LLMUsage
 
 DAILY_LIMITS = {
-    # feature: {tier: calls per day}
-    "coach": {"free": 0, "sprint": 15, "growth": 30, "pro": 60},
-    "generate": {"free": 0, "sprint": 25, "growth": 50, "pro": 100},
+    # feature: {tier: calls per day}. "trial" is read from Site settings (see limit_for).
+    "coach": {"free": 0, "trial": 5, "sprint": 15, "growth": 30, "pro": 60},
+    "generate": {"free": 0, "trial": 3, "sprint": 25, "growth": 50, "pro": 100},
+    # The words for each day's Learn -> Do -> Run tasks: the skilling itself, so the trial gets enough.
+    "daily": {"free": 0, "trial": 20, "sprint": 25, "growth": 50, "pro": 100},
+    # Ready every morning: one pack a day plus a few "write again" (apps/learning/ready.py keeps the count).
+    "ready": {"free": 0, "trial": 5, "sprint": 5, "growth": 5, "pro": 10},
 }
+
+
+def limit_for(user, feature):
+    t = tier(user)
+    if t == "trial" and feature in ("coach", "generate"):
+        from apps.core.models import SiteConfig
+        cfg = SiteConfig.get()
+        return cfg.trial_coach_per_day if feature == "coach" else cfg.trial_ai_per_day
+    return DAILY_LIMITS[feature][t]
 
 # USD per million tokens (input, output). Update when provider prices change.
 PRICES = {
@@ -29,7 +42,7 @@ def used_today(user, feature):
 
 
 def quota(user, feature):
-    limit = DAILY_LIMITS[feature][tier(user)]
+    limit = limit_for(user, feature)
     used = used_today(user, feature)
     return {"limit": limit, "used": used, "left": max(0, limit - used)}
 

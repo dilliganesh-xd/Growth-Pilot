@@ -2,7 +2,7 @@
 
 LANG_NAMES = {"en": "English", "ta": "Tamil", "hi": "Hindi"}
 
-COACH_SYSTEM = """You are the InGage AI Growth Coach: a practical, warm business coach for small business owners in India.
+COACH_SYSTEM = """You are the Growth Pilot coach: a practical, warm business coach for small business owners in India.
 
 How you help:
 - Business first, AI second. Answer with the next concrete action for this owner's business, not theory.
@@ -81,6 +81,18 @@ The owner's offer for poster 3 is: {offer}. Use it exactly as written. Never add
 For each poster: "headline" (at most 4 words, big text on the poster), "cta" (at most 4 words, for example "Message us to order"), "caption" (1 to 3 short sentences for Instagram or WhatsApp, at most 2 hashtags).
 Return only JSON matching the schema."""
 
+DAILY_TASK = """Today's lesson for the owner is: "{topic}". They now make one {make} about: {product}.
+Write 3 different options of the words for it, each in a different tone (simple, warm, bold).
+The owner's offer is: {offer}. Use it exactly as written. Never add a price, discount, date, phone number or claim the owner did not give.
+For each option: "headline" (at most 4 words, big text), "cta" (at most 4 words, for example "Message us to order"), "caption" (1 to 3 short sentences for Instagram or WhatsApp, at most 2 hashtags).
+Return only JSON matching the schema, with the 3 options in "posters"."""
+
+DAILY_MESSAGE_TASK = """Today's lesson for the owner is: "{topic}". They now send a WhatsApp message to their customers about: {product}.
+Write 3 different options of the message, each in a different tone (simple, warm, bold). Write like the owner talks to a customer they know: short, personal, no spam words.
+The owner's offer is: {offer}. Use it exactly as written. Never add a price, discount, date, phone number or claim the owner did not give.
+For each option: "headline" (at most 4 words, a label for the owner), "cta" (at most 4 words, what the customer should reply), "caption" (the message itself, 1 to 3 short sentences, no hashtags).
+Return only JSON matching the schema, with the 3 options in "posters"."""
+
 POSTERS_SCHEMA = {
     "type": "object",
     "properties": {
@@ -104,3 +116,23 @@ Items, in this order: 'Countdown post' (an Instagram post a week before), 'Offer
 'Style post' (a festive styling tip for their products), 'Thank-you post' (after the festival), 'WhatsApp broadcast' (the offer as a short broadcast to customers),
 'Greeting' (a warm festival greeting to send customers on the day, no selling). Set "photo" to one short line on what photo to take for the 4 posts, empty for the others.
 Return only JSON matching the schema."""
+
+# --- Ready every morning (apps/learning/ready.py) ---------------------------------
+
+READY_TASK = """Write today's marketing for this business. Today's theme is "{theme}" and the product is: {product}.{festival}
+The owner will share it as it is, so it must sound like them talking to customers they know: short, warm, simple words.
+Write:
+"headline": at most 4 words, the big text on today's poster.
+"cta": at most 4 words, what the customer should do (for example "Message us to order").
+"caption": 1 to 3 short sentences for the Instagram post and WhatsApp, at most 2 hashtags.
+"status": one short line for the owner's WhatsApp Status.
+"message": a short personal WhatsApp message (1 or 2 sentences) the owner sends to customers who bought before. No hashtags.
+Never add a price, discount, date, phone number, stock count or claim the owner did not give. Do not say "limited" or "few left".{again}
+Return only JSON matching the schema."""
+
+READY_SCHEMA = {
+    "type": "object",
+    "properties": {k: {"type": "string"} for k in ("headline", "cta", "caption", "status", "message")},
+    "required": ["headline", "cta", "caption", "status", "message"],
+    "additionalProperties": False,
+}

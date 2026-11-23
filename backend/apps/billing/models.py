@@ -100,10 +100,36 @@ class Order(models.Model):
         return f"Order {self.pk} {self.plan.code} {self.status}"
 
 
+class InviteCode(models.Model):
+    """Beta access: an owner who signs up with this code gets the plan free for `days` days. No payment."""
+
+    code = models.CharField(max_length=20, unique=True, help_text="Letters and numbers, e.g. BOUTIQUE50. Owners type it, or open /?invite=CODE")
+    note = models.CharField(max_length=120, blank=True, help_text="Who it is for, e.g. Chennai boutique group")
+    tier = models.CharField(max_length=10, choices=[t for t in TIER_CHOICES if t[0] in ("growth", "pro")], default="growth")
+    days = models.PositiveSmallIntegerField(default=60, help_text="Free days from sign-up")
+    max_uses = models.PositiveIntegerField(default=1, help_text="How many owners can sign up with it")
+    uses = models.PositiveIntegerField(default=0, editable=False)
+    active = models.BooleanField(default=True)
+    expires_at = models.DateTimeField(null=True, blank=True, help_text="Optional: the code stops working after this")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.code} ({self.uses}/{self.max_uses})"
+
+    @property
+    def usable(self):
+        from django.utils import timezone
+        return self.active and self.uses < self.max_uses and (self.expires_at is None or self.expires_at > timezone.now())
+
+
 class Entitlement(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="entitlements")
     plan = models.ForeignKey(Plan, on_delete=models.PROTECT, related_name="entitlements")
     order = models.OneToOneField(Order, null=True, blank=True, on_delete=models.SET_NULL, related_name="entitlement")
+    invite = models.ForeignKey(InviteCode, null=True, blank=True, on_delete=models.SET_NULL, related_name="entitlements")
     tier = models.CharField(max_length=10, choices=TIER_CHOICES)
     starts_at = models.DateTimeField()
     ends_at = models.DateTimeField()

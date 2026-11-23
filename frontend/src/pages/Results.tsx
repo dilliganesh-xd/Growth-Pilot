@@ -7,14 +7,19 @@ import { EASE, ErrorState, FlowLayout, PageLoader } from '@/components/layout'
 import { GrowthChart } from '@/components/charts'
 import { downloadPdf } from '@/lib/pdf'
 import { Reveal } from '@/components/motion'
-import { AREA_COLOR, AreaDonut, ScoreLabel, ScoreRing, useCountUp } from '@/components/score'
+import { AREA_COLOR, AreaDonut, ScoreLabel, ScoreRing } from '@/components/score'
+import { RevealScreen } from '@/components/reveal'
+import { ActionPlan, CombinedOpportunity, Disclaimer, OpportunityMap, OrderValue, ProgressTracker } from '@/components/opportunity'
 import { ShareScoreButton } from '@/components/share-score'
-import { AreaIcon, GlowRing } from '@/components/visual'
+import { AreaIcon } from '@/components/visual'
 import { Button, ButtonLink } from '@/components/ui/button'
 import { AccentText, Badge, Card, SectionLabel, StatTile, IconTile } from '@/components/ui/primitives'
 import { useT } from '@/i18n'
-import { track, useMe, useResults } from '@/lib/queries'
-import { AREA_KEYS, type AreaKey, type Results as R } from '@/lib/types'
+import { useMutation } from '@tanstack/react-query'
+import { api } from '@/lib/api'
+import { queryClient, track, useMe, useResults, useSite } from '@/lib/queries'
+import { LANGS } from '@/i18n'
+import { AREA_KEYS, AREA_WEIGHTS, type AreaKey, type Results as R } from '@/lib/types'
 import { cn, jumpTo } from '@/lib/utils'
 import {
   CalendarDots as PCalendarDots, ChatTeardropText as PChatTeardropText, Gauge as PGauge, GearSix as PGearSix,
@@ -22,7 +27,7 @@ import {
   Tray as PTray, TrendDown as PTrendDown, TrendUp as PTrendUp,
 } from '@phosphor-icons/react'
 
-const SECTIONS = ['profile', 'summary', 'areas', 'benchmark', 'focus', 'growth', 'ai', 'tools', 'plan', 'next'] as const
+const SECTIONS = ['profile', 'summary', 'revenue', 'actions', 'progress', 'areas', 'benchmark', 'focus', 'growth', 'ai', 'tools', 'plan', 'next'] as const
 type SectionKey = (typeof SECTIONS)[number]
 
 const level = (v: number) => (v < 40 ? 'low' : v < 70 ? 'mid' : 'high')
@@ -112,12 +117,19 @@ function SectionNav({ active }: { active: SectionKey }) {
 function ProfileGrid({ data }: { data: R }) {
   const { t, pick } = useT()
   const p = data.profile
+  // The central business profile: the same details every studio uses.
   const rows: [string, string | null | undefined][] = [
+    [t('results.fields.shop'), p.shop_name],
     [t('results.fields.business'), pick(p.segment)],
     [t('results.fields.location'), p.city],
+    [t('results.fields.stage'), p.stage],
     [t('results.fields.products'), p.products],
     [t('results.fields.customers'), p.customers],
     [t('results.fields.channels'), p.channels],
+    [t('results.fields.skill'), p.skill_level],
+    [t('results.fields.goal'), data.daily_goal ? pick(data.daily_goal.title) : ''],
+    [t('results.fields.interests'), p.interests],
+    [t('results.fields.language'), LANGS.find((l) => l.code === p.language)?.native],
     [t('results.fields.opportunity'), pick(p.opportunity)],
   ]
   return (
@@ -162,6 +174,13 @@ function Summary({ data }: { data: R }) {
         {weak && <StatTile tone="rose" icon={<PTrendDown weight="fill" className="h-[18px] w-[18px]" />} label={t('ds.weakest')} value={s.areas[weak]} sub={t(`areas.${weak}`)} />}
         <StatTile tone="accent" icon={<PRocket weight="fill" className="h-[18px] w-[18px]" />} label={t('ds.statActions')} value={data.focus.length} sub={pick(data.profile.opportunity) || undefined} />
       </div>
+      <Card className="p-4">
+        <p className="text-[12px] font-bold uppercase tracking-[0.1em] text-subtle">{t('opp.biggest')}</p>
+        <p className="mt-1 text-[16px] font-bold text-fg">{data.opportunity.priorities.map((k) => t(`areas.${k}`)).join(' • ')}</p>
+        <a href="#r-revenue" onClick={(e) => jumpTo(e, 'r-revenue')} className="mt-2 inline-flex items-center gap-1 text-[14px] font-semibold text-primary hover:underline" data-pdf-skip>
+          {t('opp.scoreCta')} <ArrowRight className="h-4 w-4" />
+        </a>
+      </Card>
       <AnswerTiles data={data} />
     </div>
   )
@@ -178,6 +197,7 @@ function AreaCard({ area, value, tag }: { area: AreaKey; value: number; tag?: 's
         <AreaIcon area={area} size="sm" />
       </div>
       <h3 className="relative mt-3 text-[16px]">{t(`areas.${area}`)}</h3>
+      <p className="relative text-[11.5px] font-semibold text-subtle">{t('opp.weight', { n: Math.round(AREA_WEIGHTS[area] * 100) })}</p>
       <p className="relative mt-1 text-[13px] leading-snug text-muted">{t(`ds.areaInfo.${area}`)}</p>
       <div className="relative mt-3 flex flex-wrap gap-1.5">
         <Badge tone={levelTone[lv]}>{t(`ds.level.${lv}`)}</Badge>
@@ -476,44 +496,37 @@ function NextStep({ data }: { data: R }) {
   )
 }
 
-/* ---------- Score reveal (right after the interview) ---------- */
-
-function RevealScreen({ data, onDone }: { data: R; onDone: () => void }) {
-  const { t } = useT()
-  const shown = useCountUp(data.score.overall, 1600, 500)
+/** After the free week: the paid plans (Learn step: trial completed -> select plan -> payment -> active). */
+function PlansAfter() {
+  const { t, pick, pickList } = useT()
+  const { data } = useSite()
+  if (!data?.plans.length) return null
   return (
-    <div className="flex min-h-[calc(100dvh-8rem)] flex-col items-center pb-32 text-center">
-      <motion.div initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.9, ease: EASE }} className="mt-4">
-        <GlowRing size={248}>
-          <span className="font-display text-[88px] font-bold leading-none tracking-[-0.05em] text-fg tabular">{shown}</span>
-        </GlowRing>
-      </motion.div>
-      <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.6, duration: 0.7, ease: EASE }} className="mt-8">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">{t('ds.revealEyebrow')}</p>
-        <h1 className="mt-2 text-[30px] sm:text-4xl">{t('results.scoreTitle')}</h1>
-        <div className="mt-3"><ScoreLabel label={data.score.label} /></div>
-      </motion.div>
-      <div className="mt-8 grid w-full max-w-md grid-cols-3 gap-y-5">
-        {AREA_KEYS.map((k, i) => (
-          <motion.div
-            key={k} className="flex flex-col items-center gap-1.5"
-            initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 2 + i * 0.1, duration: 0.5, ease: EASE }}
-          >
-            <AreaDonut area={k} value={data.score.areas[k] ?? 0} size={58} delay={2000 + i * 100} />
-            <span className="line-clamp-1 px-1 text-[11.5px] font-medium text-muted">{t(`areas.${k}`)}</span>
-          </motion.div>
+    <div className="mt-6">
+      <h3 className="text-lg font-bold">{t('results.trialAfter')}</h3>
+      <p className="text-sm text-muted">{t('results.trialAfterSub')}</p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        {data.plans.map((p) => (
+          <Card key={p.code} className="p-5">
+            <div className="flex items-start justify-between gap-2">
+              <p className="font-bold text-fg">{pick(p.name)}</p>
+              {p.badge && <Badge tone="brand">{pick(p.badge)}</Badge>}
+            </div>
+            <p className="mt-1 font-display text-2xl font-extrabold text-fg">
+              ₹{p.price_inr.toLocaleString('en-IN')}<span className="text-sm font-semibold text-muted">{p.billing === 'monthly' ? t('plans.perMonthShort') : p.billing === 'yearly' ? t('plans.perYearShort') : ''}</span>
+              {p.compare_at_inr && <span className="ml-2 text-sm font-semibold text-subtle line-through">₹{p.compare_at_inr.toLocaleString('en-IN')}</span>}
+            </p>
+            <ul className="mt-3 space-y-1.5">
+              {pickList(p.features).slice(0, 4).map((f) => (
+                <li key={f} className="flex items-start gap-2 text-sm text-fg"><Check className="mt-0.5 h-4 w-4 shrink-0 text-success" />{f}</li>
+              ))}
+            </ul>
+          </Card>
         ))}
-      </div>
-      <div className="fixed inset-x-0 bottom-0 z-20 bg-gradient-to-t from-bg via-bg/95 to-transparent pb-safe pt-6">
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 2.6, duration: 0.6, ease: EASE }} className="mx-auto max-w-xl px-4 pb-4">
-          <Button size="xl" variant="glow" block onClick={onDone}>{t('ds.revealCta')} <ArrowRight className="h-5 w-5" /></Button>
-        </motion.div>
       </div>
     </div>
   )
 }
-
-
 
 /* ---------- Page ---------- */
 
@@ -528,6 +541,16 @@ export default function Results() {
   const reportRef = useRef<HTMLDivElement>(null)
   const seen = useRef(new Set<string>())
   const reveal = params.get('step') === 'reveal'
+  // Step 3 of the journey: the 7-day free skilling experience starts here, no payment.
+  const startTrial = useMutation({
+    mutationFn: () => api.post('trial/start'),
+    onSuccess: async () => {
+      track('trial_started')
+      await queryClient.invalidateQueries()
+      nav('/app', { replace: true })
+    },
+    onError: () => toast.error(t('common.errorBody')),
+  })
 
   // Scroll-spy: highlight the section in view and log each one once for the pilot funnel.
   useEffect(() => {
@@ -570,7 +593,7 @@ export default function Results() {
     if (!reportRef.current) return
     setPdfBusy(true)
     try {
-      await downloadPdf(reportRef.current, `InGage-Growth-Report-${reportId}.pdf`)
+      await downloadPdf(reportRef.current, `Growth-Pilot-Report-${reportId}.pdf`)
       track('results_step', { step: 'pdf' })
     } catch {
       toast.error(t('ds.downloadFailed'))
@@ -592,6 +615,18 @@ export default function Results() {
 
           <Section id="profile" n={++n} title={t('ds.sec.profile')}><ProfileGrid data={data} /></Section>
           <Section id="summary" n={++n} title={t('ds.sec.summary')}><Summary data={data} /></Section>
+          <Section id="revenue" n={++n} title={t('ds.sec.revenue')} sub={t('opp.sub')}>
+            <div className="space-y-3">
+              <p className="text-[13.5px] text-muted">{t('opp.principle')}</p>
+              <OrderValue opp={data.opportunity} />
+              <OpportunityMap opp={data.opportunity} owner />
+              <CombinedOpportunity opp={data.opportunity} />
+            </div>
+          </Section>
+          <Section id="actions" n={++n} title={t('ds.sec.actions')}><ActionPlan opp={data.opportunity} /></Section>
+          <Section id="progress" n={++n} title={t('ds.sec.progress')} sub={t('opp.progress.sub')}>
+            {data.progress ? <ProgressTracker progress={data.progress} /> : <Disclaimer />}
+          </Section>
           <Section id="areas" n={++n} title={t('ds.sec.areas')} sub={t('ds.areasSub')}>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
               {AREA_KEYS.map((k) => (
@@ -605,16 +640,18 @@ export default function Results() {
           <Section id="ai" n={++n} title={t('results.aiTitle')} sub={t('results.aiSub')}><AiGroups /></Section>
           <Section id="tools" n={++n} title={t('results.toolsTitle')} sub={t('results.toolsSub')}><ToolsList tools={data.tools} /></Section>
           <Section id="plan" n={++n} title={t('results.planTitle')}><Plan data={data} /></Section>
-          <Section id="next" n={++n} title={t('ds.sec.next')}><NextStep data={data} /></Section>
+          <Section id="next" n={++n} title={t('ds.sec.next')}><NextStep data={data} /><PlansAfter /></Section>
         </div>
       </div>
 
       <div className="fixed inset-x-0 bottom-0 z-20 bg-gradient-to-t from-bg via-bg/95 to-transparent pb-safe pt-6">
         <div className="mx-auto flex max-w-xl flex-col gap-1.5 px-4 pb-3">
-          {me?.has_plan ? (
+          {me?.has_plan || me?.member ? (
             <ButtonLink to="/app" size="xl" variant="glow" block>{t('results.toApp')} <ArrowRight className="h-5 w-5" /></ButtonLink>
           ) : (
-            <ButtonLink to="/plans" size="xl" variant="glow" block>{t('results.ctaPaywall')} <ArrowRight className="h-5 w-5" /></ButtonLink>
+            <Button size="xl" variant="glow" block loading={startTrial.isPending} onClick={() => startTrial.mutate()}>
+              {t('results.ctaPaywall')} <ArrowRight className="h-5 w-5" />
+            </Button>
           )}
           <button onClick={() => nav('/app/me')} className="h-9 text-sm font-semibold text-muted hover:text-fg">{t('results.account')}</button>
         </div>

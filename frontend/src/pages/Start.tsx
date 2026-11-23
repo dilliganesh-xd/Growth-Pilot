@@ -12,7 +12,8 @@ import { Field, Input } from '@/components/ui/primitives'
 import { useT } from '@/i18n'
 import { api, ApiError } from '@/lib/api'
 import { clearGuestAnswers, hasGuestAnswers, uploadGuestAnswers } from '@/lib/onboarding'
-import { queryClient, useMe } from '@/lib/queries'
+import { clearInvite, storedInvite } from '@/lib/invite'
+import { queryClient, useMe, useSite } from '@/lib/queries'
 import type { Me } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -35,6 +36,9 @@ export default function Start() {
   const [isNew, setIsNew] = useState(false)
   const [devCode, setDevCode] = useState<string>()
   const [cooldown, setCooldown] = useState(0)
+  // Beta: new numbers need an invite code (from the invite link, or typed here).
+  const { data: site } = useSite()
+  const [invite, setInvite] = useState(storedInvite)
 
   useEffect(() => {
     if (cooldown <= 0) return
@@ -43,7 +47,7 @@ export default function Start() {
   }, [cooldown])
 
   const send = useMutation({
-    mutationFn: () => api.post<OtpResponse>('auth/otp/request', { phone }),
+    mutationFn: () => api.post<OtpResponse>('auth/otp/request', { phone, invite: invite.trim() }),
     onSuccess: (r) => {
       setIsNew(r.is_new)
       setDevCode(r.dev_code)
@@ -55,13 +59,27 @@ export default function Start() {
   })
 
   const verify = useMutation({
-    mutationFn: () => api.post<{ created: boolean; me: Me }>('auth/otp/verify', { phone, code, name, consent, language: lang }),
+    mutationFn: () => api.post<{ created: boolean; me: Me }>('auth/otp/verify', { phone, code, name, consent, language: lang, invite: invite.trim() }),
     onSuccess: async (r) => {
+      clearInvite()
+      const next = params.get('next')
       if (r.me.interview_completed) clearGuestAnswers()
-      else await uploadGuestAnswers().catch(() => undefined)
+      else if (hasGuestAnswers()) {
+        // Answered before the OTP ("Start my 7 free days"): save the answers, build the report, start the trial.
+        try {
+          await uploadGuestAnswers()
+          const results = await api.post('interview/complete')
+          queryClient.setQueryData(['results'], results)
+          await api.post('trial/start').catch(() => undefined)
+          queryClient.setQueryData(['me'], { ...r.me, interview_completed: true })
+          await queryClient.invalidateQueries()
+          return nav('/tour', { replace: true })
+        } catch {
+          // Something is missing: the questions page picks up where they left off.
+        }
+      }
       await queryClient.invalidateQueries({ queryKey: ['interview'] })
       queryClient.setQueryData(['me'], r.me)
-      const next = params.get('next')
       nav(next && next.startsWith('/') ? next : r.me.interview_completed ? '/app' : '/interview', { replace: true })
     },
     onError: (e) => {
@@ -73,6 +91,8 @@ export default function Start() {
   if (me) return <Navigate to={me.interview_completed ? '/app' : '/interview'} replace />
 
   const phoneValid = /^[6-9]\d{9}$/.test(phone)
+  const inviteErr = send.error instanceof ApiError && send.error.code.startsWith('invite') ? send.error : null
+  const showInvite = !!site?.beta?.invite_only || !!invite || !!inviteErr
   const canVerify = code.length === 6 && (!isNew || (name.trim().length >= 2 && consent))
 
   return (
@@ -92,7 +112,7 @@ export default function Start() {
                 if (phoneValid) send.mutate()
               }}
             >
-              <Field label={t('start.phoneLabel')} htmlFor="phone" error={send.isError ? errText(send.error) : undefined}>
+              <Field label={t('start.phoneLabel')} htmlFor="phone" error={send.isError && !inviteErr ? errText(send.error) : undefined}>
                 <div className="flex gap-2">
                   <span className="grid h-13 shrink-0 place-items-center rounded-2xl border border-line bg-surface-2 px-4 font-display text-base font-bold text-fg">+91</span>
                   <Input
@@ -108,11 +128,22 @@ export default function Start() {
                   />
                 </div>
               </Field>
+              {showInvite && (
+                <Field label={t('start.inviteLabel')} htmlFor="invite" hint={t('start.inviteHint')} error={inviteErr ? errText(inviteErr) : undefined}>
+                  <Input id="invite" autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="GP-1A2B3C" value={invite}
+                    onChange={(e) => setInvite(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 20))} className="tracking-wider" />
+                </Field>
+              )}
               <Button type="submit" size="xl" block disabled={!phoneValid} loading={send.isPending}>
                 {send.isPending ? t('start.sending') : t('start.sendCode')}
               </Button>
             </form>
             <p className="mt-5 flex items-center justify-center gap-2 text-sm text-muted"><Lock className="h-4 w-4 shrink-0" />{t('start.secure')}</p>
+            {site?.beta?.invite_only && (
+              <p className="mt-3 text-center text-sm text-muted">
+                {t('start.noInvite')} <Link to="/waitlist" className="font-semibold text-primary hover:underline">{t('start.joinWaitlist')}</Link>
+              </p>
+            )}
           </PageEnter>
         ) : (
           <PageEnter k="code">
