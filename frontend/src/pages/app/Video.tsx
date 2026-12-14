@@ -14,7 +14,7 @@ import { api } from '@/lib/api'
 import { useBrandAssets } from '@/lib/brand'
 import { queryClient, useBusiness } from '@/lib/queries'
 import { canMakeReel, renderReel, reelFormat } from '@/lib/reel'
-import { imageToBlob, startVideo, urlToBlob, useStudio, waitForJobs } from '@/lib/studio'
+import { imageToBlob, refreshStudio, startVideo, urlToBlob, useStudio, waitForJobs } from '@/lib/studio'
 import type { PosterWords, Quota } from '@/lib/types'
 import { copyText } from '@/lib/utils'
 import { Details, PhotoPicker, type OfferKey } from './Day'
@@ -40,7 +40,8 @@ export default function Video() {
   const offer = offerKey === 'own' ? ownOffer.trim() : offerKey === 'none' ? '' : t(`daily.do.offers.${offerKey}`)
   // AI Studio on: the AI makes the video on the server from the owner's photos (no words in it; the caption has them).
   const { data: studio } = useStudio()
-  const aiVideo = !!studio?.video
+  // When the plan's AI videos are used up, the phone makes the reel as before (free).
+  const aiVideo = !!studio?.video && studio.videos.left > 0
   const ok = aiVideo || canMakeReel()
 
   useEffect(() => () => {
@@ -60,6 +61,7 @@ export default function Video() {
       toast.error(e instanceof Error && e.message ? (errText(e) || e.message) : t('aiStudio.videoFailed'))
     } finally {
       setPct(null)
+      refreshStudio()
     }
   }
 
@@ -97,7 +99,8 @@ export default function Video() {
   return (
     <div className="space-y-5 pb-6">
       <PageHeader title={t('studios.creative.items.videos.t')} sub={t('studios.video.sub')} />
-      {aiVideo && <p className="flex items-center gap-2 rounded-2xl bg-primary-soft p-3 text-sm text-fg"><PSparkle weight="fill" className="h-4 w-4 shrink-0 text-primary" />{t('aiStudio.videoNote', { n: studio?.video_units ?? 0 })}</p>}
+      {aiVideo && <p className="flex items-center gap-2 rounded-2xl bg-primary-soft p-3 text-sm text-fg"><PSparkle weight="fill" className="h-4 w-4 shrink-0 text-primary" /><span>{t('aiStudio.videoNote', { n: studio?.video_units ?? 0 })} {t('aiStudio.videosLeft', studio!.videos)}</span></p>}
+      {studio?.video && !aiVideo && <p className="rounded-2xl bg-surface-2 p-3 text-sm text-fg">{t('aiStudio.videosUsed', { limit: studio.videos.limit })}</p>}
       {!ok && <p className="rounded-2xl bg-warning-soft p-3 text-sm font-medium text-warning">{t('studios.video.noRecorder')}</p>}
 
       {!words ? (

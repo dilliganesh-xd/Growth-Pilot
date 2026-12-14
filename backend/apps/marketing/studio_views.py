@@ -44,7 +44,7 @@ def _ids(raw):
 @api_view(["GET"])
 def status(request):
     return Response({"ai": studio.on(), "video": studio.video_on(), "video_units": settings.STUDIO_VIDEO_CREATIVES,
-                     "video_seconds": settings.STUDIO_VIDEO_SECONDS, "usage": allowance.usage_json(request.user)})
+                     "video_seconds": settings.STUDIO_VIDEO_SECONDS, "videos": allowance.videos(request.user), "usage": allowance.usage_json(request.user)})
 
 
 @api_view(["POST"])

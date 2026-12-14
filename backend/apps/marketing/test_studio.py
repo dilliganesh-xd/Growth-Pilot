@@ -127,6 +127,25 @@ class StudioTest(TestCase):
         self.assertEqual(AdCampaign.objects.get(pk=ad["id"]).creatives.get().kind, "video")
         self.assertEqual(self.client.get(f"/api/studio/jobs/{r.json()['job']['id']}").json()["status"], "done")
 
+    def test_videos_have_their_own_limit_and_need_enough_creatives(self):
+        user = self.owner("9876500040")
+        self.client.post("/api/photos", {"image": SimpleUploadedFile("saree.jpg", picture(600, 800, "JPEG"), content_type="image/jpeg")})
+        make = lambda: self.post("/api/studio/video", {"product": "Silk sarees"})
+        self.fail = True
+        self.assertEqual(make().json()["job"]["status"], "failed")  # a failed video does not use up the trial's one
+        self.fail = False
+        self.assertEqual(self.client.get("/api/studio").json()["videos"], {"limit": 1, "used": 0, "left": 1})
+        self.assertEqual(make().status_code, 201)
+        self.assertEqual(make().json()["error"]["code"], "studio_videos_used")
+
+        # 2 creatives left: not enough for a video, and 3 posters become 2.
+        StudioJob.objects.filter(user=user).delete()
+        left = self.client.get("/api/usage").json()["creatives"]["left"]
+        CreativeUse.objects.bulk_create([CreativeUse(user=user, kind="creative", feature="test") for _ in range(left - 2)])
+        self.assertEqual(make().json()["error"]["code"], "allowance_used")
+        r = self.post("/api/studio/posters", {"headline": "New sarees", "product": "Silk sarees", "no_photo": True, "count": 3}).json()
+        self.assertEqual((len(r["jobs"]), r["usage"]["creatives"]["left"]), (2, 0))
+
     def test_off_without_a_key(self):
         self.owner("9876500034")
         with override_settings(STUDIO_PROVIDER="mock"):

@@ -4,20 +4,25 @@
  */
 import { useQuery } from '@tanstack/react-query'
 import { api, upload } from './api'
-import { useMe } from './queries'
+import { queryClient, useMe } from './queries'
 
-export interface StudioStatus { ai: boolean; video: boolean; video_units: number; video_seconds: number }
+export interface StudioStatus { ai: boolean; video: boolean; video_units: number; video_seconds: number
+  /** AI videos in this plan period (apps/billing/allowance.py). */
+  videos: { limit: number; used: number; left: number } }
 export interface StudioJob { id: number; kind: 'poster' | 'video'; status: 'queued' | 'running' | 'done' | 'failed'; look: number; url: string; creative_id: number | null; error: string }
 
 export function useStudio() {
   const { data: me } = useMe()
   return useQuery({
     queryKey: ['studio'],
-    queryFn: () => api.get<StudioStatus>('studio').catch(() => ({ ai: false, video: false, video_units: 0, video_seconds: 0 })),
+    queryFn: () => api.get<StudioStatus>('studio').catch(() => ({ ai: false, video: false, video_units: 0, video_seconds: 0, videos: { limit: 0, used: 0, left: 0 } })),
     enabled: !!me,
     staleTime: 5 * 60_000,
   })
 }
+
+/** After an AI video: how many are left. */
+export const refreshStudio = () => queryClient.invalidateQueries({ queryKey: ['studio'] })
 
 type Fields = Record<string, string | number | boolean | undefined | null>
 

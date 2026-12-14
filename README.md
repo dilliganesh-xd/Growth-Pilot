@@ -28,7 +28,7 @@ described further down, under "Learning version".
    by them wait for the owner's approval unless the owner chose autopilot. Every action is in the activity log.
 
 **Pricing** (`apps/billing/allowance.py`): 7 days free (3 AI ads, 15 AI creatives), Growth ₹499 launch / ₹699
-(8 ads, 60 creatives a month), Growth Pro ₹1,299 (25 ads, 200 creatives), 20 credits ₹199 (20 creatives or 4 ads).
+(8 ads, 40 creatives a month, up to 4 AI videos), Growth Pro ₹1,299 (25 ads, 100 creatives, up to 6 AI videos), 20 credits ₹199 (20 creatives or 4 ads).
 After the trial the owner keeps leads, results, the page and ad controls; making new things needs a plan.
 
 ---

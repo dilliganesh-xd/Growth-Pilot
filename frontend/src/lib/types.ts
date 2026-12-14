@@ -349,7 +349,7 @@ export interface AdMoney { limit: number; spent: number; booked: number; left: n
 export interface ConnectorState {
   checks: { key: CheckKey; ok: boolean; fix_url: string }[]; checks_ok: boolean; checked_at: string | null
   limit: number | null; approval_mode: 'each' | 'auto'; agreed_at: string | null; agreed_text: string; can_run: boolean
-  money: AdMoney | null; token_kind: 'user' | 'system'; waiting: number; emergency: boolean
+  money: AdMoney | null; token_kind: 'user' | 'system'; waiting: number; emergency: boolean; autopilot?: boolean
 }
 export interface MetaState {
   configured: boolean; test_mode?: boolean; connected: boolean; ready: boolean; name?: string; whatsapp?: string; expires_at?: string | null

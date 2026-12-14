@@ -89,7 +89,7 @@ class AllowanceTest(TestCase):
         order = self.post("/api/checkout", {"plan": "growth_launch"}).json()
         self.assertEqual(self.post("/api/checkout/verify", {"order_id": order["order_id"]}).status_code, 200)
         u = allowance.usage(user)
-        self.assertEqual((u["tier"], u["ads"]["limit"], u["creatives"]["limit"]), ("growth", 8, 60))
+        self.assertEqual((u["tier"], u["ads"]["limit"], u["creatives"]["limit"]), ("growth", 8, 40))
         self.assertEqual(u["resets_on"], (timezone.localdate().replace(day=1) + datetime.timedelta(days=32)).replace(day=1))
         self.fill(user, "ad", 8)
         self.assertEqual(self.post("/api/ads").json()["error"]["code"], "allowance_used")
@@ -101,9 +101,10 @@ class AllowanceTest(TestCase):
         use = user.creative_uses.latest("id")
         self.assertEqual((use.kind, use.paid_with, use.units), ("ad", "credit", 5))
         u = self.client.get("/api/usage").json()
-        self.assertEqual((u["credits"], u["ads"]["left"], u["creatives"]["left"]), (15, 3, 75))
+        self.assertEqual((u["credits"], u["ads"]["left"], u["creatives"]["left"]), (15, 3, 55))
         plans = self.client.get("/api/plans").json()
-        self.assertEqual((plans["tiers"]["growth"]["ads_per_month"], plans["tiers"]["pro"]["creatives_per_month"]), (8, 200))
+        self.assertEqual((plans["tiers"]["growth"]["ads_per_month"], plans["tiers"]["pro"]["creatives_per_month"],
+                          plans["tiers"]["growth"]["videos_per_month"], plans["tiers"]["pro"]["videos_per_month"]), (8, 100, 4, 6))
 
     def test_message_the_day_before_the_trial_ends(self):
         user = self.owner("9876500033")

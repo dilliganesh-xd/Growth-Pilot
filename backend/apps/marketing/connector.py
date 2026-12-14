@@ -170,7 +170,12 @@ def _check_account(conn):
 
 
 def _needs_approval(actor, conn):
-    return actor.kind in ("ai", "staff") and conn.approval_mode != "auto"
+    return actor.kind in ("ai", "staff") and approval_mode(conn) != "auto"
+
+
+def approval_mode(conn):
+    """How approvals work for this owner now: always "each" while autopilot is off (META_AUTOPILOT)."""
+    return conn.approval_mode if settings.META_AUTOPILOT else "each"
 
 
 def _on_meta(ad):
@@ -206,7 +211,7 @@ def consent_text(conn, limit, mode):
 
 def give_consent(owner, limit, mode, shown=""):
     conn = connection(owner, OWNER)
-    if mode not in CONSENT:
+    if mode not in CONSENT or (mode == "auto" and not settings.META_AUTOPILOT):
         raise AppError("bad_mode", "Pick how approvals work.")
     if not isinstance(limit, int) or not 500 <= limit <= 1_000_000:
         raise AppError("bad_limit", "Set a monthly limit between ₹500 and ₹10,00,000.")
@@ -484,7 +489,7 @@ def owners_overview():
         out.append({
             "owner_id": owner.id, "name": owner.first_name, "shop": getattr(biz, "shop_name", "") or "", "city": getattr(biz, "city", "") or "",
             "ad_account": conn.ad_account_name, "page": conn.page_name, "agreed": bool(conn.consent_at),
-            "approval_mode": conn.approval_mode, "checks_ok": conn.checks_ok, "checks": conn.checks,
+            "approval_mode": approval_mode(conn), "checks_ok": conn.checks_ok, "checks": conn.checks,
             "money": money(owner, conn) if conn.consent_at else None,
             "running": owner.ad_campaigns.filter(status="launched", launch_mode="meta").count(),
             "waiting_approval": ApprovalRequest.objects.filter(user=owner, status="pending").count(),
@@ -534,10 +539,10 @@ def owner_status(owner):
     return {
         "checks": [{"key": k, "ok": bool(conn.checks.get(k)), "fix_url": meta.FIX_URLS.get(k, "")} for k in CHECKS] if conn.checks else [],
         "checks_ok": conn.checks_ok, "checked_at": conn.checked_at,
-        "limit": conn.monthly_limit, "approval_mode": conn.approval_mode, "agreed_at": conn.consent_at, "agreed_text": conn.consent_text,
+        "limit": conn.monthly_limit, "approval_mode": approval_mode(conn), "agreed_at": conn.consent_at, "agreed_text": conn.consent_text,
         "can_run": conn.can_run, "money": money(owner, conn) if conn.consent_at else None, "token_kind": conn.token_kind,
         "consent_preview": {m: consent_text(conn, conn.monthly_limit or 5000, m) for m in CONSENT} if conn.ready else None,
-        "waiting": pending(owner).count(), "emergency": emergency_on(),
+        "waiting": pending(owner).count(), "emergency": emergency_on(), "autopilot": settings.META_AUTOPILOT,
     }
 
 

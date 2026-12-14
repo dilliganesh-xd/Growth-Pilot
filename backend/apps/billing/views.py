@@ -119,7 +119,7 @@ def plan_row(p):
 
 def tier_facts(user, segment):
     """What each tier gets, from the same rules the API enforces, so the comparison table never drifts."""
-    from .allowance import ALLOWANCE
+    from .allowance import ALLOWANCE, VIDEOS
     from apps.coach.limits import DAILY_LIMITS
     from apps.learning.models import TIER_RANK, ChallengeDay, Lesson, Pack
 
@@ -135,6 +135,7 @@ def tier_facts(user, segment):
             "helpers_per_day": DAILY_LIMITS["generate"][t],
             "ads_per_month": ALLOWANCE.get(t, (0, 0))[0],
             "creatives_per_month": ALLOWANCE.get(t, (0, 0))[1],
+            "videos_per_month": VIDEOS.get(t, 0),
             "images_per_month": ALLOWANCE.get(t, (0, 0))[1],
             # Growth Pro includes every pack (apps/learning/packs.pack_state).
             "packs_included": Pack.objects.filter(active=True, coming_soon=False).filter(

@@ -9,7 +9,7 @@ Honesty rules, written into every prompt: the product stays exactly as in the ph
 products); no prices, discounts, dates or claims the owner did not type; the offer is drawn as typed. With no
 product photo, a poster is graphic and typographic only, it never invents a product.
 
-Every poster uses 1 AI creative, a video STUDIO_VIDEO_CREATIVES; a failed job is given back. The work runs in a
+Every poster uses 1 AI creative, a video STUDIO_VIDEO_CREATIVES (and videos have a monthly limit); a failed job is given back. The work runs in a
 background task (Celery), or a thread when there is no Redis (development).
 """
 import io
@@ -300,11 +300,14 @@ def start(user, kind, spec, ad=None, uploads=(), count=1):
     per_day = settings.STUDIO_VIDEOS_PER_DAY if kind == "video" else settings.STUDIO_POSTERS_PER_DAY
     if _today(user, kind) + count > per_day:
         raise AppError("studio_daily_limit", "You have made the most AI pictures for today. Please try again tomorrow.", status_code=429)
-    allowance.check(user, "creative")
+    units = settings.STUDIO_VIDEO_CREATIVES if kind == "video" else 1
+    if kind == "video" and not allowance.videos(user)["left"]:
+        raise AppError("studio_videos_used", "You have made all the AI videos in your plan this month.", status_code=409)
+    allowance.check(user, "creative", need=units)
+    count = min(count, allowance.usage(user)["creatives"]["left"])  # fewer left than asked for: make what is left
     spec = {**spec, "uploads": [_save_upload(user, f) for f in uploads][:3]}
     if kind == "video" and not (spec["uploads"] or spec.get("photo_ids") or user.product_photos.exists()):
         raise AppError("photo_required", "Add a product photo first. The video is made from your own photo.")
-    units = settings.STUDIO_VIDEO_CREATIVES if kind == "video" else 1
     jobs = []
     for i in range(count):
         job = StudioJob.objects.create(user=user, ad=ad, kind=kind, units=units,

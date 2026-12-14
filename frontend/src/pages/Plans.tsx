@@ -151,6 +151,7 @@ function CompareTable({ data, groups, selected, onSelect }: { data: PlansData; g
   const rows: { label: string; cell: (c: Col) => ReactNode }[] = [
     { label: t('v2.pricing.rows.ads'), cell: (c) => c.facts.ads_per_month || no },
     { label: t('v2.pricing.rows.creatives'), cell: (c) => c.facts.creatives_per_month || no },
+    { label: t('v2.pricing.rows.videos'), cell: (c) => c.facts.videos_per_month || no },
     { label: t('v2.pricing.rows.launch'), cell: () => yes },
     { label: t('v2.pricing.rows.ready'), cell: () => yes },
     { label: t('v2.pricing.rows.leads'), cell: () => yes },

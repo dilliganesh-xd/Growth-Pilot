@@ -149,6 +149,21 @@ class ConnectorTest(TestCase):
         with self.assertRaisesMessage(Exception, "Fix the Meta account check first"):
             connector.launch(owner, connector.OWNER, ad2)
 
+    def test_autopilot_is_off_until_it_is_switched_on(self):
+        with override_settings(META_AUTOPILOT=True):
+            owner = self.owner("9876500047", mode="auto")
+        r = self.post("/api/meta/consent", {"monthly_limit": 5000, "approval_mode": "auto", "agree": True})
+        self.assertEqual(r.json()["error"]["code"], "bad_mode")
+        c = self.client.get("/api/meta").json()["connector"]
+        self.assertEqual((c["autopilot"], c["approval_mode"]), (False, "each"))
+        # An owner who chose autopilot earlier is asked first as well.
+        staff, key = self.staff()
+        draft, _ = self.tool(key, "draft_whatsapp_ad", owner_id=owner.id, what_to_sell="Silk sarees", daily_budget=200, days=3)
+        out, _ = self.tool(key, "launch_ad", ad_id=draft["ad"]["ad_id"])
+        self.assertIn("waiting_for_owner", out)
+        self.assertNotEqual(AdCampaign.objects.get(pk=draft["ad"]["ad_id"]).status, "launched")
+
+    @override_settings(META_AUTOPILOT=True)
     def test_autopilot_no_consent_and_emergency_stop(self):
         auto = self.owner("9876500043", mode="auto")
         self.client.post("/api/auth/logout")

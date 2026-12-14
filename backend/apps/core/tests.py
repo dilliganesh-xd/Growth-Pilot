@@ -403,13 +403,13 @@ class JourneyTest(TestCase):
         self.assertEqual(self.post("/api/ai/backgrounds", {"style": "festive_lights"}).status_code, 402)
         self.buy("growth_launch")
         self.assertEqual(self.client.get("/api/packs/pack_festival").json()["state"], "included")
-        # AI backgrounds come out of the plan's 60 AI creatives a month (apps/billing/allowance.py).
+        # AI backgrounds come out of the plan's 40 AI creatives a month (apps/billing/allowance.py).
         q = self.client.get("/api/ai/backgrounds").json()["quota"]
-        self.assertEqual((q["allowance"], q["left"]), (60, 60))
+        self.assertEqual((q["allowance"], q["left"]), (40, 40))
         job = self.post("/api/ai/backgrounds", {"style": "festive_lights"}).json()
         self.assertEqual(job["status"], "done")
         self.assertTrue(job["url"].endswith(".svg"))
-        self.assertEqual(job["quota"]["left"], 59)
+        self.assertEqual(job["quota"]["left"], 39)
         self.assertEqual(self.post("/api/ai/backgrounds", {"style": "nope"}).json()["error"]["code"], "bad_style")
         # The 5th request for a style reuses variant 1 at no cost, but still counts.
         for _ in range(4):
@@ -418,10 +418,10 @@ class JourneyTest(TestCase):
         self.assertTrue(ImageJob.objects.get(pk=job["id"]).cached)
         from apps.billing.models import CreativeUse
         user = User.objects.get(phone="9000000011")
-        CreativeUse.objects.bulk_create([CreativeUse(user=user, kind="creative", feature="posts") for _ in range(43)])
+        CreativeUse.objects.bulk_create([CreativeUse(user=user, kind="creative", feature="posts") for _ in range(27)])
         q = self.client.get("/api/home").json()["images"]
-        self.assertEqual((q["used"], q["left"], q["warn"]), (48, 12, True))
-        CreativeUse.objects.bulk_create([CreativeUse(user=user, kind="creative", feature="posts") for _ in range(12)])
+        self.assertEqual((q["used"], q["left"], q["warn"]), (32, 8, True))
+        CreativeUse.objects.bulk_create([CreativeUse(user=user, kind="creative", feature="posts") for _ in range(8)])
         self.assertEqual(self.post("/api/ai/backgrounds", {"style": "soft_studio"}).json()["error"]["code"], "images_used")
         self.buy("images_20")
         job = self.post("/api/ai/backgrounds", {"style": "soft_studio"}).json()

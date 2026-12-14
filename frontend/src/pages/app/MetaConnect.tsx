@@ -213,7 +213,7 @@ export default function MetaConnect() {
             </div>
           )}
           <button type="button" onClick={() => setPicking(true)} className="cursor-pointer text-sm font-semibold text-primary hover:underline">{t('conn.changeAccount')}</button>
-          <ConnectorActions onEdit={() => setEditing(true)} />
+          <ConnectorActions autopilot={data.connector?.autopilot} onEdit={() => setEditing(true)} />
         </Card>
         <ActivityCard />
         </>

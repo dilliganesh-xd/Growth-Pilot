@@ -22,7 +22,7 @@ import { POSTER_TEMPLATES, renderPoster, STYLE_TEMPLATE, type PosterTemplate } f
 import { queryClient, useBusiness, useMe, useMeta, usePhotos, usePlans } from '@/lib/queries'
 import { useCheckout } from '@/lib/checkout'
 import { canMakeReel, reelFormat, renderReel } from '@/lib/reel'
-import { startPosters, startVideo, useStudio, waitForJobs, type StudioJob } from '@/lib/studio'
+import { refreshStudio, startPosters, startVideo, useStudio, waitForJobs, type StudioJob } from '@/lib/studio'
 import type { AdData } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -93,6 +93,7 @@ function readAsDataUrl(file: File) {
  */
 function useMakePictures(ad: AdData) {
   const { t } = useT()
+  const errText = useErrorText()
   const { data: studio } = useStudio()
   const { data: biz } = useBusiness()
   const { data: photos } = usePhotos()
@@ -100,13 +101,25 @@ function useMakePictures(ad: AdData) {
   const { logo, contact, style, palette, art } = useBrandAssets()
   const [progress, setProgress] = useState(0)
   const shop = biz?.fields.shop_name ?? ''
+  // The plan's AI videos are used up: the phone makes the reel instead.
+  const aiVideo = !!studio?.video && studio.videos.left > 0
+
+  async function drawReel() {
+    if (!imgs.length || !canMakeReel()) return
+    const blob = await renderReel({ photos: imgs.slice(0, 4), headline: ad.poster_headline, product: ad.product, offer: ad.offer, cta: ad.poster_cta,
+      shop, theme: 'navy', palette, logo }, (p) => setProgress(0.55 + p * 0.4))
+    const form = new FormData()
+    form.append('kind', 'video')
+    form.append('file', blob, `reel.${reelFormat().ext}`)
+    await upload(`ads/${ad.id}/creatives`, form)
+  }
 
   async function byAi(withReel: boolean) {
     const design = loadAdDesign(ad.id)
     const jobs: StudioJob[] = await startPosters({ ad: ad.id, count: 3, chosen: true, language: ad.language, no_photo: !imgs.length,
       theme: design && DESIGN_STYLE[design] })
-    if (withReel && studio?.video && imgs.length) {
-      const v = await startVideo({ ad: ad.id, language: ad.language }).catch(() => null)
+    if (withReel && aiVideo && imgs.length) {
+      const v = await startVideo({ ad: ad.id, language: ad.language }).catch((e) => { toast.error(errText(e)); return null })
       if (v) jobs.push(v)
     }
     const done = await waitForJobs(jobs, (share) => setProgress(0.05 + share * 0.93))
@@ -120,7 +133,10 @@ function useMakePictures(ad: AdData) {
       setProgress(0.02)
       for (const c of ad.creatives) await api.del(`ads/${ad.id}/creatives/${c.id}`)
       if (studio?.ai) {
-        if (await byAi(withReel)) return setProgress(1)
+        if (await byAi(withReel)) {
+          if (withReel && !aiVideo) await drawReel()
+          return setProgress(1)
+        }
         toast.error(t('aiStudio.fellBack'))  // the AI could not make any poster: draw them here instead
         withReel = false
       }
@@ -138,19 +154,12 @@ function useMakePictures(ad: AdData) {
         await upload(`ads/${ad.id}/creatives`, form)
         setProgress(0.1 + (i + 1) * 0.15)
       }
-      if (withReel && imgs.length && canMakeReel()) {
-        const blob = await renderReel({ photos: imgs.slice(0, 4), headline: ad.poster_headline, product: ad.product, offer: ad.offer, cta: ad.poster_cta,
-          shop, theme: 'navy', palette, logo }, (p) => setProgress(0.55 + p * 0.4))
-        const form = new FormData()
-        form.append('kind', 'video')
-        form.append('file', blob, `reel.${reelFormat().ext}`)
-        await upload(`ads/${ad.id}/creatives`, form)
-      }
+      if (withReel) await drawReel()
       setProgress(1)
     },
-    onSettled: () => refreshAd(ad),
+    onSettled: () => { refreshAd(ad); refreshStudio() },
   })
-  return { make, progress, hasPhotos: imgs.length > 0, ai: !!studio?.ai, aiVideo: !!studio?.video, videoUnits: studio?.video_units ?? 0 }
+  return { make, progress, hasPhotos: imgs.length > 0, ai: !!studio?.ai, aiVideo, videos: studio?.videos, videoUnits: studio?.video_units ?? 0 }
 }
 
 /**
@@ -261,7 +270,7 @@ function ConfirmSheet({ ad, open, onOpenChange }: { ad: AdData; open: boolean; o
               <dd className="shrink-0 font-display text-lg font-bold text-fg">₹{r(plan.price_inr + ad.total_budget)}</dd></div>
           )}
         </dl>
-        {showPlan && <p className="mt-2 text-xs text-muted">{t('launchPlan.twoPayments')}</p>}
+        <p className="mt-2 text-xs text-muted">{t('launchPlan.gst', { gst: r(Math.round(ad.total_budget * 0.18)) })}{showPlan && ` ${t('launchPlan.twoPayments')}`}</p>
       </section>
 
       {over && <div className="mt-4"><LimitFit total={ad.total_budget} days={ad.days} backTo={`/app/ads/${ad.id}`} /></div>}
@@ -298,7 +307,7 @@ export function LaunchChecklist({ ad, onGuided, guidedBusy }: { ad: AdData; onGu
   const { data: biz } = useBusiness()
   const { data: photos } = usePhotos()
   const { data: m } = useMeta()
-  const { make, progress, hasPhotos, ai, aiVideo, videoUnits } = useMakePictures(ad)
+  const { make, progress, hasPhotos, ai, aiVideo, videos, videoUnits } = useMakePictures(ad)
   const [confirm, setConfirm] = useState(false)
   const [reel, setReel] = useState(true)
   const logoInput = useRef<HTMLInputElement>(null)
@@ -355,10 +364,10 @@ export function LaunchChecklist({ ad, onGuided, guidedBusy }: { ad: AdData; onGu
                   ))}
                 </div>
               )}
-              {(ai ? aiVideo : canMakeReel()) && hasPhotos && (
+              {(aiVideo || canMakeReel()) && hasPhotos && (
                 <label className="mb-2 flex cursor-pointer items-center gap-2 text-sm text-fg">
                   <input type="checkbox" checked={reel} onChange={(e) => setReel(e.target.checked)} className="h-4 w-4 accent-[var(--primary)]" />
-                  {ai ? t('aiStudio.withVideo', { n: videoUnits }) : t('launch.withReel')}
+                  <span>{aiVideo ? `${t('aiStudio.withVideo', { n: videoUnits })}. ${t('aiStudio.videosLeft', videos!)}` : t('launch.withReel')}</span>
                 </label>
               )}
               {ai && <p className="mb-2 flex items-center gap-1.5 text-xs text-muted"><PSparkle weight="fill" className="h-3.5 w-3.5 text-primary" />{t('aiStudio.note')}</p>}

@@ -1918,7 +1918,8 @@ on('dashboard', () => {
 })
 
 // --- v2: AI ads and creatives a month, and credits (apps/billing/allowance.py) -------------------------------
-const ALLOWANCE: Record<string, [number, number]> = { trial: [3, 15], sprint: [8, 60], growth: [8, 60], pro: [25, 200] }
+const ALLOWANCE: Record<string, [number, number]> = { trial: [3, 15], sprint: [8, 40], growth: [8, 40], pro: [25, 100] }
+const VIDEOS: Record<string, number> = { sprint: 4, growth: 4, pro: 6 }
 const AD_CREDITS = 5
 function allowPeriod(): [number, string | null] {
   const t = tier()
@@ -2257,7 +2258,7 @@ function metaOut(withChoices = false) {
     connector: dm.connected ? {
       checks, checks_ok: ready, checked_at: ready ? iso() : null, limit: dm.limit ?? null, approval_mode: dm.mode ?? 'each',
       agreed_at: dm.agreed_at ?? null, agreed_text: dm.agreed_text ?? '', can_run: ready && !!dm.agreed_at && !!dm.limit, money,
-      token_kind: 'system', waiting: 0, emergency: false,
+      token_kind: 'system', waiting: 0, emergency: false, autopilot: false,
     } : null,
   }
 }
@@ -2302,7 +2303,7 @@ on('meta/consent', (_m, b) => {
   if (b.agree !== true) err(400, 'agree_required', 'Tick the box to allow Growth Pilot to run your ads.')
   const limit = Number(String(b.monthly_limit ?? '').replace(/,/g, ''))
   if (!Number.isInteger(limit) || limit < 500 || limit > 1_000_000) err(400, 'bad_limit', 'Set a monthly limit between ₹500 and ₹10,00,000.')
-  const mode = b.approval_mode === 'auto' ? 'auto' : 'each'
+  const mode = 'each' as const  // autopilot is off (META_AUTOPILOT)
   Object.assign(demoMeta(), { limit, mode, agreed_at: iso(), agreed_text: String(b.shown_text ?? '') })
   adAct('owner', 'consent', null, limit)
   save()
@@ -2498,6 +2499,7 @@ on('plans', () => {
     lessons: C.lessons.filter((l: any) => TIER_RANK[l.min_tier as Tier] <= TIER_RANK[t]).length, lessons_total: C.lessons.length,
     challenge: true, weekly_tasks: TIER_RANK[t] >= TIER_RANK.growth ? C.days.filter((d: any) => d.week >= 2).length : 0,
     coach_per_day: C.limits.coach[t], helpers_per_day: C.limits.generate[t], images_per_month: C.images.allowance[t] ?? 0,
+    ads_per_month: ALLOWANCE[t]?.[0] ?? 0, creatives_per_month: ALLOWANCE[t]?.[1] ?? 0, videos_per_month: VIDEOS[t] ?? 0,
     packs_included: t === 'pro' ? all.length : all.filter((p: any) => p.included_in && TIER_RANK[p.included_in as Tier] <= TIER_RANK[t]).length,
   })
   track('paywall_viewed')

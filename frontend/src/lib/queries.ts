@@ -136,7 +136,7 @@ export const useLesson = (slug: string, enabled = true) =>
 
 export interface TierFacts {
   lessons: number; lessons_total: number; challenge: boolean; weekly_tasks: number; coach_per_day: number; helpers_per_day: number
-  images_per_month: number; packs_included: number; ads_per_month: number; creatives_per_month: number
+  images_per_month: number; packs_included: number; ads_per_month: number; creatives_per_month: number; videos_per_month: number
 }
 export interface PlansData {
   plans: Plan[]; name: string; score: number | null; growth: { percent: number | null; year: number } | null; tier: Tier; mode: 'mock' | 'razorpay'; refund_days: number

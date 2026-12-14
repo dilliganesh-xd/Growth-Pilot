@@ -115,12 +115,12 @@ export function ConsentCard({ data, onDone }: { data: MetaState; onDone?: () => 
     <Card className="space-y-6 p-5">
       <div className="flex items-start gap-3">
         <PShield weight="fill" className="mt-0.5 h-7 w-7 shrink-0 text-primary" />
-        <div><h2 className="text-lg font-extrabold text-fg">{t('conn.consentTitle')}</h2><p className="text-sm text-muted">{t('conn.consentSub')}</p></div>
+        <div><h2 className="text-lg font-extrabold text-fg">{t('conn.consentTitle')}</h2><p className="text-sm text-muted">{t(c.autopilot ? 'conn.consentSub' : 'conn.consentSubOne')}</p></div>
       </div>
 
       {/* 1. The monthly limit: three ready amounts, or type your own. */}
       <section aria-labelledby="ad-limit-q">
-        <h3 id="ad-limit-q" className="font-bold text-fg">{t('conn.limitLabel')}</h3>
+        <h3 id="ad-limit-q" className="font-bold text-fg">{c.autopilot ? t('conn.limitLabel') : t('conn.limitLabel').replace(/^1\. /, '')}</h3>
         <div className="mt-3 grid grid-cols-3 gap-2">
           {PRESETS.map((p) => (
             <button key={p} type="button" aria-pressed={n === p} onClick={() => setLimit(String(p))}
@@ -145,8 +145,8 @@ export function ConsentCard({ data, onDone }: { data: MetaState; onDone?: () => 
           : <p className="mt-2 flex gap-2 text-sm text-muted"><PWallet weight="fill" className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{t('conn.limitHint')}</p>}
       </section>
 
-      {/* 2. Ask first, or autopilot within the limit. */}
-      <fieldset>
+      {/* 2. Ask first, or autopilot within the limit. Without autopilot (META_AUTOPILOT off) it is always ask first. */}
+      {c.autopilot && <fieldset>
         <legend className="font-bold text-fg">{t('conn.modeLabel')}</legend>
         <div className="mt-3 space-y-2" role="radiogroup">
           {(['each', 'auto'] as const).map((m) => (
@@ -163,7 +163,7 @@ export function ConsentCard({ data, onDone }: { data: MetaState; onDone?: () => 
             </button>
           ))}
         </div>
-      </fieldset>
+      </fieldset>}
 
       {/* What the owner is agreeing to, one short line each. */}
       <div className="rounded-2xl bg-surface-2 p-4">
@@ -281,7 +281,7 @@ export function ApprovalCards({ adId, className }: { adId?: number; className?: 
 }
 
 /** Stop all ads, and Disconnect (with or without pausing running ads). */
-export function ConnectorActions({ onEdit }: { onEdit: () => void }) {
+export function ConnectorActions({ onEdit, autopilot }: { onEdit: () => void; autopilot?: boolean }) {
   const { t } = useT()
   const errText = useErrorText()
   const [sheet, setSheet] = useState<'stop' | 'disconnect' | null>(null)
@@ -305,7 +305,7 @@ export function ConnectorActions({ onEdit }: { onEdit: () => void }) {
   return (
     <>
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" onClick={onEdit}>{t('conn.editLimit')}</Button>
+        <Button variant="secondary" onClick={onEdit}>{t(autopilot ? 'conn.editLimit' : 'conn.editLimitOnly')}</Button>
         <Button variant="secondary" onClick={() => setSheet('stop')}><PStop weight="fill" className="h-4 w-4 text-danger" />{t('conn.stopAll')}</Button>
         <Button variant="ghost" onClick={() => setSheet('disconnect')}>{t('meta.disconnect')}</Button>
       </div>

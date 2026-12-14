@@ -217,4 +217,7 @@ META_GRAPH_VERSION = os.environ.get("META_GRAPH_VERSION", "v27.0")
 META_TOKEN_KIND = os.environ.get("META_TOKEN_KIND", "user")  # "system": Login for Business gives a business system-user token
 META_FAKE = os.environ.get("META_FAKE", "") in ("1", "true", "yes")  # a pretend Meta for trying the whole flow locally
 META_FAKE_SAMPLE = os.environ.get("META_FAKE_SAMPLE", "") in ("1", "true", "yes")  # pretend Meta answers with sample results
+# "Autopilot within my limit" (the AI and team may launch without asking). Off until Meta's App Review is done: while off,
+# owners are not offered it and every launch and budget rise by the AI or the team waits for the owner.
+META_AUTOPILOT = os.environ.get("META_AUTOPILOT", "") in ("1", "true", "yes")
 META_MAX_DAILY = int(os.environ.get("META_MAX_DAILY", "1000"))  # the most one ad may spend a day, in rupees
