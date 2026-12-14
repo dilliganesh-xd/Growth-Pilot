@@ -1,9 +1,44 @@
-# InGage AI
+# Growth Pilot
+
+AI marketing for small shops, in English, Tamil and Hindi: the AI makes the ads, posters, carousels and reels and plans
+the month; ads run on the owner's own Meta ad account; customers message on WhatsApp and land in one leads list.
+This is **v2** (branch `v2-marketing`). The earlier learning version (daily lessons and coaching) is on `main` and is
+described further down, under "Learning version".
+
+## What the owner gets (v2)
+
+1. **Describe** (`/describe`, no sign-up yet): one line about the business (type or speak), category, shop, city,
+   products and WhatsApp number, then the logo and 1-6 product photos. The first ad is made straight away.
+2. **First ad** (`/first-ad`): an Instagram & Facebook ad from their own photo and logo. "Save my ad, start free" asks
+   for the mobile number; sign-up saves the business, the logo and photos and the ad, and starts 7 free days.
+3. **Meta ads** (`apps/marketing/connector.py`, `meta.py`): Connect Meta account once (Facebook Login for Business),
+   pick the ad account and Page, pass the account check (active, card or UPI, INR, WhatsApp linked), set a monthly
+   limit and agree to the wording on screen. Then Launch: a Click-to-WhatsApp ad on their own account. Meta bills the
+   owner; Growth Pilot never holds ad money. Pause, resume, stop, budget changes and hourly results from Meta.
+4. **Creatives**: posters (3 designs, brand kit), carousels (5 slides, `lib/carousel.ts`), reels from photos
+   (`lib/reel.ts`), posts and captions, the daily ready post, festival packs. Everything carries the logo and number.
+5. **Marketing calendar** (`apps/marketing/calendar_plan.py`, `/app/calendar`): the month planned from the business and
+   festivals (3, 4, 5 or 7 posts a week; reels, carousels, posters; suggested Meta ads that fit the monthly limit).
+6. **Leads** (`/app/leads`): WhatsApp chats, the free enquiry page (`/p/<slug>`) and tracked WhatsApp links
+   (`/w/<code>`), with follow-up reminders and "bought" with the order value.
+7. **Results** (`/app/results`, `apps/marketing/results.py`): each week's spend, chats, buyers and sales against the week
+   before, with up to three next steps; a Monday message with last week's numbers.
+8. **The AI and the team** run ads through the same connector: the AI ad manager's morning check pauses waste and
+   alerts; the team uses `/ops` and the MCP server (`/mcp`, Claude Desktop / Claude Code). Launches and budget rises
+   by them wait for the owner's approval unless the owner chose autopilot. Every action is in the activity log.
+
+**Pricing** (`apps/billing/allowance.py`): 7 days free (3 AI ads, 15 AI creatives), Growth ₹499 launch / ₹699
+(8 ads, 60 creatives a month), Growth Pro ₹1,299 (25 ads, 200 creatives), 20 credits ₹199 (20 creatives or 4 ads).
+After the trial the owner keeps leads, results, the page and ad controls; making new things needs a plan.
+
+---
+
+## Learning version (on `main`)
 
 An AI business growth coach for small business owners, in English, Tamil and Hindi.
 Pilot build: Boutique & Fashion owners in Tamil Nadu.
 
-**The integrated platform (current, from the INGAGE AI infographic):**
+**The integrated platform (current, from the Growth Pilot infographic):**
 
 1. **Discover**: landing page (about, how it works, the four studios, business categories, plans with 7 days free,
    testimonials, FAQs and contact) → Get started / Register (mobile + code + name).
@@ -283,8 +318,28 @@ The same image runs on Render, Railway, Fly.io or a VPS: set the variables from 
 `DATABASE_URL` and `REDIS_URL` from the platform, and run a second service with
 `celery -A config worker` for background jobs. Razorpay webhook URL: `https://<your-domain>/api/webhooks/razorpay`.
 
-Daily reminders: schedule `python manage.py send_daily_reminders` every 15 minutes (cron, or a platform scheduler), e.g.
-`*/15 * * * * docker compose exec -T web python manage.py send_daily_reminders`.
+**Timed jobs**: the `scheduler` service runs `python manage.py run_schedule`: reminders every 15 minutes
+(`send_daily_reminders`), Meta results every hour (`sync_meta_ads`) and the AI's morning ad check at 08:30
+(`ads_morning_check`). Run exactly one scheduler. On a platform without docker-compose, run it as its own worker.
+
+**Meta ads**: follow `docs/meta-setup.md` (business verification, the Meta app, App Review). Set `META_APP_ID`,
+`META_APP_SECRET`, `META_LOGIN_CONFIG_ID` and `META_TOKEN_KIND=system`. Meta's callbacks:
+`https://<your-domain>/api/meta/callback`, `/api/meta/deauthorize` and `/api/meta/data-deletion`. Never set
+`META_FAKE` on a real server (it is the pretend Meta for laptops).
+
+**AI (Gemini)**: one `GEMINI_API_KEY` does the words (`LLM_PROVIDER=gemini`), the posters and the short videos
+(`STUDIO_PROVIDER=gemini`, `apps/marketing/studio.py`). Posters and videos are made from the owner's own product photos,
+logo, brand colours and business; they run in the Celery worker. Before launch, try the key and look at the results:
+`python manage.py ai_check --photo <a product photo> --logo <logo.png>` (add `--video` once: a video costs more).
+It saves the pictures in `media/ai-check/` and prints the cost of each. Check that Tamil and Hindi words are spelled
+right; if not, set `STUDIO_IMAGE_MODEL=gemini-3-pro-image` (sharper text, about 4x the price).
+
+**The team** (ops page and MCP): sign in once with the mobile number, then
+`docker compose exec web python manage.py make_staff <mobile>`. Open `/ops` to see every connected owner and to create
+an MCP key for Claude (`/mcp`).
+
+**Uploads** (logos, product photos, ad pictures, AI backgrounds) live in the `media` volume, shared by web, worker and
+scheduler. Back it up with the database.
 
 CI (`.github/workflows/ci.yml`) runs the backend tests, a missing-migrations check, the frontend type check and
 build, and a Docker build on every push and pull request.
@@ -293,9 +348,17 @@ build, and a Docker build on every push and pull request.
 
 These need people, keys or decisions, not code:
 
+- **v2**: Meta business verification, the Meta app and App Review (`docs/meta-setup.md`), then
+  `python manage.py meta_check <mobile>` (a paused test ad, nothing spent) and a ₹100 test ad on your own Page through the app.
+- **v2**: a Gemini key, then `python manage.py ai_check --photo ...` to see real posters (English and Tamil) and their cost. Until then owners use "Launch it myself, step by step".
+- **v2**: Terms and Privacy Policy must say the Growth Pilot team can act on connected ad accounts, and give the data
+  deletion address.
+- **v2**: check on a real phone that offline support and phone notifications work (the service worker could not be
+  checked in the build machine's browser).
+
 - Native-speaker review of all Tamil and Hindi text (UI strings in `frontend/src/i18n`, content in `backend/apps/core/seed`).
 - Lawyer review of `/terms` and `/privacy` (plain-language drafts).
-- Real keys for Razorpay, MSG91 (with a DLT-approved OTP template) and Anthropic; production `SECRET_KEY`, domain, HTTPS.
+- Real keys for Razorpay, MSG91 (with a DLT-approved OTP template) and Gemini; production `SECRET_KEY`, domain, HTTPS.
 - Try it with 2-3 boutique owners on real phones (Android Chrome and iPhone Safari), including the PDF download.
 - Pick an analytics tool if you want one beyond the built-in pilot dashboard.
 - Record the topic videos (39 topics, per language) and paste their links in the admin (Topics, video URL).

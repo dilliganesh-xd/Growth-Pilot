@@ -175,6 +175,7 @@
   --shadow-primary: var(--shadow-primary);
 
   --animate-fade-up: fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-design-in: design-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-shimmer: shimmer 1.6s linear infinite;
   --animate-float: float 5s ease-in-out infinite;
   --animate-marquee: marquee 38s linear infinite;
@@ -184,6 +185,10 @@
   @keyframes fade-up {
     from { opacity: 0; transform: translateY(10px); }
     to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes design-in {
+    from { opacity: 0; transform: translateX(14%) scale(1.04); }
+    to { opacity: 1; transform: none; }
   }
   @keyframes aurora-drift {
     0% { transform: translate3d(0, 0, 0) scale(1); }

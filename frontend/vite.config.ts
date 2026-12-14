@@ -22,7 +22,7 @@ export default defineConfig(({ mode }) => {
         manifest: {
           name: 'Growth Pilot - Growth Coach',
           short_name: 'Growth Pilot',
-          description: 'Your AI business growth coach, in your language.',
+          description: 'AI marketing for small businesses: ads, posts and WhatsApp leads, in your language.',
           theme_color: '#16163F',
           background_color: '#F7F5FA',
           display: 'standalone',
@@ -64,6 +64,8 @@ export default defineConfig(({ mode }) => {
         '/admin': { target: backend, changeOrigin: false },
         '/static': { target: backend, changeOrigin: false },
         '/media': { target: backend, changeOrigin: false },
+        '/w/': { target: backend, changeOrigin: false },
+        '/mcp': { target: backend, changeOrigin: false },
       },
     },
   }

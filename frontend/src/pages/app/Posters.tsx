@@ -17,6 +17,7 @@ import { loadImage } from '@/lib/post-image'
 import { useBrandAssets } from '@/lib/brand'
 import { useProductPhoto } from '@/lib/product-photo'
 import { queryClient, useBusiness } from '@/lib/queries'
+import { imageToBlob, startPosters, urlToBlob, useStudio, waitForJobs } from '@/lib/studio'
 import type { PosterWords, Quota } from '@/lib/types'
 import { cn, copyText } from '@/lib/utils'
 
@@ -26,7 +27,11 @@ const OFFERS = ['off10', 'delivery', 'few'] as const
 export { useProductChoices }
 
 /** One poster: its preview, a headline the owner can retype (redraws at once), and its caption. */
-function PosterCard({ index, words, blob, template, onHeadline }: { index: number; words: PosterWords; blob: Blob | undefined; template: PosterTemplate; onHeadline: (v: string) => void }) {
+function PosterCard({ index, words, blob, template, onHeadline, onRedo, redoing }: {
+  index: number; words: PosterWords; blob: Blob | undefined; template: PosterTemplate; onHeadline: (v: string) => void
+  /** AI posters: the words are part of the picture, so a new headline needs the poster made again. */
+  onRedo?: () => void; redoing?: boolean
+}) {
   const { t } = useT()
   const [url, setUrl] = useState('')
   const [copied, setCopied] = useState(false)
@@ -43,10 +48,15 @@ function PosterCard({ index, words, blob, template, onHeadline }: { index: numbe
         {url ? <img src={url} alt={t('posters.previewAlt', { n: index + 1 })} className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center"><Loader2 className="h-6 w-6 animate-spin text-muted" /></div>}
       </div>
       <div className="space-y-3 p-4">
-        <p className="text-xs font-bold uppercase tracking-wide text-primary">{index + 1}. {t(`posters.templates.${template}`)}</p>
+        <p className="text-xs font-bold uppercase tracking-wide text-primary">{index + 1}. {onRedo ? t('aiStudio.byAi') : t(`posters.templates.${template}`)}</p>
         <Field label={t('posters.headline')} htmlFor={`poster-h-${index}`}>
           <Input id={`poster-h-${index}`} value={words.headline} maxLength={40} onChange={(e) => onHeadline(e.target.value)} />
         </Field>
+        {onRedo && (
+          <Button size="sm" variant="ghost" onClick={onRedo} disabled={redoing}>
+            {redoing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} {t('aiStudio.redo')}
+          </Button>
+        )}
         <div className="rounded-2xl bg-surface-2 p-3">
           <p className="text-xs font-bold uppercase tracking-wide text-muted">{t('post.caption')}</p>
           <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-fg">{words.caption}</p>
@@ -76,7 +86,7 @@ export default function Posters() {
   const [offerKey, setOfferKey] = useState<(typeof OFFERS)[number] | 'own' | ''>('off10')
   const [ownOffer, setOwnOffer] = useState('')
   // The logo and contact come from the brand kit; the colours come with each template.
-  const { logo, contact } = useBrandAssets()
+  const { logo, contact, art } = useBrandAssets()
   const [picked, setPhoto] = useState<HTMLImageElement | null>(null)
   // The brand-kit product photo is used until the owner picks another one here.
   const { img: kitPhoto } = useProductPhoto()
@@ -90,6 +100,10 @@ export default function Posters() {
   const [words, setWords] = useState<PosterWords[] | null>(null)
   const [blobs, setBlobs] = useState<Blob[]>([])
   const [saved, setSaved] = useState(false)
+  // AI Studio: the posters are designed on the server from the owner's photo, logo and business.
+  const { data: studio } = useStudio()
+  const ai = !!studio?.ai
+  const [aiBusy, setAiBusy] = useState<number[]>([])
 
   useEffect(() => {
     if (!product && products[0]) setProduct(products[0])
@@ -105,26 +119,54 @@ export default function Posters() {
       setWords(r.posters)
       setSaved(false)
       queryClient.invalidateQueries({ queryKey: ['quota'] })
+      if (ai) aiPosters(r.posters)
     },
     onError: (e) => toast.error(errText(e)),
   })
 
   // Each of the 3 posters is one boutique template: Royal Silk, Blush Edit, Festive Bloom.
   const spec = (i: number, headline: string, cta: string): PosterSpec => ({
-    template: chosen[i] ?? POSTER_TEMPLATES[i], layout: LAYOUTS[i], theme: 'navy', headline, cta, offer, shop, photo, logo, contact,
+    template: chosen[i] ?? POSTER_TEMPLATES[i], layout: LAYOUTS[i], theme: 'navy', headline, cta, offer, shop, photo, logo, contact, art,
     product: product.trim() || products[0] || '',
   })
 
-  // Redraw when the words or photo change.
+  /** Asks the AI for the posters (all, or only one again); any it cannot make is drawn here instead. */
+  async function aiPosters(ws: PosterWords[], only?: number) {
+    const idx = only === undefined ? ws.map((_, i) => i) : [only]
+    setAiBusy(idx)
+    if (only === undefined) setBlobs([])
+    try {
+      const photoBlob = photo ? await imageToBlob(photo).catch(() => null) : null
+      const jobs = await Promise.all(idx.map((i) => startPosters({
+        count: 1, look: i, headline: ws[i].headline, cta: ws[i].cta, offer, product: product.trim(), language: writeLang, no_photo: !photoBlob,
+      }, photoBlob).then((r) => r[0])))
+      const done = await waitForJobs(jobs)
+      const got = await Promise.all(done.map((j) => (j.status === 'done' ? urlToBlob(j.url).catch(() => null) : Promise.resolve(null))))
+      if (got.some((b) => !b)) toast.error(t('aiStudio.someFailed'))
+      const filled = await Promise.all(got.map((b, k) => b ?? renderPoster(spec(idx[k], ws[idx[k]].headline, ws[idx[k]].cta))))
+      setBlobs((prev) => {
+        const next = only === undefined ? [] : [...prev]
+        idx.forEach((i, k) => { next[i] = filled[k] })
+        return next
+      })
+    } catch (e) {
+      toast.error(errText(e))
+    } finally {
+      setAiBusy([])
+      queryClient.invalidateQueries({ queryKey: ['quota'] })
+    }
+  }
+
+  // Redraw when the words or photo change (drawn posters only: AI posters are made again on request).
   useEffect(() => {
-    if (!words) return
+    if (!words || ai) return
     let alive = true
     Promise.all(words.map((w, i) => renderPoster(spec(i, w.headline, w.cta)))).then((b) => alive && setBlobs(b)).catch(() => undefined)
     return () => {
       alive = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [words, photo, shop, logo, contact, offer, chosen])
+  }, [words, photo, shop, logo, contact, offer, chosen, art])
 
   // Before the words are written: small previews of the 3 designs with this product, offer and photo.
   useEffect(() => {
@@ -147,7 +189,7 @@ export default function Posters() {
       urls.forEach((u) => URL.revokeObjectURL(u))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [words, product, offer, photo, shop, logo, contact, products])
+  }, [words, product, offer, photo, shop, logo, contact, products, art])
 
   async function pickPhoto(file?: File) {
     if (!file) return
@@ -208,6 +250,9 @@ export default function Posters() {
             <p className="mt-2 text-xs text-muted">{t('posters.offerNote')}</p>
           </div>
 
+          {ai ? (
+            <p className="flex items-start gap-2 rounded-2xl bg-primary-soft p-3 text-sm text-fg"><Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{t('aiStudio.posterNote')}</p>
+          ) : (
           <div>
             <p className="mb-2 text-sm font-semibold text-fg">{t('posters.designs')}</p>
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
@@ -227,6 +272,7 @@ export default function Posters() {
             </div>
             <p className="mt-2 text-xs text-muted">{t('posters.designsNote')}</p>
           </div>
+          )}
 
           <div>
             <p className="mb-2 text-sm font-semibold text-fg">{t('posters.photo')}</p>
@@ -253,10 +299,12 @@ export default function Posters() {
 
       {words && (
         <>
+          {ai && aiBusy.length > 1 && <p className="flex items-center gap-2 text-sm font-semibold text-fg"><Loader2 className="h-4 w-4 animate-spin text-primary" />{t('aiStudio.making')}</p>}
           <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0">
             {words.map((w, i) => (
-              <PosterCard key={i} index={i} words={w} blob={blobs[i]} template={chosen[i] ?? POSTER_TEMPLATES[i]}
-                onHeadline={(v) => setWords((ws) => ws!.map((x, j) => (j === i ? { ...x, headline: v } : x)))} />
+              <PosterCard key={i} index={i} words={w} blob={aiBusy.includes(i) ? undefined : blobs[i]} template={chosen[i] ?? POSTER_TEMPLATES[i]}
+                onHeadline={(v) => setWords((ws) => ws!.map((x, j) => (j === i ? { ...x, headline: v } : x)))}
+                onRedo={ai ? () => aiPosters(words, i) : undefined} redoing={aiBusy.includes(i)} />
             ))}
           </div>
 
@@ -274,7 +322,7 @@ export default function Posters() {
               {saved ? <><Check className="h-5 w-5" /> {t('posters.savedShort')}</> : t(back ? 'posters.saveTask' : 'posters.save')}
             </Button>
             <div className="flex flex-wrap gap-2">
-              <Button variant="ghost" size="sm" onClick={() => create.mutate()} disabled={create.isPending}><RefreshCw className="h-4 w-4" /> {t('posters.again')}</Button>
+              <Button variant="ghost" size="sm" onClick={() => create.mutate()} disabled={create.isPending || aiBusy.length > 0}><RefreshCw className="h-4 w-4" /> {t('posters.again')}</Button>
               <Button variant="ghost" size="sm" onClick={() => setWords(null)}>{t('posters.change')}</Button>
               {back && saved && <Button variant="ghost" size="sm" onClick={() => navigate(back)}>{t(backLabel(params))}</Button>}
             </div>

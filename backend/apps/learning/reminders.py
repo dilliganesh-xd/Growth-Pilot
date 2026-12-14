@@ -2,11 +2,15 @@
 
     morning   at the owner's chosen time: "today's post is ready" (apps/learning/ready.py), every day
     evening   at 8 pm, when nothing from today's ready post was shared yet (keeps the run of days alive)
-    monday    "your plan for this week is ready" (Grow mode)
+    monday    "your plan for this week is ready" (Grow mode); otherwise last week's results (apps/marketing/results.py)
     sunday    at 6 pm, "add this week's enquiries and orders" when they are not in yet
     festival  7 days before a festival, "your festival posters are ready"
     checkin   about once a month, "3-minute check-in: see your new Growth Score"
     post      at the owner's time on a day they scheduled a post in the content calendar: "today you planned to post ..."
+    trial     the day before the free trial ends: what they made, and that their leads and page stay
+
+Owners whose trial or plan has ended keep only the messages about their own data (Monday results); the
+morning / evening ready post, festival and post messages need a plan, because making them does.
 
 `send_due(now)` is run by `manage.py send_daily_reminders` every 15 minutes (cron or a scheduler).
 Delivery: phone notifications (Web Push, apps/learning/push.py) to every device the owner turned them on,
@@ -17,12 +21,12 @@ import logging
 
 from django.utils import timezone
 
-from apps.billing.access import is_member
+from apps.billing.access import has_plan, is_member, trial_entitlement, trial_state
 from apps.core.models import track
 
 from .models import DailyReminder
 
-log = logging.getLogger("ingage.reminders")
+log = logging.getLogger("growthpilot.reminders")
 
 EVENING = datetime.time(20, 0)
 
@@ -34,6 +38,21 @@ TEXT = {
         "en": "{name}, your plan for this week is ready: {n} short tasks. Open Growth Pilot to see today's one.",
         "ta": "{name}, இந்த வாரத் திட்டம் தயார்: {n} சிறிய tasks. இன்றையதைப் பார்க்க Growth Pilot திறங்கள்.",
         "hi": "{name}, इस हफ्ते का plan तैयार है: {n} छोटे tasks. आज का देखने के लिए Growth Pilot खोलें.",
+    },
+    "results": {
+        "en": "{name}, last week: {summary}. See what to do this week.",
+        "ta": "{name}, கடந்த வாரம்: {summary}. இந்த வாரம் என்ன செய்வது என்று பாருங்கள்.",
+        "hi": "{name}, पिछला हफ्ता: {summary}. देखें इस हफ्ते क्या करना है.",
+    },
+    "trial": {
+        "en": "{name}, your free trial ends tomorrow. {made}Your leads, results and page stay. Choose a plan to keep making ads and posts.",
+        "ta": "{name}, உங்கள் இலவச trial நாளை முடிகிறது. {made}உங்கள் leads, முடிவுகள், page அப்படியே இருக்கும். ads, posts தொடர்ந்து உருவாக்க ஒரு plan தேர்ந்தெடுங்கள்.",
+        "hi": "{name}, आपका free trial कल खत्म हो रहा है. {made}आपके leads, नतीजे और page बने रहेंगे. Ads और posts बनाते रहने के लिए plan चुनें.",
+    },
+    "trial_made": {
+        "en": "You made {ads} ads and {creatives} creatives. ",
+        "ta": "நீங்கள் {ads} ads, {creatives} creatives உருவாக்கினீர்கள். ",
+        "hi": "आपने {ads} ads और {creatives} creatives बनाए. ",
     },
     "sunday": {
         "en": "{name}, how many people asked this week, and how many bought? Add your numbers in 30 seconds.",
@@ -73,7 +92,7 @@ TEXT = {
 }
 
 
-LINK = {"sunday": "/app/marketing#numbers", "checkin": "/app/checkin", "festival": "/app/studio", "post": "/app/content"}
+LINK = {"ads": "/app/meta", "trial": "/plans", "results": "/app/results?week=last", "sunday": "/app/marketing#numbers", "checkin": "/app/checkin", "festival": "/app/studio", "post": "/app/content"}
 
 
 def _post_title(item):
@@ -125,6 +144,8 @@ def send_due(now=None, dry_run=False):
         if not user.is_active or not getattr(user, "business", None) or not is_member(user):
             continue
         sent += _weekly(r, user, now, dry_run)
+        if not has_plan(user):
+            continue  # trial or plan ended: no "today's post is ready" (making it needs a plan)
         for kind, at, field in (("morning", r.time, "last_sent"), ("evening", EVENING, "last_evening")):
             if kind == "evening" and not r.evening:
                 continue
@@ -156,14 +177,30 @@ def _weekly(r, user, now, dry_run):
             r.save(update_fields=[field])
         out.append((user.phone, kind, text))
 
-    if today.weekday() == 0 and clock >= r.time and r.last_monday != today and weekly_plan.in_grow_mode(user):
-        plan = weekly_plan.current(user, today)
-        due("monday", TEXT["monday"][lang].format(name=name, n=len(plan.items)), "last_monday", today)
+    trial = trial_state(user)
+    ends = timezone.localtime(trial["ends_at"]).date() if trial["active"] else None
+    if ends == today + datetime.timedelta(days=1) and clock >= r.time and r.last_trial != today:
+        from apps.billing.models import CreativeUse
+        uses = CreativeUse.objects.filter(user=user, created_at__gte=trial_entitlement(user).starts_at)
+        ads, creatives = uses.filter(kind="ad").count(), uses.filter(kind="creative").count()
+        made = TEXT["trial_made"][lang].format(ads=ads, creatives=creatives) if ads or creatives else ""
+        due("trial", TEXT["trial"][lang].format(name=name, made=made).strip(", "), "last_trial", today)
+    if today.weekday() == 0 and clock >= r.time and r.last_monday != today:
+        if weekly_plan.in_grow_mode(user):
+            plan = weekly_plan.current(user, today)
+            due("monday", TEXT["monday"][lang].format(name=name, n=len(plan.items)), "last_monday", today)
+        else:
+            from apps.marketing.results import short_text
+            summary = short_text(user, today - datetime.timedelta(days=7), lang)
+            if summary:
+                due("results", TEXT["results"][lang].format(name=name, summary=summary).strip(", "), "last_monday", today)
     if today.weekday() == 6 and clock >= SUNDAY and r.last_sunday != today:
         week = weekly_plan.monday(today)
         has = WeekResult.objects.filter(user=user, week_start=week, enquiries__isnull=False).exists()
         if not has:
             due("sunday", TEXT["sunday"][lang].format(name=name), "last_sunday", today)
+    if not has_plan(user):
+        return out  # the rest is about making things, which needs a plan
     fest = Festival.objects.filter(date=today + datetime.timedelta(days=FESTIVAL_AHEAD)).first()
     if fest and clock >= r.time and r.last_festival != fest.pk:
         title = (getattr(fest, f"name_{lang}", None) or fest.name)

@@ -63,7 +63,7 @@ const emailOk = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim())
 function StylePicker({ form, value, onChange }: { form: KitForm; value: string; onChange: (s: PosterStyle) => void }) {
   const { t } = useT()
   const { data: biz } = useBusiness()
-  const { logo } = useBrandAssets()
+  const { logo, art } = useBrandAssets()
   const { img: photo } = useProductPhoto()
   const products = useProductChoices()
   const [urls, setUrls] = useState<Record<string, string>>({})
@@ -76,7 +76,7 @@ function StylePicker({ form, value, onChange }: { form: KitForm; value: string; 
       Promise.all(POSTER_STYLES.map((style) => renderPoster({
         layout: 'new', theme: 'navy', style, colors: { primary: form.primary || '#5B3FD6', secondary: form.secondary || '#F5B83D' },
         contact: { phone: form.phone.replace(/\D/g, '').slice(-10), instagram: form.instagram.replace(/^@/, '') }, logo,
-        headline: t('kit.sampleHeadline'), cta: form.tagline || t('me.brand.ctaSample'), product: products[0] ?? shop, offer: '', shop, photo,
+        headline: t('kit.sampleHeadline'), cta: form.tagline || t('me.brand.ctaSample'), product: products[0] ?? shop, offer: '', shop, photo, art,
       }))).then((blobs) => {
         if (!alive) return
         setDrawing(false)
@@ -90,7 +90,7 @@ function StylePicker({ form, value, onChange }: { form: KitForm; value: string; 
       alive = false
       clearTimeout(timer)
     }
-  }, [form.primary, form.secondary, form.tagline, form.phone, form.instagram, logo, shop, products, t, photo])
+  }, [form.primary, form.secondary, form.tagline, form.phone, form.instagram, logo, shop, products, t, photo, art])
   return (
     <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label={t('kit.style')}>
       {POSTER_STYLES.map((s) => (

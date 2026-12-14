@@ -43,4 +43,4 @@ jobs:
     needs: [backend, frontend]
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t ingage-ai .
+      - run: docker build -t growthpilot .

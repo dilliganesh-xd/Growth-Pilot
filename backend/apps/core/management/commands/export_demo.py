@@ -13,6 +13,7 @@ from django.core.management.base import BaseCommand
 from apps.billing.models import Plan
 from apps.billing.views import plan_row
 from apps.coach import mock
+from apps.billing.allowance import ALLOWANCE
 from apps.coach.limits import DAILY_LIMITS
 from apps.core.i18n import tr, tr_lines
 from apps.core.models import SiteConfig, Story
@@ -135,7 +136,7 @@ class Command(BaseCommand):
                                              "caption": tr(x, "caption")} for x in t.tasks.all()]}
                                  for t in Topic.objects.filter(published=True).select_related("module").prefetch_related("tasks")]},
             "mission_fill": {"fallback": missions.FALLBACK, "fields": missions.FIELDS, "first_only": sorted(missions.FIRST_ONLY)},
-            "images": {"allowance": images.ALLOWANCE, "styles": {k: v[1] for k, v in images.STYLES.items()}, "variants": images.VARIANTS},
+            "images": {"allowance": {t: v[1] for t, v in ALLOWANCE.items()}, "styles": {k: v[1] for k, v in images.STYLES.items()}, "variants": images.VARIANTS},
             "campaign": {"layouts": campaign.LAYOUTS, "review_week": campaign.REVIEW_WEEK, "size": campaign.SIZE,
                          "intermediate_from": INTERMEDIATE_FROM},
             "festivals": [{"id": f.pk, "date": f.date.isoformat(), "name": tr(f, "name"), "offer_topic": tr(f, "offer_topic")}

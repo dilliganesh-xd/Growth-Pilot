@@ -16,6 +16,8 @@ DAILY_LIMITS = {
     "daily": {"free": 0, "trial": 20, "sprint": 25, "growth": 50, "pro": 100},
     # Ready every morning: one pack a day plus a few "write again" (apps/learning/ready.py keeps the count).
     "ready": {"free": 0, "trial": 5, "sprint": 5, "growth": 5, "pro": 10},
+    # AI ads (apps/marketing): the first one is free before a plan.
+    "ad": {"free": 1, "trial": 5, "sprint": 10, "growth": 20, "pro": 50},
 }
 
 
@@ -32,6 +34,14 @@ PRICES = {
     "claude-haiku-5-5": (0.10, 0.50),
     "claude-sonnet-5-5": (2.00, 10.00),
     "claude-opus-5-5": (4.00, 20.00),
+    # Gemini, Standard paid tier (Google's pricing page, Dec 2026). 3.6 Flash doubles from 1 Jan 2027.
+    "gemini-3.5-flash-lite": (0.30, 2.50),
+    "gemini-3.6-flash": (0.75, 3.75),
+    "gemini-3.8-flash": (0.75, 3.75),
+    "gemini-4-hydrogen": (1.50, 7.50),
+    "gemini-nano-banana-3": (1.50, 30.00),
+    "gemini-3-pro-image": (2.00, 120.00),
+    "gemini-omni-1.2-flash": (1.50, 12.00),
     "mock": (0, 0),
 }
 

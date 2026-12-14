@@ -73,6 +73,8 @@ class Business(models.Model):
 
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="business")
     segment = models.ForeignKey(Segment, null=True, blank=True, on_delete=models.SET_NULL)
+    business_type = models.CharField(max_length=80, blank=True,
+                                     help_text="The owner's own words for the business type, when they picked Other")
     city = models.CharField(max_length=80, blank=True)
     products = models.CharField(max_length=200, blank=True)
     customers = models.CharField(max_length=200, blank=True)
@@ -109,6 +111,13 @@ class Business(models.Model):
     interview_completed_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    @property
+    def kind(self):
+        """What the business is, for the AI: the owner's own words for Other, else the business type."""
+        if self.business_type and (self.segment is None or self.segment.slug == "other"):
+            return self.business_type
+        return self.segment.name if self.segment else ""
 
     class Meta:
         verbose_name_plural = "Businesses"

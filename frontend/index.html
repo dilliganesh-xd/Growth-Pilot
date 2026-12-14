@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#F7F5FA" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="description" content="Growth Pilot is a growth coach for small business owners. Get your free Growth Report in 5 minutes and a plan in your language." />
+    <meta name="description" content="AI marketing for your shop. Tell us about your business: Growth Pilot builds your ads, posters and posts with AI, and every WhatsApp enquiry lands in one list. In Tamil, Hindi and English." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -16,18 +16,31 @@
       crossorigin="anonymous"
     />
     <script>
+      // Settings saved under the old names move to "gp." once (theme, language, photo...).
+      (function () {
+        try {
+          for (var i = localStorage.length - 1; i >= 0; i--) {
+            var k = localStorage.key(i)
+            if (k && k.indexOf('ingage.') === 0) {
+              var nk = 'gp.' + k.slice(7)
+              if (localStorage.getItem(nk) === null) localStorage.setItem(nk, localStorage.getItem(k))
+              localStorage.removeItem(k)
+            }
+          }
+        } catch (e) {}
+      })();
       // Apply the saved theme before first paint so there is no flash.
       (function () {
         try {
-          var t = JSON.parse(localStorage.getItem('ingage.theme') || '"light"')
+          var t = JSON.parse(localStorage.getItem('gp.theme') || '"light"')
           // Light unless the owner picked dark; an old "system" choice no longer follows the phone.
           var dark = t === 'dark'
           document.documentElement.classList.toggle('dark', dark)
           document.querySelector('meta[name=theme-color]').setAttribute('content', dark ? '#0B0B22' : '#F7F5FA')
         } catch (e) {}
-      })()
+      })();
     </script>
-    <title>Growth Pilot - Your business growth coach</title>
+    <title>Growth Pilot - AI marketing for small businesses</title>
   </head>
   <body>
     <div id="root"></div>

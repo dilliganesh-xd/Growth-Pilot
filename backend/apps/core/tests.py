@@ -403,24 +403,25 @@ class JourneyTest(TestCase):
         self.assertEqual(self.post("/api/ai/backgrounds", {"style": "festive_lights"}).status_code, 402)
         self.buy("growth_launch")
         self.assertEqual(self.client.get("/api/packs/pack_festival").json()["state"], "included")
+        # AI backgrounds come out of the plan's 60 AI creatives a month (apps/billing/allowance.py).
         q = self.client.get("/api/ai/backgrounds").json()["quota"]
-        self.assertEqual((q["allowance"], q["left"]), (20, 20))
+        self.assertEqual((q["allowance"], q["left"]), (60, 60))
         job = self.post("/api/ai/backgrounds", {"style": "festive_lights"}).json()
         self.assertEqual(job["status"], "done")
         self.assertTrue(job["url"].endswith(".svg"))
-        self.assertEqual(job["quota"]["left"], 19)
+        self.assertEqual(job["quota"]["left"], 59)
         self.assertEqual(self.post("/api/ai/backgrounds", {"style": "nope"}).json()["error"]["code"], "bad_style")
         # The 5th request for a style reuses variant 1 at no cost, but still counts.
         for _ in range(4):
             job = self.post("/api/ai/backgrounds", {"style": "festive_lights"}).json()
         from apps.coach.models import ImageJob
         self.assertTrue(ImageJob.objects.get(pk=job["id"]).cached)
-        for _ in range(11):
-            self.post("/api/ai/backgrounds", {"style": "soft_studio"})
+        from apps.billing.models import CreativeUse
+        user = User.objects.get(phone="9000000011")
+        CreativeUse.objects.bulk_create([CreativeUse(user=user, kind="creative", feature="posts") for _ in range(43)])
         q = self.client.get("/api/home").json()["images"]
-        self.assertEqual((q["used"], q["left"], q["warn"]), (16, 4, True))
-        for _ in range(4):
-            self.post("/api/ai/backgrounds", {"style": "soft_studio"})
+        self.assertEqual((q["used"], q["left"], q["warn"]), (48, 12, True))
+        CreativeUse.objects.bulk_create([CreativeUse(user=user, kind="creative", feature="posts") for _ in range(12)])
         self.assertEqual(self.post("/api/ai/backgrounds", {"style": "soft_studio"}).json()["error"]["code"], "images_used")
         self.buy("images_20")
         job = self.post("/api/ai/backgrounds", {"style": "soft_studio"}).json()
@@ -582,7 +583,7 @@ class JourneyTest(TestCase):
         m = self.client.get("/api/missions/8").json()
         self.assertTrue(all(s["done"] for s in m["steps"] if s["tool"] in ("campaign", "numbers")))
         from apps.billing.models import Plan
-        self.assertIn("AI Creative Studio", Plan.objects.get(code="growth_monthly").features_en)
+        self.assertIn("AI ads for Facebook & Instagram", Plan.objects.get(code="growth_monthly").features_en)  # v2 plan wording
 
     def _mission_id(self, number):
         from apps.learning.models import Mission
@@ -594,7 +595,7 @@ class JourneyTest(TestCase):
         Story.objects.create(name="No consent", business="Boutique", quote_en="Hidden", consent=False, published=True)
         Story.objects.create(name="Meena", business="Meena Boutique", city="Madurai", quote_en="Real words",
                              result_label_en="WhatsApp orders a week", result_before="6", result_after="15", consent=True, published=True)
-        Story.objects.create(kind="founder", name="Founder", business="Founder, InGage AI", quote_en="Why we built this",
+        Story.objects.create(kind="founder", name="Founder", business="Founder, Growth Pilot", quote_en="Why we built this",
                              consent=True, published=True)
         r = self.client.get("/api/stories").json()
         self.assertEqual([s["name"] for s in r["stories"]], ["Meena"])
@@ -1029,7 +1030,7 @@ class JourneyTest(TestCase):
             r = self.client.get("/api/ready").json()
             self.assertEqual((r["theme"], r["layout"], r["again_left"], r["shared"], r["streak"]), ("new", "new", 3, [], 0))
             self.assertIn(r["product"], ["Kurtis", "Silk sarees", "Dupattas"])
-            self.assertIn(r["product"], r["caption"])
+            self.assertIn(r["product"].lower(), r["caption"].lower())
             self.assertTrue(r["status"] and r["message"] and r["tip"] and r["headline"])
             self.assertEqual(self.client.get("/api/ready").json()["caption"], r["caption"])  # one pack a day
             self.assertEqual(ReadyPack.objects.filter(user=user).count(), 1)

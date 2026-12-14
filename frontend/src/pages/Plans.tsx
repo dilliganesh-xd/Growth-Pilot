@@ -8,13 +8,41 @@ import { Card, IconTile } from '@/components/ui/primitives'
 import { useT } from '@/i18n'
 import { useCheckout } from '@/lib/checkout'
 import { FirstWeekRecap } from '@/components/journey'
-import { track, usePlans, type PlansData, type TierFacts, useMe } from '@/lib/queries'
+import { track, usePlans, type PlansData, type TierFacts, useMe, useUsage } from '@/lib/queries'
 import type { Plan, Tier } from '@/lib/types'
 import { cn, inr } from '@/lib/utils'
 import {
   ArrowCounterClockwise as PArrowCounterClockwise, CheckCircle as PCheckCircle, DeviceMobile as PDeviceMobile, ShieldCheck as PShieldCheck,
-  Sparkle as PSparkle,
+  Coins as PCoins, Megaphone as PMegaphone, Sparkle as PSparkle,
 } from '@phosphor-icons/react'
+import { AllowanceBar, refreshUsage } from '@/components/allowance'
+
+/** On a paid plan: this month's ads and creatives, and 20 more credits for busy weeks. */
+function MoreThisMonth() {
+  const { t } = useT()
+  const { data: u } = useUsage()
+  const credits = useCheckout(() => {
+    toast.success(t('v2.allow.creditsAdded'))
+    refreshUsage()
+  })
+  if (!u?.has_plan) return null
+  const paid = u.tier !== 'trial'
+  return (
+    <section id="more" className="mx-auto mt-12 max-w-2xl scroll-mt-24">
+      <h2 className="text-center text-2xl font-extrabold">{t('v2.pricing.moreTitle')}</h2>
+      <AllowanceBar className="mt-5" more={false} />
+      <Card className="mt-3 flex flex-wrap items-center gap-4 p-5">
+        <IconTile icon={PCoins} tone="sun" size="md" />
+        <div className="min-w-0 flex-1">
+          <p className="font-bold text-fg">{t('v2.allow.creditsName')} · {inr(199)}</p>
+          <p className="text-sm text-muted">{paid ? t('v2.pricing.creditsBody') : t('v2.pricing.creditsTrial')}</p>
+        </div>
+        {paid && <Button loading={credits.busy} onClick={() => credits.buy('images_20', t('v2.allow.creditsName'), t('v2.allow.creditsNote'))}>{t('v2.allow.buyCredits')}</Button>}
+      </Card>
+      {credits.sheet}
+    </section>
+  )
+}
 
 /** The challenge stands alone; each tier's monthly and yearly plans share one card with a switch. */
 function groupPlans(plans: Plan[]) {
@@ -119,17 +147,16 @@ function CompareTable({ data, groups, selected, onSelect }: { data: PlansData; g
   })
   const yes = <Check className="mx-auto h-5 w-5 text-success" strokeWidth={3} aria-label={t('plans.yes')} />
   const no = <Minus className="mx-auto h-5 w-5 text-subtle" aria-label={t('plans.no')} />
+  // v2: what each plan makes each month (apps/billing/allowance.py), then what every plan has.
   const rows: { label: string; cell: (c: Col) => ReactNode }[] = [
-    { label: t('plans.rows.report'), cell: () => yes },
-    { label: t('plans.rows.challenge'), cell: (c) => (c.facts.challenge ? yes : no) },
-    { label: t('plans.rows.weeklyTasks'), cell: (c) => (c.facts.weekly_tasks ? c.facts.weekly_tasks : no) },
-    { label: t('plans.rows.everyWeek'), cell: (c) => (c.once ? no : yes) },
-    { label: t('plans.rows.lessons'), cell: (c) => t('plans.nOfTotal', { n: c.facts.lessons, total: c.facts.lessons_total }) },
-    { label: t('plans.rows.helpers'), cell: (c) => c.facts.helpers_per_day },
-    { label: t('plans.rows.images'), cell: (c) => c.facts.images_per_month || no },
+    { label: t('v2.pricing.rows.ads'), cell: (c) => c.facts.ads_per_month || no },
+    { label: t('v2.pricing.rows.creatives'), cell: (c) => c.facts.creatives_per_month || no },
+    { label: t('v2.pricing.rows.launch'), cell: () => yes },
+    { label: t('v2.pricing.rows.ready'), cell: () => yes },
+    { label: t('v2.pricing.rows.leads'), cell: () => yes },
+    { label: t('v2.pricing.rows.results'), cell: () => yes },
     { label: t('plans.rows.packs'), cell: (c) => c.facts.packs_included || no },
-    { label: t('plans.rows.coach'), cell: (c) => c.facts.coach_per_day },
-    { label: t('plans.rows.length'), cell: (c) => (c.once ? t('plans.days', { n: c.days }) : t('plans.untilCancel')) },
+    { label: t('v2.pricing.rows.coach'), cell: (c) => c.facts.coach_per_day },
   ]
   if (cols.length < 2) return null
   return (
@@ -223,19 +250,19 @@ export default function Plans() {
             {cur ? t('plans.switchTitle')
               : data.growth?.percent ? t('plans.title', { name: data.name, pct: data.growth.percent })
                 : data.growth ? t('plans.titleRupees', { name: data.name, v: inr(data.growth.year) })
-                  : t('plans.titleNoScore')}
+                  : t('v2.pricing.title')}
           </h1>
           {!cur && data.growth && (
             <p className="mx-auto mt-2 max-w-xl text-[13px] text-subtle">{t('plans.growthNote', { v: inr(data.growth.year) })}</p>
           )}
           {!cur && <FirstWeekRecap />}
           <p className="mx-auto mt-3 max-w-xl text-muted">
-            {cur ? t('plans.switchSub', { plan: pick(cur.name), date: cur.renews_at ? fmt(cur.renews_at) : '' }) : t('plans.sub')}
+            {cur ? t('plans.switchSub', { plan: pick(cur.name), date: cur.renews_at ? fmt(cur.renews_at) : '' }) : t('v2.pricing.sub')}
           </p>
           {!cur && me?.trial.used && (
             <p className={cn('mx-auto mt-4 flex max-w-xl items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold',
               me.trial.active ? 'bg-primary-soft text-primary' : 'bg-warning-soft text-warning')}>
-              {me.trial.active ? t('plans.trialLeft', { n: me.trial.days_left }) : t('plans.trialOver')}
+              {me.trial.active ? t('plans.trialLeft', { n: me.trial.days_left }) : t('v2.pricing.trialOver')}
             </p>
           )}
           {launch && !cur && (
@@ -249,7 +276,13 @@ export default function Plans() {
           {groups.map((g) => <PlanCard key={g[0].code} plans={g} selected={selected} onSelect={choose} />)}
         </div>
 
+        <p className="mx-auto mt-5 flex max-w-2xl items-start gap-2.5 rounded-2xl border border-line bg-surface px-4 py-3 text-sm text-muted">
+          <PMegaphone weight="fill" className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{t('v2.pricing.adSpend')}
+        </p>
+
         <CompareTable data={data} groups={groups} selected={selected} onSelect={choose} />
+
+        <MoreThisMonth />
 
         <div className="mt-10 grid gap-3 sm:grid-cols-3">
           {[
@@ -266,7 +299,7 @@ export default function Plans() {
             </Card>
           ))}
         </div>
-        <p className="mx-auto mt-6 max-w-xl text-center text-sm text-muted">{t('plans.anchor')}</p>
+        <p className="mx-auto mt-6 max-w-xl text-center text-sm text-muted">{t('v2.pricing.anchor')}</p>
       </div>
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line/70 bg-surface/95 pb-safe backdrop-blur">
@@ -276,8 +309,8 @@ export default function Plans() {
             {plan && <span className="min-w-0 truncate">{t(cur ? 'plans.switchTo' : 'plans.choose', { plan: pick(plan.name) })} · {priceText}</span>}
             <ArrowRight className="h-5 w-5 shrink-0" />
           </Button>
-          <button onClick={() => { track('paywall_dismissed'); nav(cur ? '/app/me' : '/results') }} className="h-9 text-sm font-semibold text-muted hover:text-primary">
-            {cur ? t('plans.keepPlan') : t('plans.backToReport')}
+          <button onClick={() => { track('paywall_dismissed'); nav(cur ? '/app/me' : me?.member || me?.has_plan ? '/app' : '/') }} className="h-9 text-sm font-semibold text-muted hover:text-primary">
+            {cur ? t('plans.keepPlan') : t('v2.pricing.notNow')}
           </button>
         </div>
       </div>

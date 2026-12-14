@@ -15,7 +15,7 @@ from .prompts import (COACH_SYSTEM, FOLLOWUP_SYSTEM, GENERATE_SCHEMA, GENERATE_S
                       DAILY_MESSAGE_TASK, DAILY_TASK, LANG_NAMES, MEMORY_SYSTEM, PACK_TASK, POSTERS_SCHEMA, POSTERS_TASK,
                       READY_SCHEMA, READY_TASK)
 
-log = logging.getLogger("ingage")
+log = logging.getLogger("growthpilot")
 HISTORY_TURNS = 12
 
 
@@ -31,7 +31,36 @@ def _client():
 
 
 def use_mock():
-    return settings.LLM_PROVIDER != "anthropic"
+    return settings.LLM_PROVIDER not in ("anthropic", "gemini")
+
+
+def _ask(user, feature, system, text, *, image=None, schema=None, max_tokens=2000, large=False):
+    """One call to the chosen provider (LLM_PROVIDER=anthropic or gemini). image: (base64, media type) or None.
+    Logs the usage and returns (text, refused)."""
+    if settings.LLM_PROVIDER == "gemini":
+        from . import gemini
+        model = settings.GEMINI_LARGE_MODEL if large else settings.GEMINI_TEXT_MODEL
+        parts = []
+        if image:
+            import base64
+            parts.append(gemini.image_part(base64.b64decode(image[0]), image[1]))
+        parts.append(gemini.text_part(text))
+        try:
+            out, tin, tout = gemini.words(model, system, parts, schema, max_tokens)
+        except gemini.GeminiError as exc:
+            raise LLMUnavailable(str(exc)) from exc
+        limits.record(user, feature, model, tin, tout)
+        return out, False
+    model = settings.LLM_LARGE_MODEL if large else settings.LLM_SMALL_MODEL
+    content = text if not image else [
+        {"type": "image", "source": {"type": "base64", "media_type": image[1], "data": image[0]}}, {"type": "text", "text": text}]
+    config = {"effort": "low"}
+    if schema:
+        config["format"] = {"type": "json_schema", "schema": schema}
+    msg = _client().messages.create(model=model, max_tokens=max_tokens, output_config=config, system=system,
+                                    messages=[{"role": "user", "content": content}])
+    limits.record(user, feature, model, msg.usage.input_tokens, msg.usage.output_tokens)
+    return _text_of(msg), msg.stop_reason == "refusal"
 
 
 def business_context(user):
@@ -40,7 +69,7 @@ def business_context(user):
     if biz is None:
         return "\n".join(lines)
     fields = [
-        ("Business type", biz.segment.name if biz.segment else ""), ("Business name", biz.shop_name), ("City", biz.city),
+        ("Business type", biz.kind), ("Business name", biz.shop_name), ("City", biz.city),
         ("Products", biz.products), ("Customers", biz.customers), ("Price range", biz.price_range),
         ("Best sellers", biz.best_sellers), ("Slow-moving stock", biz.slow_movers), ("Channels", biz.channels),
         ("Posting frequency", biz.posting_frequency), ("Brand voice", biz.brand_voice), ("Goal / challenge", biz.goal),
@@ -73,18 +102,12 @@ def generate(user, kind, topic, language, feature="generate"):
         limits.record(user, feature, "mock", 0, 0)
         return mock.generate(kind, topic, language, user)
     task = GENERATE_TASKS[kind].format(topic=topic or "their main product", topic_suffix=f" (focus: {topic})" if topic else "")
-    msg = _client().messages.create(
-        model=settings.LLM_SMALL_MODEL,
-        max_tokens=2000,
-        output_config={"effort": "low", "format": {"type": "json_schema", "schema": GENERATE_SCHEMA}},
-        system=GENERATE_SYSTEM.format(language=LANG_NAMES.get(language, "English"), context=business_context(user)),
-        messages=[{"role": "user", "content": task}],
-    )
-    limits.record(user, feature, settings.LLM_SMALL_MODEL, msg.usage.input_tokens, msg.usage.output_tokens)
-    if msg.stop_reason == "refusal":
+    text, refused = _ask(user, feature, GENERATE_SYSTEM.format(language=LANG_NAMES.get(language, "English"), context=business_context(user)),
+                         task, schema=GENERATE_SCHEMA)
+    if refused:
         return []
     try:
-        items = json.loads(_text_of(msg)).get("items", [])
+        items = json.loads(text).get("items", [])
     except json.JSONDecodeError:
         log.warning("generate returned non-JSON for kind=%s", kind)
         return []
@@ -106,21 +129,12 @@ def photo_week(user, image_b64, media_type, note, language):
         return mock.generate("photo", note, language, user)
     task = GENERATE_TASKS["photo"].format(topic=note or "the product in the photo",
                                           topic_suffix=f" The owner says: {note}." if note else "")
-    msg = _client().messages.create(
-        model=settings.LLM_SMALL_MODEL,
-        max_tokens=2000,
-        output_config={"effort": "low", "format": {"type": "json_schema", "schema": GENERATE_SCHEMA}},
-        system=GENERATE_SYSTEM.format(language=LANG_NAMES.get(language, "English"), context=business_context(user)),
-        messages=[{"role": "user", "content": [
-            {"type": "image", "source": {"type": "base64", "media_type": media_type, "data": image_b64}},
-            {"type": "text", "text": task},
-        ]}],
-    )
-    limits.record(user, "generate", settings.LLM_SMALL_MODEL, msg.usage.input_tokens, msg.usage.output_tokens)
-    if msg.stop_reason == "refusal":
+    text, refused = _ask(user, "generate", GENERATE_SYSTEM.format(language=LANG_NAMES.get(language, "English"), context=business_context(user)),
+                         task, image=(image_b64, media_type), schema=GENERATE_SCHEMA)
+    if refused:
         return []
     try:
-        return _clean_items(json.loads(_text_of(msg)).get("items", []))
+        return _clean_items(json.loads(text).get("items", []))
     except json.JSONDecodeError:
         log.warning("photo_week returned non-JSON")
         return []
@@ -138,19 +152,15 @@ def invents_numbers(text, allowed):
     return bool(_numbers(text) - _numbers(allowed))
 
 
-def _json_call(user, task, schema, language, max_tokens=2000, feature="generate"):
-    msg = _client().messages.create(
-        model=settings.LLM_SMALL_MODEL,
-        max_tokens=max_tokens,
-        output_config={"effort": "low", "format": {"type": "json_schema", "schema": schema}},
-        system=GENERATE_SYSTEM.format(language=LANG_NAMES.get(language, "English"), context=business_context(user)),
-        messages=[{"role": "user", "content": task}],
-    )
-    limits.record(user, feature, settings.LLM_SMALL_MODEL, msg.usage.input_tokens, msg.usage.output_tokens)
-    if msg.stop_reason == "refusal":
+def _json_call(user, task, schema, language, max_tokens=2000, feature="generate", context=None):
+    """context: the business details; defaults to the signed-in owner's (a guest's first ad passes its own)."""
+    context = business_context(user) if context is None else context
+    text, refused = _ask(user, feature, GENERATE_SYSTEM.format(language=LANG_NAMES.get(language, "English"), context=context),
+                         task, schema=schema, max_tokens=max_tokens)
+    if refused:
         return {}
     try:
-        return json.loads(_text_of(msg))
+        return json.loads(text)
     except json.JSONDecodeError:
         log.warning("campaign studio call returned non-JSON")
         return {}
@@ -237,17 +247,13 @@ def followup_question(user, language):
         limits.record(user, "followup_q", "mock", 0, 0)
         return mock.followup_question(user, language)
     try:
-        msg = _client().messages.create(
-            model=settings.LLM_SMALL_MODEL, max_tokens=300, output_config={"effort": "low"},
-            system=FOLLOWUP_SYSTEM.format(language=LANG_NAMES.get(language, "English"), context=business_context(user)),
-            messages=[{"role": "user", "content": "Ask your one follow-up question now."}],
-        )
+        text, refused = _ask(user, "followup_q", FOLLOWUP_SYSTEM.format(language=LANG_NAMES.get(language, "English"), context=business_context(user)),
+                             "Ask your one follow-up question now.", max_tokens=300)
     except Exception:  # noqa: BLE001 - the interview must never break on the LLM
         log.exception("followup question failed")
         return mock.followup_question(user, language)
-    limits.record(user, "followup_q", settings.LLM_SMALL_MODEL, msg.usage.input_tokens, msg.usage.output_tokens)
-    text = _text_of(msg).strip()
-    return text if msg.stop_reason != "refusal" and text else mock.followup_question(user, language)
+    text = text.strip()
+    return text if not refused and text else mock.followup_question(user, language)
 
 
 # --- Coach chat (large model, streamed) -------------------------------------
@@ -261,6 +267,13 @@ def coach_stream(user, history, language):
         limits.record(user, "coach", "mock", 0, 0)
         return
     system = COACH_SYSTEM.format(language=LANG_NAMES.get(language, "English"), context=business_context(user))
+    if settings.LLM_PROVIDER == "gemini":  # one answer, sent in pieces so the chat still fills in as it arrives
+        convo = "\n\n".join(f"{'Owner' if m['role'] == 'user' else 'You'}: {m['content']}" for m in history[-HISTORY_TURNS:])
+        text, _ = _ask(user, "coach", system, f"The conversation so far:\n{convo}\n\nReply to the owner's last message.",
+                       max_tokens=4000, large=True)
+        for i in range(0, len(text), 40):
+            yield text[i:i + 40]
+        return
     with _client().beta.messages.stream(
         model=settings.LLM_LARGE_MODEL,
         max_tokens=4000,
@@ -293,13 +306,9 @@ def update_memory(user):
         biz.save(update_fields=["memory_summary"])
         return
     convo = "\n".join(f"{m.role}: {m.content[:600]}" for m in recent)
-    msg = _client().messages.create(
-        model=settings.LLM_SMALL_MODEL, max_tokens=600, output_config={"effort": "low"},
-        system=MEMORY_SYSTEM.format(memory=biz.memory_summary or "(empty)", conversation=convo),
-        messages=[{"role": "user", "content": "Write the updated memory now."}],
-    )
-    limits.record(user, "memory", settings.LLM_SMALL_MODEL, msg.usage.input_tokens, msg.usage.output_tokens)
-    text = _text_of(msg).strip()
-    if text and msg.stop_reason != "refusal":
+    text, refused = _ask(user, "memory", MEMORY_SYSTEM.format(memory=biz.memory_summary or "(empty)", conversation=convo),
+                         "Write the updated memory now.", max_tokens=600)
+    text = text.strip()
+    if text and not refused:
         biz.memory_summary = text[:2000]
         biz.save(update_fields=["memory_summary"])

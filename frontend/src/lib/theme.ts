@@ -3,7 +3,7 @@ import { storage } from './utils'
 
 export type ThemePref = 'system' | 'light' | 'dark'
 // Light by default; dark only when the owner picks it.
-const store = storage<ThemePref>('ingage.theme', 'light')
+const store = storage<ThemePref>('gp.theme', 'light')
 const listeners = new Set<() => void>()
 
 // Light unless the owner picked dark. A "system" value saved by an older build no longer follows the phone.

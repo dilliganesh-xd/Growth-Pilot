@@ -1,11 +1,13 @@
-"""Plans, Business Packs and image credits (the pricing ladder agreed for the pilot).
+"""Plans, Business Packs and credits (v2 pricing: a plan with AI ads and creatives each month).
 
-- 7 days free: the skilling trial (no payment), then Growth or Growth Pro.
+- 7 days free (no payment): 3 AI ads and 15 AI creatives.
 - Growth Rs 699/month; Rs 499/month launch price for early users while the launch offer is on.
+  8 AI ads and 60 AI creatives a month.
+- Growth Pro Rs 1,299/month: 25 AI ads and 200 AI creatives a month, all Business Packs.
 - Growth yearly Rs 4,999 and Pro yearly Rs 8,999: offered after the owner's first success.
-- Growth Pro Rs 1,299/month: 75 AI backgrounds a month, all Business Packs, more AI help.
-- Business Packs Rs 199-499 one-time; Festival is included in Growth, all are included in Pro.
-- 20 extra AI backgrounds Rs 199.
+- 20 credits Rs 199 (one credit = one creative; an extra ad = 5 credits). They do not expire.
+- Ad money is paid by the owner to Meta from their own ad account: never through us.
+The numbers here must match apps/billing/allowance.py.
 Tamil and Hindi are AI-drafted and need native-speaker review before launch.
 """
 from .learning import L, PLANS as BASE
@@ -13,8 +15,31 @@ from .learning import L, PLANS as BASE
 _base = {p["code"]: p for p in BASE}
 _growth = _base["growth_monthly"]
 _yearly = _base["growth_yearly"]
-_images20 = L("20 AI poster backgrounds a month", "மாதம் 20 AI poster பின்னணிகள்", "हर महीने 20 AI poster backgrounds")
-_growth_features = {lang: f"{_growth['features'][lang]}\n{_images20[lang]}" for lang in ("en", "ta", "hi")}
+_growth_allow = L("8 AI ads and 60 AI creatives a month", "மாதம் 8 AI ads, 60 AI creatives", "हर महीने 8 AI ads और 60 AI creatives")
+# v2 (branch v2-marketing): no learning path. Growth = AI ads, content, leads and the enquiry page.
+_growth_features = L(
+    f"{_growth_allow['en']}\n"
+    "AI ads for Facebook & Instagram that bring WhatsApp chats, launched from the app\n"
+    "AI posters, posts, captions, festival creatives and short videos with your logo\n"
+    "Leads list with follow-up reminders and one-tap WhatsApp\n"
+    "Your enquiry page and WhatsApp links that count every click\n"
+    "Weekly results: spend, chats, sales and what to do next\n"
+    "AI writes in English, Tamil or Hindi",
+    f"{_growth_allow['ta']}\n"
+    "WhatsApp chats கொண்டுவரும் Facebook & Instagram AI ads, app-லிருந்தே launch\n"
+    "உங்கள் logo-வுடன் AI posters, posts, captions, விழா creatives, சிறிய videos\n"
+    "Follow-up நினைவூட்டல்களுடன் leads பட்டியல், ஒரே தட்டில் WhatsApp\n"
+    "உங்கள் enquiry page, ஒவ்வொரு click-ஐயும் எண்ணும் WhatsApp links\n"
+    "வாராந்திர முடிவுகள்: செலவு, chats, விற்பனை, அடுத்து என்ன செய்வது\n"
+    "AI தமிழ், English அல்லது இந்தியில் எழுதும்",
+    f"{_growth_allow['hi']}\n"
+    "WhatsApp chats लाने वाले Facebook & Instagram AI ads, app से ही launch\n"
+    "आपके logo के साथ AI posters, posts, captions, त्योहार creatives और छोटे videos\n"
+    "Follow-up reminders के साथ leads list, एक tap में WhatsApp\n"
+    "आपका enquiry page और हर click गिनने वाले WhatsApp links\n"
+    "हर हफ्ते के नतीजे: खर्च, chats, बिक्री और आगे क्या करें\n"
+    "AI हिंदी, English या तमिल में लिखेगा",
+)
 
 
 def plan(**kw):
@@ -34,12 +59,12 @@ PLANS = [
     plan(**{k: v for k, v in _yearly.items() if k != "price"}, price=4999, after_success=True),
     plan(code="pro_monthly", tier="pro", billing="monthly", price=1299, days=30, order=4,
          name=L("Growth Pro", "Growth Pro", "Growth Pro"),
-         tagline=L("For busy businesses that post a lot. Cancel any time.", "அதிகம் post செய்யும் வணிகங்களுக்கு. எப்போது வேண்டுமானாலும் நிறுத்தலாம்.",
-                   "ज़्यादा post करने वाले बिज़नेस के लिए। कभी भी बंद करें।"),
+         tagline=L("For businesses that run ads every week. Cancel any time.", "ஒவ்வொரு வாரமும் ads ஓட்டும் வணிகங்களுக்கு. எப்போது வேண்டுமானாலும் நிறுத்தலாம்.",
+                   "हर हफ्ते ads चलाने वाले बिज़नेस के लिए। कभी भी बंद करें।"),
          badge=L("Most power", "அதிக வசதி", "सबसे ज़्यादा सुविधा"),
-         features=L("Everything in Growth\n75 AI poster backgrounds a month\nAll Business Packs included\nAI writes 100 a day, coach answers 60 a day",
-                    "Growth-ல் உள்ள அனைத்தும்\nமாதம் 75 AI poster பின்னணிகள்\nஅனைத்து Business Packs சேர்த்து\nAI தினமும் 100 எழுதும், coach தினமும் 60 பதில்கள்",
-                    "Growth की सारी चीज़ें\nहर महीने 75 AI poster backgrounds\nसभी Business Packs शामिल\nAI रोज़ 100 लिखेगा, coach रोज़ 60 जवाब")),
+         features=L("Everything in Growth\n25 AI ads and 200 AI creatives a month\nAll Business Packs included\nThe AI assistant answers 60 questions a day",
+                    "Growth-ல் உள்ள அனைத்தும்\nமாதம் 25 AI ads, 200 AI creatives\nஅனைத்து Business Packs சேர்த்து\nAI உதவியாளர் தினமும் 60 கேள்விகளுக்குப் பதில்",
+                    "Growth की सारी चीज़ें\nहर महीने 25 AI ads और 200 AI creatives\nसभी Business Packs शामिल\nAI assistant रोज़ 60 सवालों के जवाब")),
     plan(code="pro_yearly", tier="pro", billing="yearly", price=8999, days=365, compare=15588, order=5, after_success=True,
          name=L("Growth Pro yearly", "Growth Pro வருடம்", "Growth Pro सालाना"),
          tagline=L("Everything in Pro for a year. Save Rs 6,589.", "ஒரு வருடம் முழு Pro. ₹6,589 மிச்சம்.", "पूरे साल Pro। ₹6,589 की बचत।"),
@@ -47,8 +72,10 @@ PLANS = [
          features=L("Everything in Growth Pro\n12 months for the price of about 7", "Growth Pro-ல் உள்ள அனைத்தும்\nசுமார் 7 மாத விலையில் 12 மாதங்கள்",
                     "Growth Pro की सारी चीज़ें\nलगभग 7 महीने के दाम में 12 महीने")),
     plan(code="images_20", kind="credits", tier="", billing="once", price=199, days=365, images=20, order=20,
-         name=L("20 more AI backgrounds", "மேலும் 20 AI பின்னணிகள்", "20 और AI backgrounds"),
-         tagline=L("For busy festival weeks. They do not expire.", "பண்டிகை வாரங்களுக்கு. காலாவதி ஆகாது.", "त्योहार के व्यस्त हफ्तों के लिए। खत्म नहीं होते।")),
+         name=L("20 more credits", "மேலும் 20 credits", "20 और credits"),
+         tagline=L("20 more AI creatives, or 4 more AI ads. For busy festival weeks. They do not expire.",
+                   "மேலும் 20 AI creatives, அல்லது 4 AI ads. பண்டிகை வாரங்களுக்கு. காலாவதி ஆகாது.",
+                   "20 और AI creatives, या 4 और AI ads. त्योहार के व्यस्त हफ्तों के लिए। खत्म नहीं होते।")),
 ]
 
 # Business Packs: (code, price, icon, included_in, festivals, coming_soon, name, summary, tasks)
@@ -190,5 +217,6 @@ for i, (code, price, *_rest) in enumerate(PACKS):
 # The free trial is an entitlement, not something on sale: its plan row is kept inactive.
 TRIAL = dict(code="trial", tier="trial", days=7,
              name=L("7-day free trial", "7 நாள் இலவச trial", "7 दिन का free trial"),
-             tagline=L("Full skilling access for 7 days. No payment.", "7 நாள் முழு கற்றல் அணுகல். பணம் இல்லை.",
-                       "7 दिन पूरी skilling access। कोई payment नहीं।"))
+             tagline=L("Everything for 7 days: 3 AI ads and 15 AI creatives. No payment.",
+                       "7 நாள் அனைத்தும்: 3 AI ads, 15 AI creatives. பணம் இல்லை.",
+                       "7 दिन सब कुछ: 3 AI ads और 15 AI creatives. कोई payment नहीं।"))

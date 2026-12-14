@@ -3,7 +3,7 @@ import { api } from './api'
 /** Answers given before sign-up live on the phone until the owner verifies their number. */
 export type GuestAnswers = Record<string, { values: string[]; text: string }>
 
-const KEY = 'ingage.onboarding'
+const KEY = 'gp.onboarding'
 
 export function loadGuestAnswers(): GuestAnswers {
   try {

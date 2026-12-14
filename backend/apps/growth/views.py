@@ -31,6 +31,23 @@ def require_interview(user):
     return biz
 
 
+def require_member(user):
+    """Paying, or had a plan or trial before: they keep their leads, results, page and running ads.
+    Making new things (AI ads, creatives, launching) still needs `require_plan`."""
+    from apps.billing.access import is_member
+    biz = require_interview(user)
+    if not is_member(user):
+        raise AppError("plan_required", "Choose a plan to use this.", status_code=402)
+    return biz
+
+
+def _type_name(biz):
+    """The business type to show: the owner's own words for Other."""
+    if biz.segment and biz.segment.slug == "other" and biz.business_type:
+        return biz.business_type
+    return tr(biz.segment, "name") if biz.segment else None
+
+
 def require_plan(user):
     """The app itself (daily tasks, lessons, coach, AI helpers, check-ins) is for owners with a paid plan."""
     biz = require_interview(user)
@@ -325,7 +342,7 @@ def results_payload(user):
     seg = biz.segment
     return {
         "profile": {
-            "name": user.first_name, "segment": tr(seg, "name") if seg else None, "city": biz.city,
+            "name": user.first_name, "segment": _type_name(biz), "city": biz.city,
             "products": biz.products, "customers": biz.customers, "channels": biz.channels,
             "posting_frequency": biz.posting_frequency, "goal": biz.goal,
             "shop_name": biz.shop_name, "stage": biz.stage, "skill_level": biz.skill_level, "interests": biz.interests,
@@ -418,7 +435,7 @@ def business(request):
         biz.save()
     return Response({
         "fields": {f: getattr(biz, f) for f in Business.EDITABLE_FIELDS},
-        "segment": tr(biz.segment, "name") if biz.segment else None,
+        "segment": _type_name(biz),
         "memory_summary": biz.memory_summary,
         "brand": brand_payload(biz),
         "level": scoring.owner_level(biz), "level_choice": biz.level,

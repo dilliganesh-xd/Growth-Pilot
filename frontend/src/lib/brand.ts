@@ -68,5 +68,7 @@ export function useBrandAssets() {
   const style: PosterStyle = brand?.theme || 'elegant'
   const colors = useMemo(() => (brand?.primary ? { primary: brand.primary, secondary: brand.secondary || '#F5B83D' } : null), [brand?.primary, brand?.secondary])
   const contact = useMemo(() => ({ phone: brand?.phone || brand?.account_phone || '', instagram: brand?.instagram ?? '' }), [brand?.phone, brand?.account_phone, brand?.instagram])
-  return { brand, palette, logo: url ? logo : null, style, colors, contact, complete: !!brand?.complete }
+  // Without a photo, posters draw a kurti for clothes shops and the product's first letter for everyone else.
+  const art: 'garment' | 'monogram' = /boutique|fashion/i.test(data?.segment?.en ?? '') ? 'garment' : 'monogram'
+  return { brand, palette, logo: url ? logo : null, style, colors, contact, art, complete: !!brand?.complete }
 }

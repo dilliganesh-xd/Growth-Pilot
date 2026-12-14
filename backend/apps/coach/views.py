@@ -7,6 +7,7 @@ from django.views.decorators.http import require_POST
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
+from apps.billing import allowance
 from apps.core.api import AppError
 from apps.core.models import track
 from apps.growth.views import require_plan
@@ -15,7 +16,7 @@ from . import limits, llm
 from .models import Message
 from .tasks import refresh_memory
 
-log = logging.getLogger("ingage")
+log = logging.getLogger("growthpilot")
 MEMORY_EVERY = 4
 
 
@@ -102,13 +103,15 @@ def generate(request):
     q = limits.quota(user, "generate")
     if q["left"] <= 0:
         raise AppError("limit_reached", "You have used today's AI drafts. They reset at midnight.", status_code=429, quota=q)
+    allowance.check(user, "creative")
     try:
         items = llm.generate(user, kind, topic, request.data.get("language") or user.language)
     except Exception as exc:  # noqa: BLE001
         log.exception("generate failed")
         raise AppError("ai_unavailable", "The AI helper is busy. Please try again.", status_code=503) from exc
+    allowance.spend(user, "creative", kind)
     track("ai_generate", user, kind=kind)
-    return Response({"items": items, "quota": limits.quota(user, "generate")})
+    return Response({"items": items, "quota": limits.quota(user, "generate"), "usage": allowance.usage_json(user)})
 
 
 @api_view(["POST"])
@@ -126,14 +129,16 @@ def photo(request):
     q = limits.quota(user, "generate")
     if q["left"] <= 0:
         raise AppError("limit_reached", "You have used today's AI drafts. They reset at midnight.", status_code=429, quota=q)
+    allowance.check(user, "creative")
     note = (request.data.get("note") or "").strip()[:120]
     try:
         items = llm.photo_week(user, b64, media_type, note, request.data.get("language") or user.language)
     except Exception as exc:  # noqa: BLE001
         log.exception("photo_week failed")
         raise AppError("ai_unavailable", "The AI helper is busy. Please try again.", status_code=503) from exc
+    allowance.spend(user, "creative", "photo")
     track("ai_generate", user, kind="photo")
-    return Response({"items": items, "quota": limits.quota(user, "generate")})
+    return Response({"items": items, "quota": limits.quota(user, "generate"), "usage": allowance.usage_json(user)})
 
 
 def _generate_quota(user):
@@ -148,6 +153,7 @@ def posters(request):
     user = request.user
     require_plan(user)
     _generate_quota(user)
+    allowance.check(user, "creative")
     product = (request.data.get("product") or "").strip()[:80]
     offer = (request.data.get("offer") or "").strip()[:60]
     try:
@@ -155,8 +161,9 @@ def posters(request):
     except Exception as exc:  # noqa: BLE001
         log.exception("posters failed")
         raise AppError("ai_unavailable", "The AI helper is busy. Please try again.", status_code=503) from exc
+    allowance.spend(user, "creative", "posters")
     track("ai_generate", user, kind="posters")
-    return Response({"posters": items, "quota": limits.quota(user, "generate")})
+    return Response({"posters": items, "quota": limits.quota(user, "generate"), "usage": allowance.usage_json(user)})
 
 
 @api_view(["POST"])
@@ -171,6 +178,7 @@ def pack(request):
     if fest is None:
         raise AppError("not_found", "Festival not found.", status_code=404)
     _generate_quota(user)
+    allowance.check(user, "creative")
     lang = request.data.get("language") or user.language
     product = (request.data.get("product") or "").strip()[:80]
     offer = (request.data.get("offer") or "").strip()[:60]
@@ -180,8 +188,9 @@ def pack(request):
     except Exception as exc:  # noqa: BLE001
         log.exception("pack failed")
         raise AppError("ai_unavailable", "The AI helper is busy. Please try again.", status_code=503) from exc
+    allowance.spend(user, "creative", "pack")
     track("ai_generate", user, kind="pack")
-    return Response({"items": items, "quota": limits.quota(user, "generate")})
+    return Response({"items": items, "quota": limits.quota(user, "generate"), "usage": allowance.usage_json(user)})
 
 
 @api_view(["GET"])

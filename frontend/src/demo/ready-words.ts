@@ -38,7 +38,7 @@ export const READY_WORDS = {
       "cta": "Order on WhatsApp",
       "caption": "Our customers' favourite: {p}. Not tried it yet? This is the one to start with. Message us on WhatsApp to order.",
       "status": "Everyone's favourite: {p}. Message me to order yours.",
-      "message": "Hi! Our {p} is what customers ask for most. Shall I keep one for you?",
+      "message": "Hi! Customers ask for our {p} the most. Shall I keep one for you?",
       "tip": "Best sellers already work. Showing them again brings quick enquiries."
     },
     "weekend": {
@@ -261,9 +261,9 @@ export const LAYOUT = {
   "festival": "offer"
 } as const
 export const ANY_PRODUCT = {
-  "en": "our collection",
-  "ta": "எங்கள் collection",
-  "hi": "हमारा collection"
+  "en": "products",
+  "ta": "பொருட்கள்",
+  "hi": "सामान"
 } as const
 export const REWRITES = 3
 export const FESTIVAL_DAYS = 6

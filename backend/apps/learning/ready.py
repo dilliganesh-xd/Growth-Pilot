@@ -45,7 +45,31 @@ THEME_NAME = {
     "festival": {"en": "{f} is coming", "ta": "{f} வருகிறது", "hi": "{f} आ रहा है"},
 }
 
-ANY_PRODUCT = {"en": "our collection", "ta": "எங்கள் collection", "hi": "हमारा collection"}
+ANY_PRODUCT = {"en": "products", "ta": "பொருட்கள்", "hi": "सामान"}
+# When the owner has not listed products: a plain word for what this kind of business sells. No "our" in it: the
+# sentences already say "our {p}".
+SEGMENT_PRODUCT = {
+    "boutique": {"en": "new collection", "ta": "புதிய collection", "hi": "नया collection"},
+    "cafe": {"en": "cakes and bakes", "ta": "cakes, bakes", "hi": "cakes और bakes"},
+    "salon": {"en": "beauty services", "ta": "அழகு சேவைகள்", "hi": "ब्यूटी सेवाएँ"},
+    "home_insta": {"en": "handmade products", "ta": "கையால் செய்த பொருட்கள்", "hi": "हाथ से बना सामान"},
+    "restaurant": {"en": "food", "ta": "உணவு", "hi": "खाना"},
+    "jewellery": {"en": "jewellery designs", "ta": "நகை designs", "hi": "ज्वेलरी डिज़ाइन"},
+    "electronics": {"en": "mobiles and gadgets", "ta": "mobiles, gadgets", "hi": "मोबाइल और gadgets"},
+    "furniture": {"en": "furniture", "ta": "furniture", "hi": "फ़र्नीचर"},
+    "grocery": {"en": "groceries", "ta": "மளிகைப் பொருட்கள்", "hi": "किराना सामान"},
+    "fitness": {"en": "fitness plans", "ta": "fitness plans", "hi": "फ़िटनेस plans"},
+    "classes": {"en": "classes", "ta": "வகுப்புகள்", "hi": "क्लासेस"},
+    "events": {"en": "photo and decor services", "ta": "photo, அலங்காரச் சேவைகள்", "hi": "फ़ोटो और डेकोर सेवाएँ"},
+    "auto": {"en": "bike and car service", "ta": "பைக், கார் சர்வீஸ்", "hi": "बाइक और कार सर्विस"},
+    "travel": {"en": "tour packages", "ta": "tour packages", "hi": "टूर पैकेज"},
+}
+
+
+def fallback_product(user, lang):
+    """What to name in a post when the owner listed no products."""
+    slug = getattr(getattr(getattr(user, "business", None), "segment", None), "slug", "") or ""
+    return SEGMENT_PRODUCT.get(slug, ANY_PRODUCT)[lang]
 
 # Template words: headline, cta, caption, status, message, tip. {p} product, {f} festival.
 T = {
@@ -68,7 +92,7 @@ T = {
                    "Behind-the-scenes posts show the real people behind the shop. That makes customers feel close to you."),
         "best": ("Our best seller", "Order on WhatsApp", "Our customers' favourite: {p}. Not tried it yet? This is the one to start with. Message us on WhatsApp to order.",
                  "Everyone's favourite: {p}. Message me to order yours.",
-                 "Hi! Our {p} is what customers ask for most. Shall I keep one for you?",
+                 "Hi! Customers ask for our {p} the most. Shall I keep one for you?",
                  "Best sellers already work. Showing them again brings quick enquiries."),
         "weekend": ("Weekend special", "WhatsApp us today", "This weekend: {p}. Message us on WhatsApp today and we will keep yours ready.",
                     "Weekend special: {p}. Message me and I'll keep yours ready.",
@@ -187,7 +211,7 @@ def plan_for(user, day):
         pool = main + best + slow
     pool = list(dict.fromkeys(pool))  # each product once, order kept
     lang = _lang(user)
-    product = pool[(day.toordinal() // 7) % len(pool)] if pool else ANY_PRODUCT[lang]
+    product = pool[(day.toordinal() // 7) % len(pool)] if pool else fallback_product(user, lang)
     return theme, product, fest
 
 

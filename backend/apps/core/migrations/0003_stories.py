@@ -34,7 +34,7 @@ class Migration(migrations.Migration):
                 (
                     "business",
                     models.CharField(
-                        help_text="Owner: business type and name. Founder: role, e.g. Founder, InGage AI",
+                        help_text="Owner: business type and name. Founder: role, e.g. Founder, Growth Pilot",
                         max_length=120,
                     ),
                 ),

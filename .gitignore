@@ -12,9 +12,12 @@ frontend/dist/
 frontend/dev-dist/
 *.log
 .DS_Store
-ingage-ai-demo.zip
 
 # Build zips and old demo copies
 *.zip
 ingage-ai-demo-*/
 frontend/dist-demo/
+
+# Unzipped demo builds
+/growth-pilot-v2-*/
+/ingage-ai-demo-*/
