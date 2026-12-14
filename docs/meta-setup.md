@@ -117,7 +117,8 @@ Everything that touches an owner's ad account goes through `backend/apps/marketi
 | The AI ad manager | `ads_morning_check` | read, pause, alert | launch, turn back on, raise a budget |
 | The team | MCP server, ops page | read, draft, pause, stop | launch, turn back on, raise a budget |
 
-Owners who choose **Autopilot within my limit** skip the approval step for the AI and the team; the limit still applies.
+**Autopilot within my limit** lets the AI and the team skip the approval step; the limit still applies. It is off, and owners are
+not offered it, until `META_AUTOPILOT=1` is set. Leave it off until App Review is done.
 
 - **Money rules:** this month's spend (from Meta) + what running ads may still spend + the new amount must fit the
   owner's monthly limit; one ad spends at most `META_MAX_DAILY` a day; Click-to-WhatsApp ads only.

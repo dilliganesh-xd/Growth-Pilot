@@ -25,7 +25,7 @@ described further down, under "Learning version".
    before, with up to three next steps; a Monday message with last week's numbers.
 8. **The AI and the team** run ads through the same connector: the AI ad manager's morning check pauses waste and
    alerts; the team uses `/ops` and the MCP server (`/mcp`, Claude Desktop / Claude Code). Launches and budget rises
-   by them wait for the owner's approval unless the owner chose autopilot. Every action is in the activity log.
+   by them wait for the owner's approval (autopilot is off: `META_AUTOPILOT`). Every action is in the activity log.
 
 **Pricing** (`apps/billing/allowance.py`): 7 days free (3 AI ads, 15 AI creatives), Growth ₹499 launch / ₹699
 (8 ads, 40 creatives a month, up to 4 AI videos), Growth Pro ₹1,299 (25 ads, 100 creatives, up to 6 AI videos), 20 credits ₹199 (20 creatives or 4 ads).
