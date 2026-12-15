@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     "apps.learning",
     "apps.billing",
     "apps.coach",
+    "apps.marketing",
 ]
 
 MIDDLEWARE = [
@@ -144,7 +145,7 @@ OTP_PROVIDER = os.environ.get("OTP_PROVIDER", "console")
 MSG91_AUTH_KEY = os.environ.get("MSG91_AUTH_KEY", "")
 MSG91_TEMPLATE_ID = os.environ.get("MSG91_TEMPLATE_ID", "")
 
-# LLM: "mock" (template answers, no cost) or "anthropic".
+# LLM: "mock" (template answers, no cost), "gemini" or "anthropic".
 LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "mock")
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
 LLM_SMALL_MODEL = os.environ.get("LLM_SMALL_MODEL", "claude-haiku-5-5")
@@ -157,6 +158,22 @@ USD_TO_INR = float(os.environ.get("USD_TO_INR", "88"))
 IMAGE_PROVIDER = os.environ.get("IMAGE_PROVIDER", "mock")
 IMAGE_MODEL = os.environ.get("IMAGE_MODEL", "")
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
+GEMINI_API_REVISION = os.environ.get("GEMINI_API_REVISION", "2026-05-20")
+GEMINI_FAKE = os.environ.get("GEMINI_FAKE", "") == "1"  # laptop only: pretend pictures that say TEST, no key, no cost
+GEMINI_TEXT_MODEL = os.environ.get("GEMINI_TEXT_MODEL", "gemini-3.5-flash-lite")  # ad words, captions, plans
+GEMINI_LARGE_MODEL = os.environ.get("GEMINI_LARGE_MODEL", "gemini-3.6-flash")  # the AI assistant chat
+
+# AI Studio (apps/marketing/studio.py): posters and short videos made from the owner's own photos, logo and
+# business. STUDIO_PROVIDER "gemini" turns it on; "mock" keeps the posters drawn on the phone (no AI cost).
+STUDIO_PROVIDER = os.environ.get("STUDIO_PROVIDER", "mock")
+STUDIO_IMAGE_MODEL = os.environ.get("STUDIO_IMAGE_MODEL", "gemini-nano-banana-3")  # gemini-3-pro-image: best text, 4x the price
+STUDIO_IMAGE_SIZE = os.environ.get("STUDIO_IMAGE_SIZE", "2K")
+STUDIO_VIDEO_MODEL = os.environ.get("STUDIO_VIDEO_MODEL", "gemini-omni-1.2-flash")  # "" turns AI video off
+STUDIO_VIDEO_SECONDS = int(os.environ.get("STUDIO_VIDEO_SECONDS", "8"))
+STUDIO_VIDEO_RESOLUTION = os.environ.get("STUDIO_VIDEO_RESOLUTION", "720p")
+STUDIO_VIDEO_CREATIVES = int(os.environ.get("STUDIO_VIDEO_CREATIVES", "5"))  # one AI video uses this many AI creatives
+STUDIO_VIDEOS_PER_DAY = int(os.environ.get("STUDIO_VIDEOS_PER_DAY", "3"))
+STUDIO_POSTERS_PER_DAY = int(os.environ.get("STUDIO_POSTERS_PER_DAY", "30"))
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
 IMAGE_COST_INR = float(os.environ.get("IMAGE_COST_INR", "4"))
 
@@ -176,7 +193,7 @@ LOGGING = {
     "disable_existing_loggers": False,
     "handlers": {"console": {"class": "logging.StreamHandler"}},
     "loggers": {
-        "ingage": {"handlers": ["console"], "level": "INFO"},
+        "growthpilot": {"handlers": ["console"], "level": "INFO"},
         "django.request": {"handlers": ["console"], "level": "WARNING", "propagate": False},
     },
 }
@@ -190,3 +207,17 @@ WEBPUSH_SUBJECT = os.environ.get("WEBPUSH_SUBJECT", "mailto:support@example.com"
 BETA_INVITE_ONLY = env_bool("BETA_INVITE_ONLY", False)
 # The address owners open, used for invite links in the admin, e.g. https://app.growthpilot.in
 SITE_URL = os.environ.get("SITE_URL", "").rstrip("/")
+
+# Ads through Meta (apps/marketing/meta.py). With an app id and secret, owners can connect Facebook and the
+# app runs their Click-to-WhatsApp ads. Until Meta's app review passes, only the app's admins and testers can connect.
+META_APP_ID = os.environ.get("META_APP_ID", "")
+META_APP_SECRET = os.environ.get("META_APP_SECRET", "")
+META_LOGIN_CONFIG_ID = os.environ.get("META_LOGIN_CONFIG_ID", "")  # Facebook Login for Business configuration (optional)
+META_GRAPH_VERSION = os.environ.get("META_GRAPH_VERSION", "v27.0")
+META_TOKEN_KIND = os.environ.get("META_TOKEN_KIND", "user")  # "system": Login for Business gives a business system-user token
+META_FAKE = os.environ.get("META_FAKE", "") in ("1", "true", "yes")  # a pretend Meta for trying the whole flow locally
+META_FAKE_SAMPLE = os.environ.get("META_FAKE_SAMPLE", "") in ("1", "true", "yes")  # pretend Meta answers with sample results
+# "Autopilot within my limit" (the AI and team may launch without asking). Off until Meta's App Review is done: while off,
+# owners are not offered it and every launch and budget rise by the AI or the team waits for the owner.
+META_AUTOPILOT = os.environ.get("META_AUTOPILOT", "") in ("1", "true", "yes")
+META_MAX_DAILY = int(os.environ.get("META_MAX_DAILY", "1000"))  # the most one ad may spend a day, in rupees

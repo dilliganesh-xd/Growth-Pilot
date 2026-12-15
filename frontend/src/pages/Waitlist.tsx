@@ -10,6 +10,7 @@ import { Button, ButtonLink } from '@/components/ui/button'
 import { Field, Input } from '@/components/ui/primitives'
 import { useT } from '@/i18n'
 import { api } from '@/lib/api'
+import { tenDigits } from '@/lib/utils'
 
 /** Beta waitlist: people without an invite code leave their details; the team sends codes from the admin. */
 export default function Waitlist() {
@@ -47,7 +48,7 @@ export default function Waitlist() {
                 <div className="flex gap-2">
                   <span className="grid h-13 shrink-0 place-items-center rounded-2xl border border-line bg-surface-2 px-4 font-display text-base font-bold text-fg">+91</span>
                   <Input id="wl-phone" type="tel" inputMode="numeric" autoComplete="tel-national" placeholder="98765 43210" value={phone}
-                    onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '').slice(0, 10))} />
+                    onChange={(e) => setPhone(tenDigits(e.target.value))} />
                 </div>
               </Field>
               <Field label={t('waitlist.business')} htmlFor="wl-biz">

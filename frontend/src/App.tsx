@@ -4,37 +4,35 @@ import { AppLayout, PageLoader, RequireAuth, ScrollToTop } from './components/la
 import Landing from './pages/Landing'
 import Start from './pages/Start'
 
-const Interview = lazy(() => import('./pages/Interview'))
-const Results = lazy(() => import('./pages/Results'))
-const Score = lazy(() => import('./pages/Score'))
-const Tour = lazy(() => import('./pages/Tour'))
+// v2: from one line to a WhatsApp lead. No learning path: describe the business, then ads, posts and leads.
+const Describe = lazy(() => import('./pages/Describe'))
+const FirstAd = lazy(() => import('./pages/FirstAd'))
+const PublicPage = lazy(() => import('./pages/PublicPage'))
 const Plans = lazy(() => import('./pages/Plans'))
-const Welcome = lazy(() => import('./pages/Welcome'))
-const Today = lazy(() => import('./pages/app/Today'))
-const Day = lazy(() => import('./pages/app/Day'))
-const Plan = lazy(() => import('./pages/app/Plan'))
-const Skilling = lazy(() => import('./pages/app/Skilling'))
-const Marketing = lazy(() => import('./pages/app/Marketing'))
+const Dashboard = lazy(() => import('./pages/app/Dashboard'))
+const Ads = lazy(() => import('./pages/app/Ads'))
+const AdNew = lazy(() => import('./pages/app/Ads').then((m) => ({ default: m.AdNew })))
+const AdDetail = lazy(() => import('./pages/app/AdDetail'))
+const Leads = lazy(() => import('./pages/app/Leads'))
+const Results = lazy(() => import('./pages/app/Results'))
+const Calendar = lazy(() => import('./pages/app/Calendar'))
+const Ops = lazy(() => import('./pages/Ops'))
+const MyPage = lazy(() => import('./pages/app/MyPage'))
+const MetaConnect = lazy(() => import('./pages/app/MetaConnect'))
 const Video = lazy(() => import('./pages/app/Video'))
 const Campaign = lazy(() => import('./pages/app/Campaign'))
-const Month = lazy(() => import('./pages/app/Month'))
 const Posters = lazy(() => import('./pages/app/Posters'))
 const Pack = lazy(() => import('./pages/app/Pack'))
 const Packs = lazy(() => import('./pages/app/Packs'))
-const Missions = lazy(() => import('./pages/app/Missions'))
-const MissionDetail = lazy(() => import('./pages/app/Missions').then((m) => ({ default: m.MissionDetailPage })))
 const PackDetail = lazy(() => import('./pages/app/Packs').then((m) => ({ default: m.PackDetail })))
-const Learn = lazy(() => import('./pages/app/Learn'))
-const Lesson = lazy(() => import('./pages/app/Lesson'))
 const Coach = lazy(() => import('./pages/app/Coach'))
 const Studio = lazy(() => import('./pages/app/Studio'))
-const ContentPlan = lazy(() => import('./pages/app/ContentPlan'))
 const Waitlist = lazy(() => import('./pages/Waitlist'))
 const MyBusiness = lazy(() => import('./pages/app/MyBusiness'))
-const Checkin = lazy(() => import('./pages/app/Checkin'))
-const WeeklyReport = lazy(() => import('./pages/app/WeeklyReport'))
 const Legal = lazy(() => import('./pages/Legal'))
 const NotFound = lazy(() => import('./pages/NotFound'))
+
+const home = <Navigate to="/app" replace />
 
 export default function App() {
   return (
@@ -45,43 +43,36 @@ export default function App() {
           <Route path="/" element={<Landing />} />
           <Route path="/start" element={<Start />} />
           <Route path="/waitlist" element={<Waitlist />} />
-          <Route path="/interview" element={<Interview />} />
-          <Route path="/score" element={<Score />} />
-          <Route path="/tour" element={<RequireAuth needPlan><Tour /></RequireAuth>} />
-          <Route path="/results" element={<RequireAuth><Results /></RequireAuth>} />
+          <Route path="/describe" element={<Describe />} />
+          <Route path="/first-ad" element={<FirstAd />} />
+          <Route path="/p/:slug" element={<PublicPage />} />
           <Route path="/plans" element={<RequireAuth><Plans /></RequireAuth>} />
-          <Route path="/welcome" element={<RequireAuth needPlan><Welcome /></RequireAuth>} />
-          <Route path="/goal" element={<RequireAuth needPlan><Welcome /></RequireAuth>} />
+          <Route path="/ops" element={<RequireAuth needInterview={false}><Ops /></RequireAuth>} />
+          {/* The learning version's screens (saved on the main branch) lead into v2. */}
+          {['/interview', '/score'].map((p) => <Route key={p} path={p} element={<Navigate to="/describe" replace />} />)}
+          {['/tour', '/results', '/welcome', '/goal'].map((p) => <Route key={p} path={p} element={home} />)}
           <Route path="/app" element={<RequireAuth needPlan><AppLayout /></RequireAuth>}>
-            {/* The simple app: Today, a day (Learn -> Do -> Run) and the plan. */}
-            <Route index element={<Today />} />
-            <Route path="day/:n" element={<Day />} />
-            <Route path="plan" element={<Plan />} />
-            {/* The four studios (infographic, step 04). */}
-            <Route path="skilling" element={<Skilling />} />
-            <Route path="marketing" element={<Marketing />} />
-            <Route path="studio/video" element={<Video />} />
-            <Route path="challenge" element={<Navigate to="/app/plan" replace />} />
-            <Route path="challenge/:day" element={<Navigate to="/app" replace />} />
-            {/* Earlier tools: kept, but no longer linked from the app. */}
-            <Route path="week" element={<Navigate to="/app/campaign" replace />} />
-            <Route path="campaign" element={<Campaign />} />
-            <Route path="month" element={<Month />} />
-            <Route path="learn" element={<Learn />} />
-            <Route path="learn/:slug" element={<Lesson />} />
-            <Route path="coach" element={<Coach />} />
+            <Route index element={<Dashboard />} />
+            <Route path="ads" element={<Ads />} />
+            <Route path="ads/new" element={<AdNew />} />
+            <Route path="ads/:id" element={<AdDetail />} />
+            <Route path="leads" element={<Leads />} />
+            <Route path="results" element={<Results />} />
+            <Route path="calendar" element={<Calendar />} />
+            <Route path="page" element={<MyPage />} />
+            <Route path="meta" element={<MetaConnect />} />
             <Route path="studio" element={<Studio />} />
             <Route path="studio/posters" element={<Posters />} />
             <Route path="studio/pack" element={<Pack />} />
-            <Route path="missions" element={<Missions />} />
-            <Route path="missions/:n" element={<MissionDetail />} />
+            <Route path="studio/video" element={<Video />} />
+            <Route path="campaign" element={<Campaign />} />
+            <Route path="content" element={<Navigate to="/app/calendar" replace />} />
             <Route path="packs" element={<Packs />} />
             <Route path="packs/:code" element={<PackDetail />} />
-            <Route path="help" element={<Navigate to="/app" replace />} />
-            <Route path="content" element={<ContentPlan />} />
+            <Route path="coach" element={<Coach />} />
             <Route path="me" element={<MyBusiness />} />
-            <Route path="checkin" element={<Checkin />} />
-            <Route path="report/weekly" element={<WeeklyReport />} />
+            {['day/:n', 'plan', 'skilling', 'marketing', 'challenge', 'challenge/:day', 'week', 'month', 'learn', 'learn/:slug',
+              'missions', 'missions/:n', 'help', 'checkin', 'report/weekly'].map((p) => <Route key={p} path={p} element={home} />)}
           </Route>
           <Route path="/terms" element={<Legal doc="terms" />} />
           <Route path="/privacy" element={<Legal doc="privacy" />} />

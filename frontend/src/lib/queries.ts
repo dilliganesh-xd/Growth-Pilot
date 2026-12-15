@@ -1,6 +1,6 @@
 import { QueryClient, useQuery } from '@tanstack/react-query'
 import { api, ApiError } from './api'
-import type { AreaKey, Brand, CampaignData, SiteData, DailyData, DailyDayData, DailyGoalsData, CampaignGoal, CampaignItem, ContentItem, DayLesson, DayStatus, FestivalInfo, ImageQuota, LessonRow, Level, Me, MissionDetail, MissionsData, PackRow, ServicesData, PathData, Plan, Quota, ReadyData, Results, ReviewData, Score, Tier, Tr, TrList, WeekNumbers, WeekRow } from './types'
+import type { AdActionRow, ApprovalData, CalendarMonthData, OpsData, UsageData, WeekResults, AreaKey, Brand, CampaignData, SiteData, DailyData, DailyDayData, DailyGoalsData, CampaignGoal, CampaignItem, ContentItem, DayLesson, DayStatus, FestivalInfo, ImageQuota, LessonRow, Level, Me, MissionDetail, MissionsData, PackRow, ServicesData, PathData, Plan, Quota, ReadyData, AdData, DashboardData, MetaState, ProductPhotoData, LeadsData, LinkData, PageData, Results, ReviewData, Score, Tier, Tr, TrList, WeekNumbers, WeekRow } from './types'
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -83,6 +83,21 @@ export const useWeeklyReport = (week?: number) =>
   useQuery({ queryKey: ['weekly', week ?? 'latest'], queryFn: () => api.get<WeeklyReport>(`reports/weekly${week ? `?week=${week}` : ''}`) })
 export const useHome = () => useQuery({ queryKey: ['home'], queryFn: () => api.get<HomeData>('home') })
 export const useSite = () => useQuery({ queryKey: ['site'], queryFn: () => api.get<SiteData>('site'), staleTime: 300_000 })
+// v2 marketing (apps/marketing)
+export const useUsage = () => useQuery({ queryKey: ['usage'], queryFn: () => api.get<UsageData>('usage'), staleTime: 0 })
+export const useWeek = (start = '') => useQuery({ queryKey: ['week', start], queryFn: () => api.get<WeekResults>(`results/week${start ? `?start=${start}` : ''}`) })
+export const useDashboard = () => useQuery({ queryKey: ['dashboard'], queryFn: () => api.get<DashboardData>('dashboard') })
+export const useAds = () => useQuery({ queryKey: ['ads'], queryFn: () => api.get<{ ads: AdData[]; interests: string[] }>('ads') })
+export const useAd = (id: number) => useQuery({ queryKey: ['ads', id], queryFn: () => api.get<AdData>(`ads/${id}`) })
+export const useLeads = (qs = '') => useQuery({ queryKey: ['leads', qs], queryFn: () => api.get<LeadsData>(`leads${qs ? `?${qs}` : ''}`) })
+export const useLinks = () => useQuery({ queryKey: ['links'], queryFn: () => api.get<{ links: LinkData[] }>('links') })
+export const usePage = () => useQuery({ queryKey: ['page'], queryFn: () => api.get<PageData>('page') })
+export const useCalendar = (month = '') => useQuery({ queryKey: ['calendar', month], queryFn: () => api.get<CalendarMonthData>(`calendar/month${month ? `?month=${month}` : ''}`) })
+export const useApprovals = () => useQuery({ queryKey: ['approvals'], queryFn: () => api.get<{ approvals: ApprovalData[] }>('approvals') })
+export const useAdActivity = () => useQuery({ queryKey: ['meta', 'activity'], queryFn: () => api.get<{ activity: AdActionRow[] }>('meta/activity') })
+export const useOps = () => useQuery({ queryKey: ['ops'], queryFn: () => api.get<OpsData>('ops/ads'), refetchInterval: 60_000 })
+export const useMeta = (choices = false) => useQuery({ queryKey: ['meta', choices], queryFn: () => api.get<MetaState>(`meta${choices ? '?choices=1' : ''}`) })
+export const usePhotos = () => useQuery({ queryKey: ['photos'], queryFn: () => api.get<{ photos: ProductPhotoData[] }>('photos') })
 export const useReady = () => useQuery({ queryKey: ['ready'], queryFn: () => api.get<ReadyData>('ready') })
 export const useDaily = () => useQuery({ queryKey: ['daily'], queryFn: () => api.get<DailyData>('daily') })
 export const useDailyDay = (n: number) => useQuery({ queryKey: ['daily', n], queryFn: () => api.get<DailyDayData>(`daily/${n}`) })
@@ -121,7 +136,7 @@ export const useLesson = (slug: string, enabled = true) =>
 
 export interface TierFacts {
   lessons: number; lessons_total: number; challenge: boolean; weekly_tasks: number; coach_per_day: number; helpers_per_day: number
-  images_per_month: number; packs_included: number
+  images_per_month: number; packs_included: number; ads_per_month: number; creatives_per_month: number; videos_per_month: number
 }
 export interface PlansData {
   plans: Plan[]; name: string; score: number | null; growth: { percent: number | null; year: number } | null; tier: Tier; mode: 'mock' | 'razorpay'; refund_days: number

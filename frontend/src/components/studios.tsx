@@ -170,8 +170,8 @@ export function TrialBanner({ className }: { className?: string }) {
         <div className="flex items-start gap-3">
           <IconTile icon={PUsers} tone="sun" size="md" />
           <div className="min-w-0 flex-1">
-            <h2 className="font-bold">{t('trial.overTitle')}</h2>
-            <p className="mt-0.5 text-sm text-muted">{t('trial.overBody')}</p>
+            <h2 className="font-bold">{t('v2.pricing.overTitle')}</h2>
+            <p className="mt-0.5 text-sm text-muted">{t('v2.pricing.overBody')}</p>
           </div>
         </div>
         <ButtonLink to="/plans" block size="lg" className="mt-4">{t('trial.choosePlan')} <ArrowRight className="h-5 w-5" /></ButtonLink>

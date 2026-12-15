@@ -1,4 +1,4 @@
-import { ArrowLeft as PArrowLeft, ChartLineUp, ChatsCircle, House, ListChecks, MagicWand } from '@phosphor-icons/react'
+import { ArrowLeft as PArrowLeft, House, MagicWand, Megaphone, Storefront, Users } from '@phosphor-icons/react'
 import { BetaBadge, FeedbackButton } from './beta'
 import { WifiOff } from 'lucide-react'
 import { motion } from 'motion/react'
@@ -90,10 +90,10 @@ export function PageEnter({ children, k, className }: { children: ReactNode; k?:
 function parentOf(path: string, loggedIn: boolean) {
   if (path.startsWith('/app/')) {
     const top = `/${path.split('/').filter(Boolean).slice(0, 2).join('/')}`
-    const lists = ['/app/studio', '/app/learn', '/app/missions', '/app/packs', '/app/skilling', '/app/marketing']
+    const lists = ['/app/studio', '/app/ads', '/app/packs']
     return top !== path && lists.includes(top) ? top : '/app'
   }
-  if (path === '/plans') return loggedIn ? '/results' : '/'
+  if (path === '/plans') return loggedIn ? '/app' : '/'
   return loggedIn ? '/app' : '/'
 }
 
@@ -147,11 +147,12 @@ export function FlowLayout({ children, progress, right, wide }: { children: Reac
 
 /** Home and the four studios: Learn (Skilling), Create (Creative), Market (Marketing), Assistant. Profile is the avatar. */
 const NAV = [
-  { to: '/app', key: 'today', icon: House, end: true },
-  { to: '/app/plan', key: 'plan', icon: ListChecks, end: false },
+  // v2: Home, Create (posts, posters, videos), Ads, Leads and the Business (brand kit, page and links).
+  { to: '/app', key: 'home', icon: House, end: true },
   { to: '/app/studio', key: 'createTab', icon: MagicWand, end: false },
-  { to: '/app/marketing', key: 'growTab', icon: ChartLineUp, end: false },
-  { to: '/app/coach', key: 'assistantTab', icon: ChatsCircle, end: false },
+  { to: '/app/ads', key: 'ads', icon: Megaphone, end: false },
+  { to: '/app/leads', key: 'leads', icon: Users, end: false },
+  { to: '/app/me', key: 'business', icon: Storefront, end: false },
 ] as const
 
 export function AppLayout() {
@@ -203,6 +204,11 @@ export function AppLayout() {
       </header>
 
       <main className={cn('relative mx-auto max-w-3xl px-4', immersive ? 'pb-0 pt-0' : 'pb-32 pt-5 lg:pb-16 lg:pt-8')}>
+        {import.meta.env.VITE_DEMO === '1' && !immersive && (
+          <p className="mb-4 rounded-full border border-dashed border-line-strong px-3 py-1.5 text-center text-xs text-muted">
+            <b className="text-fg">{t('demo.bannerTag')}</b> · {t('demo.banner')}
+          </p>
+        )}
         <PageEnter k={pathname}>{outlet}</PageEnter>
       </main>
 
@@ -235,9 +241,9 @@ export function RequireAuth({ children, needInterview = true, needPlan = false }
   if (isLoading) return <PageLoader />
   if (isError) return <ErrorState onRetry={() => refetch()} />
   if (!me) return <Navigate to={`/start?next=${encodeURIComponent(loc.pathname)}`} replace />
-  if (needInterview && !me.interview_completed) return <Navigate to="/interview" replace />
+  if (needInterview && !me.interview_completed) return <Navigate to="/describe" replace />
   // After the free trial owners still open the app (their profile and progress); new work asks for a plan.
-  if (needPlan && !me.has_plan && !me.member && !loc.pathname.startsWith('/app/me')) return <Navigate to="/results" replace />
+  if (needPlan && !me.has_plan && !me.member && !loc.pathname.startsWith('/app/me')) return <Navigate to="/plans" replace />
   return <>{children}</>
 }
 

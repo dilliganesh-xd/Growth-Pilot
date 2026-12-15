@@ -13,6 +13,7 @@ export const AREA_WEIGHTS: Record<AreaKey, number> = {
 
 export interface Me {
   id: number
+  is_staff?: boolean
   name: string
   first_name: string
   phone: string
@@ -320,4 +321,131 @@ export interface ReadyData {
   festival: { id: number; name: Tr; date: string } | null; language: Lang
   headline: string; cta: string; caption: string; status: string; message: string; tip: string
   shared: ReadyItem[]; again_left: number; streak: number; has_products: boolean
+}
+
+/* --- v2: from one line to a WhatsApp lead (apps/marketing) --- */
+export type AdStatus = 'draft' | 'launched' | 'paused' | 'ended'
+export type Gender = 'all' | 'women' | 'men'
+export interface AdData {
+  id: number; line: string; product: string; objective: 'messages' | 'leads' | 'traffic'; language: Lang
+  headline: string; primary_text: string; poster_headline: string; poster_cta: string; offer: string; whatsapp_text: string
+  location: string; radius_km: number; age_min: number; age_max: number; gender: Gender; interests: string[]; platforms: ('facebook' | 'instagram')[]
+  daily_budget: number; days: number; total_budget: number; start_date: string | null
+  status: AdStatus; launch_mode: 'guided' | 'meta'; launched_at: string | null; spent: number | null; messages: number | null; leads: number
+  link: { code: string; clicks: number } | null; created_at: string
+  reach: number | null; impressions: number | null; meta_status: string; review_note: string; synced_at: string | null; on_meta: boolean
+  /** Meta's full results at the last sync (null until the first). */
+  insights: AdInsights | null
+  /** This ad in Meta's own Ads Manager ('' when not on Meta). */
+  ads_manager_url?: string
+  creatives: AdCreativeData[]
+}
+export interface AdCreativeData { id: number; kind: 'image' | 'video'; url: string; chosen: boolean }
+export interface ProductPhotoData { id: number; url: string; label: string }
+export interface MetaChoices { ad_accounts: { id: string; name: string; currency: string; active: boolean }[]; pages: { id: string; name: string; whatsapp: string }[] }
+export type CheckKey = 'account_active' | 'payment_method' | 'currency_inr' | 'whatsapp_linked'
+export interface AdMoney { limit: number; spent: number; booked: number; left: number }
+/** The Meta Ads Connector for one owner (apps/marketing/connector.py owner_status). */
+export interface ConnectorState {
+  checks: { key: CheckKey; ok: boolean; fix_url: string }[]; checks_ok: boolean; checked_at: string | null
+  limit: number | null; approval_mode: 'each' | 'auto'; agreed_at: string | null; agreed_text: string; can_run: boolean
+  money: AdMoney | null; token_kind: 'user' | 'system'; waiting: number; emergency: boolean; autopilot?: boolean
+}
+export interface MetaState {
+  configured: boolean; test_mode?: boolean; connected: boolean; ready: boolean; name?: string; whatsapp?: string; expires_at?: string | null
+  ad_account?: { id: string; name: string; currency: string } | null; page?: { id: string; name: string } | null; choices?: MetaChoices
+  connector?: ConnectorState | null
+}
+export type AdActor = 'owner' | 'ai' | 'staff' | 'system'
+export interface AdActionRow {
+  id: number; at: string; actor: AdActor; staff: string | null; action: string; ad: { id: number; headline: string } | null
+  amount: number | null; ok: boolean; text: string; error: string; owner?: { id: number; name: string }
+}
+export interface ApprovalData {
+  id: number; kind: 'launch' | 'resume' | 'budget'; amount: number; payload: { daily_budget?: number; days?: number }
+  asked_by: 'ai' | 'staff'; note: string; status: string; error: string; created_at: string; expires_at: string
+  ad: { id: number; headline: string; daily_budget: number; days: number; picture: string | null }; owner: { id: number; name: string }
+}
+export interface OpsOwner {
+  owner_id: number; name: string; shop: string; city: string; ad_account: string; page: string; agreed: boolean
+  approval_mode: 'each' | 'auto'; checks_ok: boolean; checks: Partial<Record<CheckKey, boolean>>; money: AdMoney | null
+  running: number; waiting_approval: number; alerts_week: number
+}
+export interface OpsKey { id: number; name: string; prefix: string; created_at: string; last_used_at: string | null }
+export interface OpsData {
+  owners: OpsOwner[]; approvals: ApprovalData[]; alerts: AdActionRow[]; activity: AdActionRow[]
+  emergency: boolean; test_mode: boolean; configured: boolean; keys: OpsKey[]; mcp_url: string
+}
+export interface AdLaunch { mode: 'guided' | 'meta'; open_url?: string; ad: AdData; whatsapp_number: string; link_url: string }
+export type LeadStatus = 'new' | 'contacted' | 'followup' | 'converted' | 'closed'
+export type LeadSource = 'whatsapp' | 'instagram' | 'facebook' | 'ad' | 'page' | 'walkin' | 'phone' | 'other'
+export interface LeadData {
+  id: number; name: string; phone: string; need: string; source: LeadSource; status: LeadStatus
+  follow_up_on: string | null; value: number | null; note: string; ad: number | null; created_at: string; updated_at: string
+}
+export interface LeadCounts { total: number; by_status: Record<LeadStatus, number>; due: number }
+export interface LeadsData { leads: LeadData[]; counts: LeadCounts }
+export type LinkChannel = 'instagram' | 'facebook' | 'whatsapp' | 'x' | 'youtube' | 'ad' | 'bio' | 'other'
+export interface LinkData { id: number; code: string; label: string; channel: LinkChannel; text: string; ad: number | null; clicks: number; url: string; created_at: string }
+export interface PageData { slug: string; enabled: boolean; headline: string; about: string; offer: string; views: number; url: string; leads: number }
+export interface PublicPageData {
+  slug: string; shop: string; headline: string; about: string; offer: string; city: string; products: string[]; category: Tr | null
+  logo: string; tagline: string; colors: { primary: string; secondary: string }; instagram: string; whatsapp_url: string; language: Lang
+}
+export interface UsagePart { limit: number; used: number; left: number }
+export interface UsageData {
+  tier: Tier; resets_on: string | null; credits: number; ad_credits: number; ads: UsagePart; creatives: UsagePart
+  has_plan: boolean; member: boolean
+}
+
+export type CalKind = 'poster' | 'carousel' | 'reel' | 'ad'
+export type CalStatus = 'planned' | 'made' | 'posted' | 'skipped'
+export interface CalendarItemData {
+  id: number; date: string; kind: CalKind; theme: string; product: string; status: CalStatus; title: string; festival: string
+  words: { headline?: string; cta?: string; caption?: string; tip?: string; slides?: string[] }
+  daily_budget: number | null; days: number | null; total_budget: number | null; ad: { id: number; status: AdStatus } | null
+}
+export interface CalendarMonthData {
+  month: string; today: string; planned: boolean; per_week: number; can_plan: boolean; has_prev: boolean
+  counts: Record<CalKind, number>; items: CalendarItemData[]; festivals: { date: string; name: string }[]
+}
+
+export interface WeekTotals {
+  spent: number; chats: number; cost_per_chat: number | null; reach: number; enquiries: number; bought: number; sales: number
+  value_missing: number; cost_per_customer: number | null; return_per_rupee: number | null; clicks: number; posts_days: number
+}
+export interface WeekAdRow {
+  id: number; headline: string; status: AdData['status']; meta_status: string; launch_mode: string; needs_numbers: boolean
+  spent: number; chats: number; cost_per_chat: number | null; enquiries: number; bought: number; sales: number
+}
+export type NextStepCode = 'fix_ad' | 'follow_up' | 'add_numbers' | 'mark_bought' | 'add_value' | 'new_picture' | 'cost_rising'
+  | 'keep_running' | 'first_ad' | 'run_again' | 'new_ad' | 'share_posts' | 'share_page'
+export interface WeekResults {
+  week_start: string; week_end: string; is_current: boolean; today: string; has_prev: boolean; has_next: boolean
+  numbers: WeekTotals; previous: WeekTotals; sources: Partial<Record<LeadSource, number>>; ads: WeekAdRow[]
+  open_leads: { new: number; due: number }; next_steps: { code: NextStepCode; to: string; params: Record<string, string | number> }[]
+  empty: boolean
+}
+
+export interface DashboardData {
+  leads: LeadCounts; leads_week: number; bought_month: number; bought_value_month: number; clicks_week: number
+  ads_running: number; ads_total: number; page: { slug: string; views: number } | null
+}
+
+/** One row of Meta's results: rupees, people and WhatsApp chats. */
+export interface InsightRow { spent: number; reach: number; impressions: number; clicks: number; chats: number }
+export interface AdInsights {
+  total: InsightRow & { frequency: number; ctr: number; cpm: number }
+  days: (InsightRow & { date: string })[]
+  places: (InsightRow & { place: string })[]
+  people: (InsightRow & { age: string; gender: string })[]
+}
+/** Every campaign on the owner's Meta ad account, also ones made in Ads Manager (ad: null). */
+export interface MetaCampaignRow extends InsightRow {
+  id: string; name: string; objective: string; status: string; daily_budget: number | null; lifetime_budget: number | null
+  start: string | null; end: string | null; ad: number | null; headline: string; ads_manager_url: string
+}
+export interface MetaAccountAds {
+  month: InsightRow; campaigns: MetaCampaignRow[]; ads_manager_url: string; synced_at: string
+  account: { status: number; disable_reason: number | null; currency: string; payment: string; spend_cap: number | null }
 }

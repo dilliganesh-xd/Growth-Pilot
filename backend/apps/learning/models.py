@@ -545,6 +545,7 @@ class DailyReminder(models.Model):
     last_festival = models.PositiveIntegerField(null=True, blank=True, help_text="Festival id of the last festival message")
     last_checkin = models.DateField(null=True, blank=True, help_text="Last monthly check-in message")
     last_post = models.DateField(null=True, blank=True, help_text="Last 'you planned a post today' message")
+    last_trial = models.DateField(null=True, blank=True, help_text="Last 'your free trial ends tomorrow' message")
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):

@@ -1,6 +1,6 @@
 """Sends the daily reminders that are due. Run every 15 minutes, e.g. cron:
 
-    */15 * * * * cd /srv/ingage/backend && .venv/bin/python manage.py send_daily_reminders
+    */15 * * * * cd /srv/growthpilot/backend && .venv/bin/python manage.py send_daily_reminders
 """
 from django.core.management.base import BaseCommand
 

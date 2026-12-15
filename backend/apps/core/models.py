@@ -5,6 +5,10 @@ from django.db import models
 class SiteConfig(models.Model):
     """Single row of pilot switches the team can change from the admin."""
 
+    meta_emergency_stop = models.BooleanField(
+        default=False, help_text="On: every ad Growth Pilot runs on Meta is paused and nothing can launch or resume "
+                                 "(apps/marketing/connector.py). Turn it on from the ops page or here.")
+
     challenge_daily_unlock = models.BooleanField(
         default=False, help_text="Off: the next day opens as soon as the owner finishes one (no waiting). "
                                  "On: one day per calendar day.")
@@ -69,7 +73,7 @@ class Story(models.Model):
 
     kind = models.CharField(max_length=10, choices=KIND_CHOICES, default="owner")
     name = models.CharField(max_length=80)
-    business = models.CharField(max_length=120, help_text="Owner: business type and name. Founder: role, e.g. Founder, InGage AI")
+    business = models.CharField(max_length=120, help_text="Owner: business type and name. Founder: role, e.g. Founder, Growth Pilot")
     city = models.CharField(max_length=60, blank=True)
     photo = models.FileField(upload_to="stories/", blank=True, help_text="A real photo, used with permission")
     quote = models.TextField(help_text="In their own words")

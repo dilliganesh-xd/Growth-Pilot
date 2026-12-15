@@ -12,7 +12,7 @@ from apps.core.api import AppError
 
 from .models import PushSubscription
 
-log = logging.getLogger("ingage.reminders")
+log = logging.getLogger("growthpilot.reminders")
 
 
 def enabled():

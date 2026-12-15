@@ -11,7 +11,7 @@ def refresh_memory(user_id):
             llm.update_memory(user)
         except Exception:  # noqa: BLE001 - memory is best effort
             import logging
-            logging.getLogger("ingage").exception("memory update failed")
+            logging.getLogger("growthpilot").exception("memory update failed")
 
 
 @shared_task(ignore_result=True)

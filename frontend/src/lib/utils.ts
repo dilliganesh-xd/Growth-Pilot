@@ -7,6 +7,18 @@ export function cn(...inputs: ClassValue[]) {
 
 export const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`
 
+/** What a mobile number field keeps: digits only, without a +91 or leading 0 (pasted or typed), at most 10. */
+export function tenDigits(raw: string) {
+  let d = raw.replace(/\D/g, '')
+  if (raw.trim().startsWith('+') && d.startsWith('91')) d = d.slice(2) // "+91…" typed key by key
+  else if (d.length > 10 && d.startsWith('91')) d = d.slice(2) // "91 98765 43210"
+  else if (d.length > 10 && d.startsWith('0')) d = d.slice(1) // "098765 43210"
+  return d.slice(0, 10)
+}
+
+/** A 10-digit Indian mobile number (starts with 6, 7, 8 or 9), like the server checks. */
+export const isMobile = (v: string) => /^[6-9]\d{9}$/.test(v)
+
 export function shareOnWhatsApp(text: string) {
   window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener')
 }

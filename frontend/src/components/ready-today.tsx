@@ -5,7 +5,6 @@ import {
 import { useMutation } from '@tanstack/react-query'
 import { Check, Copy, Loader2 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useErrorText } from './generator'
 import { ShareSheet } from './share-sheet'
@@ -95,7 +94,7 @@ function ReadyPack({ data }: { data: ReadyData }) {
   const errText = useErrorText()
   const { data: biz } = useBusiness()
   const shop = biz?.fields.shop_name ?? ''
-  const { palette, logo, style: brandStyle, colors, contact } = useBrandAssets()
+  const { palette, logo, style: brandStyle, colors, contact, art } = useBrandAssets()
   const { img: photo } = useProductPhoto()
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -113,7 +112,7 @@ function ReadyPack({ data }: { data: ReadyData }) {
     const timer = setTimeout(() => {
       renderPoster({
         layout: data.layout, theme: 'navy', style: dayStyle(data.theme, brandStyle), colors, contact, palette, logo,
-        headline: headline.trim() || data.headline, cta: data.cta, product: data.product, offer: offer.trim(), shop, photo,
+        headline: headline.trim() || data.headline, cta: data.cta, product: data.product, offer: offer.trim(), shop, photo, art,
       }).then((b) => {
         if (!alive) return
         setBlob(b)
@@ -127,7 +126,7 @@ function ReadyPack({ data }: { data: ReadyData }) {
       alive = false
       clearTimeout(timer)
     }
-  }, [data, headline, offer, shop, photo, logo, brandStyle, colors, contact, palette])
+  }, [data, headline, offer, shop, photo, logo, brandStyle, colors, contact, palette, art])
 
   const mark = useMutation({
     mutationFn: (item: ReadyItem) => api.post<ReadyData>('ready/shared', { item }),
@@ -260,7 +259,6 @@ function ReadyPack({ data }: { data: ReadyData }) {
           <div className="min-w-0 text-sm">
             <p className="font-bold text-fg">{t('ready.why')}</p>
             <p className="mt-0.5 leading-relaxed text-muted">{data.tip}</p>
-            <Link to="/app/learn" className="mt-1 inline-block font-semibold text-primary hover:underline">{t('ready.learnMore')}</Link>
           </div>
         </div>
 

@@ -2,7 +2,7 @@
  * Keeps the poster or video the owner made today on this phone (IndexedDB), so the Run step
  * still has it after a reload. Pictures never leave the phone; the server only keeps the words.
  */
-const DB = 'ingage-made'
+const DB = 'gp-made'
 const STORE = 'files'
 
 function open(): Promise<IDBDatabase> {

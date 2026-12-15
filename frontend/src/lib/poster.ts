@@ -42,6 +42,8 @@ export interface PosterSpec {
   contact?: { phone?: string; instagram?: string } | null
   /** A ready boutique template (Royal Silk, Blush Edit, Festive Bloom): its own colours, the logo and contact strip. */
   template?: PosterTemplate
+  /** Without a photo: a drawn kurti (boutiques) or the product's first letter in a ring (every other business). */
+  art?: 'garment' | 'monogram'
 }
 
 export const W = 1080
@@ -827,8 +829,29 @@ function boutiqueBlock(ctx: CanvasRenderingContext2D, s: PosterSpec, shape: Shap
   const circle = shape === 'circle'
   const gh = circle ? h * 0.6 : Math.min(h * 0.62, w * 1.05)
   const top = shape === 'arch' ? y + h * 0.16 : circle ? y + h * 0.1 : y + h * 0.08
-  garment(ctx, x + w / 2, top, gh, c.dress)
   const name = s.product || s.shop
+  if (s.art === 'monogram') {
+    // Not a clothes shop: a ring with the product's first letter, in the template's colours.
+    const r = gh * 0.36
+    const cy = top + gh * 0.42
+    ctx.fillStyle = c.dress.a
+    ctx.beginPath()
+    ctx.arc(x + w / 2, cy, r, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.strokeStyle = c.dress.trim
+    ctx.lineWidth = Math.max(4, r * 0.06)
+    ctx.beginPath()
+    ctx.arc(x + w / 2, cy, r * 0.86, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.fillStyle = c.dress.trim
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.font = serifFont(Math.round(r * 1.05), 700, true)
+    ctx.fillText((name || '★').trim().slice(0, 1).toUpperCase(), x + w / 2, cy + r * 0.04)
+    ctx.textBaseline = 'alphabetic'
+  } else {
+    garment(ctx, x + w / 2, top, gh, c.dress)
+  }
   if (name) {
     ctx.fillStyle = c.fg
     ctx.textAlign = 'center'

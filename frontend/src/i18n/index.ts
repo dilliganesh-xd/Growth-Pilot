@@ -12,7 +12,7 @@ export const LANGS: { code: Lang; native: string; english: string }[] = [
   { code: 'hi', native: 'हिन्दी', english: 'Hindi' },
 ]
 
-export const langStore = storage<Lang>('ingage.lang', 'en')
+export const langStore = storage<Lang>('gp.lang', 'en')
 
 function initialLang(): Lang {
   const saved = langStore.get()

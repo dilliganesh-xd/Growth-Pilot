@@ -12,10 +12,11 @@ import { Field, Input } from '@/components/ui/primitives'
 import { useT } from '@/i18n'
 import { api, ApiError } from '@/lib/api'
 import { clearGuestAnswers, hasGuestAnswers, uploadGuestAnswers } from '@/lib/onboarding'
+import { finishGuestDescribe, loadGuestDescribe } from '@/lib/guest-describe'
 import { clearInvite, storedInvite } from '@/lib/invite'
 import { queryClient, useMe, useSite } from '@/lib/queries'
 import type { Me } from '@/lib/types'
-import { cn } from '@/lib/utils'
+import { cn, tenDigits } from '@/lib/utils'
 
 interface OtpResponse { sent: boolean; is_new: boolean; resend_after: number; dev_code?: string }
 
@@ -27,6 +28,10 @@ export default function Start() {
   const { data: me, isLoading } = useMe()
   // Coming straight from the questions: the report is waiting behind this step.
   const fromOnboarding = params.get('from') === 'onboarding' && hasGuestAnswers()
+  // v2: they described the business and saw their first ad; the number saves it.
+  const savingAd = params.get('from') === 'ad' && !!loadGuestDescribe()
+  // While sign-up saves the guest's ad, this page must not redirect on its own.
+  const [finishing, setFinishing] = useState(false)
 
   const [step, setStep] = useState<'phone' | 'code'>('phone')
   const [phone, setPhone] = useState('')
@@ -63,6 +68,23 @@ export default function Start() {
     onSuccess: async (r) => {
       clearInvite()
       const next = params.get('next')
+      const guest = loadGuestDescribe()
+      if (guest) {
+        // Described before signing up: save what they typed, their logo and photos, and the ad they saw, then open it.
+        // The same for a number that already had an account: what they just gave us is the newest.
+        setFinishing(true)
+        try {
+          const adId = await finishGuestDescribe(guest, r.me)
+          // Signed in now: the app must know before the ad opens, or it sends them back to sign-up.
+          queryClient.setQueryData(['me'], await api.get<Me>('me'))
+          nav(`/app/ads/${adId}`, { replace: true })
+          queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'me' })
+          return
+        } catch {
+          // Something failed: the describe page picks it up again.
+          setFinishing(false)
+        }
+      }
       if (r.me.interview_completed) clearGuestAnswers()
       else if (hasGuestAnswers()) {
         // Answered before the OTP ("Start my 7 free days"): save the answers, build the report, start the trial.
@@ -80,7 +102,7 @@ export default function Start() {
       }
       await queryClient.invalidateQueries({ queryKey: ['interview'] })
       queryClient.setQueryData(['me'], r.me)
-      nav(next && next.startsWith('/') ? next : r.me.interview_completed ? '/app' : '/interview', { replace: true })
+      nav(next && next.startsWith('/') ? next : r.me.interview_completed ? '/app' : '/describe', { replace: true })
     },
     onError: (e) => {
       if (e instanceof ApiError && e.code === 'name_required') setIsNew(true)
@@ -88,7 +110,8 @@ export default function Start() {
   })
 
   if (isLoading) return <PageLoader />
-  if (me) return <Navigate to={me.interview_completed ? '/app' : '/interview'} replace />
+  const nextPath = params.get('next')
+  if (me && !finishing) return <Navigate to={nextPath?.startsWith('/') && me.interview_completed ? nextPath : me.interview_completed ? '/app' : '/describe'} replace />
 
   const phoneValid = /^[6-9]\d{9}$/.test(phone)
   const inviteErr = send.error instanceof ApiError && send.error.code.startsWith('invite') ? send.error : null
@@ -103,8 +126,8 @@ export default function Start() {
             <GlowRing size={128} className="mx-auto mt-2">
               <LogoMark className="h-12 w-12" />
             </GlowRing>
-            <h1 className="mt-7 text-center text-[32px]">{fromOnboarding ? t('start.reportTitle') : t('start.phoneTitle')}</h1>
-            <p className="mx-auto mt-2 max-w-sm text-center text-muted">{fromOnboarding ? t('start.reportSub') : t('start.phoneSub')}</p>
+            <h1 className="mt-7 text-center text-[32px]">{savingAd ? t('v2.save.title') : fromOnboarding ? t('start.reportTitle') : t('start.phoneTitle')}</h1>
+            <p className="mx-auto mt-2 max-w-sm text-center text-muted">{savingAd ? t('v2.save.sub') : fromOnboarding ? t('start.reportSub') : t('start.phoneSub')}</p>
             <form
               className="mt-6 space-y-5"
               onSubmit={(e) => {
@@ -123,7 +146,7 @@ export default function Start() {
                     placeholder="98765 43210"
                     value={phone}
                     autoFocus
-                    onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '').slice(0, 10))}
+                    onChange={(e) => setPhone(tenDigits(e.target.value))}
                     className="text-lg tracking-wide"
                   />
                 </div>

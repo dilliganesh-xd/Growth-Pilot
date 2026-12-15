@@ -13,7 +13,7 @@ import { api } from '@/lib/api'
 import { queryClient, useDaily, useMe } from '@/lib/queries'
 import type { Lang } from '@/lib/types'
 
-const LANG_KEY = 'ingage.langPicked'
+const LANG_KEY = 'gp.langPicked'
 export const langPicked = () => {
   try {
     return !!localStorage.getItem(LANG_KEY)
@@ -179,7 +179,7 @@ export function PostedPrompt({ onYes, loading, sent = false }: { onYes: () => vo
 }
 
 export function useTourSeen() {
-  const key = 'ingage.tourSeen'
+  const key = 'gp.tourSeen'
   const seen = (() => {
     try {
       return !!localStorage.getItem(key)

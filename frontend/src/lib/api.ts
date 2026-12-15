@@ -70,6 +70,28 @@ export async function request<T>(method: string, url: string, body?: unknown): P
   return data as T
 }
 
+/** Sends files (multipart). Photos, posters and reels for ads; the static demo keeps them in the browser. */
+export async function upload<T>(url: string, form: FormData): Promise<T> {
+  if (import.meta.env.VITE_DEMO === '1') {
+    const { demoRequest } = await import('@/demo/server')
+    return demoRequest('POST', url, Object.fromEntries(form.entries())) as Promise<T>
+  }
+  await ensureCsrf()
+  let res: Response
+  try {
+    res = await fetch(`/api/${url}`, { method: 'POST', credentials: 'include', headers: { 'X-CSRFToken': getCookie('csrftoken') ?? '' }, body: form })
+  } catch {
+    throw unreachable()
+  }
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    const err = (data as { error?: { code?: string; message?: string } }).error ?? {}
+    if (res.status === 413) throw new ApiError(413, 'too_big', 'This file is too big. Please choose a smaller one.')
+    throw new ApiError(res.status, err.code ?? 'error', err.message ?? 'Something went wrong.', err as Record<string, unknown>)
+  }
+  return data as T
+}
+
 export const api = {
   get: <T>(url: string) => request<T>('GET', url),
   post: <T>(url: string, body: unknown = {}) => request<T>('POST', url, body),

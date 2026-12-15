@@ -154,6 +154,17 @@ def delete_account(request):
         raise AppError("confirm_required", "Type DELETE to confirm.")
     user = request.user
     from apps.billing.models import Order  # local import avoids a cycle
+    from apps.marketing import connector
+    from apps.marketing.models import MetaConnection
+    # Ads launched through Growth Pilot would keep spending with no way left to stop them here: pause them first.
+    if MetaConnection.objects.filter(user=user).exclude(token_enc="").exists():
+        try:
+            failed = connector.stop_all(user, connector.OWNER, "Account deleted")["failed"]
+        except AppError:
+            failed = []  # the Meta connection no longer works, so there is nothing we can pause
+        if failed:
+            raise AppError("ads_still_running", "We could not pause all your Facebook and Instagram ads. "
+                           "Please try again, or stop them in Meta first.", status_code=409)
     Order.objects.filter(user=user).update(user=None, phone_last4=user.phone[-4:])
     logout(request)
     user.delete()

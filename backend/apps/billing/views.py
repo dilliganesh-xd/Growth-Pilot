@@ -19,10 +19,11 @@ from apps.core.api import AppError
 from apps.core.i18n import tr, tr_lines
 from apps.core.models import SiteConfig, track
 
-from .access import active_entitlement, has_tier, tier
+from . import allowance
+from .access import active_entitlement, has_plan, has_tier, is_member, tier
 from .models import Entitlement, ImageCredit, Order, Plan, RefundRequest, Subscription
 
-log = logging.getLogger("ingage")
+log = logging.getLogger("growthpilot")
 
 
 def mock_mode():
@@ -118,7 +119,7 @@ def plan_row(p):
 
 def tier_facts(user, segment):
     """What each tier gets, from the same rules the API enforces, so the comparison table never drifts."""
-    from apps.coach.images import ALLOWANCE
+    from .allowance import ALLOWANCE, VIDEOS
     from apps.coach.limits import DAILY_LIMITS
     from apps.learning.models import TIER_RANK, ChallengeDay, Lesson, Pack
 
@@ -132,7 +133,10 @@ def tier_facts(user, segment):
             "weekly_tasks": weekly_tasks if TIER_RANK[t] >= TIER_RANK["growth"] else 0,
             "coach_per_day": DAILY_LIMITS["coach"][t],
             "helpers_per_day": DAILY_LIMITS["generate"][t],
-            "images_per_month": ALLOWANCE.get(t, 0),
+            "ads_per_month": ALLOWANCE.get(t, (0, 0))[0],
+            "creatives_per_month": ALLOWANCE.get(t, (0, 0))[1],
+            "videos_per_month": VIDEOS.get(t, 0),
+            "images_per_month": ALLOWANCE.get(t, (0, 0))[1],
             # Growth Pro includes every pack (apps/learning/packs.pack_state).
             "packs_included": Pack.objects.filter(active=True, coming_soon=False).filter(
                 **({} if t == "pro" else {"included_in__in": [k for k, r in TIER_RANK.items() if 0 < r <= TIER_RANK[t]]})).count(),
@@ -176,7 +180,14 @@ def plans(request):
         "mode": "mock" if mock_mode() else "razorpay",
         "refund_days": SiteConfig.get().refund_window_days,
         "tiers": tier_facts(user, biz.segment if biz else None),
+        "usage": allowance.usage_json(user),
     })
+
+
+@api_view(["GET"])
+def usage(request):
+    """This month's AI ads and creatives: what the plan gives, what is used, credits left (apps/billing/allowance.py)."""
+    return Response(allowance.usage_json(request.user) | {"has_plan": has_plan(request.user), "member": is_member(request.user)})
 
 
 @api_view(["POST"])
@@ -198,7 +209,7 @@ def checkout(request):
         return Response({"order_id": order.pk, "mode": "mock", "amount_inr": plan.price_inr, "recurring": False})
     try:
         rzp_order = _rzp().order.create({
-            "amount": plan.price_inr * 100, "currency": "INR", "receipt": f"ingage-{order.pk}",
+            "amount": plan.price_inr * 100, "currency": "INR", "receipt": f"gp-{order.pk}",
             "notes": {"order_id": str(order.pk), "plan": plan.code},
         })
     except Exception as exc:  # noqa: BLE001

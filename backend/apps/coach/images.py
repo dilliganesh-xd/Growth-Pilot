@@ -3,7 +3,7 @@
 The app asks for a background *style* (festive lights, wedding flowers, ...), never free text, so every
 image is safe, has no words in it, and can be shared between owners. A style has a few variants; once a
 variant exists it is reused for everyone at no cost. Every request still uses one image from the owner's
-allowance (20 a month on Growth, 75 on Growth Pro, plus bought credits), so the rule stays simple.
+AI creatives (the plan's monthly allowance, then bought credits: apps/billing/allowance.py), so the rule stays simple.
 
 Providers: "mock" (a drawn pattern, no cost), "gemini" or "openai". Keys stay on the server.
 """
@@ -15,16 +15,11 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.core.files.base import ContentFile
-from django.db.models import Sum
-from django.utils import timezone
-
-from apps.billing.access import tier
 
 from .models import ImageJob
 
-log = logging.getLogger("ingage")
+log = logging.getLogger("growthpilot")
 
-ALLOWANCE = {"growth": 20, "pro": 75}
 VARIANTS = 4
 COMMON = ("Background only, for a product poster for a small shop in India. Keep the centre calm and simple so a product "
           "photo and big text can sit on top. No text, no letters, no numbers, no logos, no people, no faces. Portrait 4:5.")
@@ -61,15 +56,13 @@ def _counted(user):
 
 
 def quota(user):
-    """Monthly allowance first, then bought credits. Warn at 80% of the allowance."""
-    allowance = ALLOWANCE.get(tier(user), 0)
-    month_start = timezone.localtime().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    used = _counted(user).filter(paid_with="allowance", created_at__gte=month_start).count()
-    bought = user.image_credits.aggregate(n=Sum("images"))["n"] or 0
-    credits_left = max(0, bought - _counted(user).filter(paid_with="credit").count())
-    left = max(0, allowance - used) + credits_left
-    return {"allowance": allowance, "used": used, "credits": credits_left, "left": left,
-            "warn": bool(allowance) and used >= allowance * 0.8 and left > 0}
+    """The plan's AI creatives (shared with posts, captions and poster words), then bought credits.
+    Warn at 80% of the allowance."""
+    from apps.billing import allowance
+    u = allowance.usage(user)
+    c = u["creatives"]
+    return {"allowance": c["limit"], "used": c["used"], "credits": u["credits"], "left": c["left"],
+            "warn": bool(c["limit"]) and c["used"] >= c["limit"] * 0.8 and c["left"] > 0}
 
 
 # --- Providers ------------------------------------------------------------------------
@@ -136,11 +129,14 @@ def _generate(style):
 
 def start(user, style):
     """Creates the job and charges one image. The picture is made by `make(job)` (a background task)."""
-    q = quota(user)
-    allowance_left = q["allowance"] - q["used"]
-    paid_with = "allowance" if allowance_left > 0 else "credit"
+    from apps.billing import allowance
+    allowance.check(user, "creative")
     variant = _counted(user).filter(style=style).count() % VARIANTS + 1
-    return ImageJob.objects.create(user=user, style=style, variant=variant, paid_with=paid_with)
+    job = ImageJob.objects.create(user=user, style=style, variant=variant)
+    use = allowance.spend(user, "creative", "background", ref=f"image:{job.pk}")
+    job.paid_with = use.paid_with
+    job.save(update_fields=["paid_with"])
+    return job
 
 
 def make(job):
@@ -162,6 +158,8 @@ def make(job):
         log.exception("image job %s failed", job.pk)
         job.status = "failed"
         job.error = str(exc)[:200]
+        from apps.billing.allowance import give_back
+        give_back(f"image:{job.pk}")
     job.save()
     return job
 

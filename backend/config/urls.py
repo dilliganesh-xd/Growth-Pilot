@@ -11,6 +11,10 @@ from apps.growth import views as growth
 from apps.core import beta
 from apps.learning import calendar, daily, missions, packs, push, ready, weekly_plan
 from apps.learning import views as learning
+from apps.marketing import calendar_plan as marketing_calendar
+from apps.marketing import mcp as marketing_mcp
+from apps.marketing import meta_views, ops_views, studio_views
+from apps.marketing import views as marketing
 
 admin.site.site_header = "Growth Pilot admin"
 admin.site.site_title = "Growth Pilot"
@@ -20,6 +24,48 @@ api = [
     path("health", core.health),
     path("beta/waitlist", beta.waitlist),
     path("feedback", beta.feedback),
+    path("describe", marketing.describe),
+    path("dashboard", marketing.dashboard),
+    path("results/week", marketing.results_week),
+    path("ads/preview", marketing.ad_preview),
+    path("ads", marketing.ads),
+    path("ads/<int:pk>", marketing.ad_detail),
+    path("ads/<int:pk>/launch", marketing.ad_launch),
+    path("ads/<int:pk>/status", marketing.ad_status),
+    path("ads/<int:pk>/meta", meta_views.ad_meta),
+    path("ads/<int:pk>/creatives", meta_views.creatives),
+    path("ads/<int:pk>/creatives/<int:cid>", meta_views.creative_detail),
+    path("meta", meta_views.meta_status),
+    path("meta/connect", meta_views.meta_connect),
+    path("meta/callback", meta_views.meta_callback),
+    path("meta/select", meta_views.meta_select),
+    path("meta/check", meta_views.meta_check),
+    path("meta/consent", meta_views.meta_consent),
+    path("meta/activity", meta_views.meta_activity),
+    path("meta/stop-all", meta_views.meta_stop_all),
+    path("meta/ads", meta_views.meta_ads),
+    path("meta/campaigns/<str:cid>/pause", meta_views.meta_campaign_pause),
+    path("meta/deauthorize", meta_views.meta_deauthorize),
+    path("meta/data-deletion", meta_views.meta_data_deletion),
+    path("meta/deletion/<str:code>", meta_views.meta_deletion_status),
+    path("approvals", meta_views.approvals),
+    path("approvals/<int:pk>", meta_views.approval_detail),
+    path("ops/ads", ops_views.ops_ads),
+    path("ops/emergency", ops_views.ops_emergency),
+    path("ops/keys", ops_views.ops_keys),
+    path("ops/keys/<int:pk>", ops_views.ops_key_detail),
+    path("studio", studio_views.status),
+    path("studio/posters", studio_views.posters),
+    path("studio/video", studio_views.video),
+    path("studio/jobs/<int:pk>", studio_views.job_detail),
+    path("photos", meta_views.photos),
+    path("photos/<int:pk>", meta_views.photo_detail),
+    path("leads", marketing.leads),
+    path("leads/<int:pk>", marketing.lead_detail),
+    path("links", marketing.links),
+    path("page", marketing.page),
+    path("p/<slug:slug>", marketing.public_page),
+    path("p/<slug:slug>/enquiry", marketing.public_enquiry),
     path("ready", ready.ready),
     path("ready/again", ready.ready_again),
     path("ready/shared", ready.ready_shared),
@@ -59,6 +105,11 @@ api = [
     path("challenge/<int:day>/done", learning.challenge_day_done),
     path("content", learning.content),
     path("calendar", calendar.calendar_week),
+    path("calendar/month", marketing_calendar.month_view),
+    path("calendar/plan", marketing_calendar.plan_view),
+    path("calendar/items/<int:pk>", marketing_calendar.item_view),
+    path("calendar/items/<int:pk>/write", marketing_calendar.item_write),
+    path("calendar/items/<int:pk>/ad", marketing_calendar.item_ad),
     path("content/<int:pk>", learning.content_item),
 
     path("plans", billing.plans),
@@ -68,6 +119,7 @@ api = [
     path("checkout/verify", billing.verify),
     path("checkout/failed", billing.payment_failed),
     path("billing", billing.billing),
+    path("usage", billing.usage),
     path("billing/refund", billing.request_refund),
     path("billing/subscription/cancel", billing.cancel_subscription),
     path("webhooks/razorpay", billing.webhook),
@@ -109,10 +161,14 @@ urlpatterns = [
     path("admin/metrics/", core.metrics, name="metrics"),
     path("admin/", admin.site.urls),
     path("api/", include(api)),
+    # Tracked WhatsApp links: count the click, open the owner's chat (apps/marketing).
+    path("w/<str:code>", marketing.go),
+    # The Growth Pilot MCP server for the team (apps/marketing/mcp.py): Claude Desktop / Claude Code.
+    path("mcp", marketing_mcp.endpoint),
 ]
 
 # In production Django also serves the built React app (one origin, cookie auth).
 urlpatterns += [re_path(r"^media/(?P<path>.*)$", serve, {"document_root": settings.MEDIA_ROOT})]
 
 if settings.FRONTEND_DIST.exists():
-    urlpatterns += [re_path(r"^(?!api/|admin/|static/|media/).*$", core.spa)]
+    urlpatterns += [re_path(r"^(?!api/|admin/|static/|media/|w/|mcp$).*$", core.spa)]

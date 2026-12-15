@@ -1,4 +1,4 @@
-# Production-like stack on one machine: app, Celery worker, Postgres and Redis.
+# Production-like stack on one machine: app, Celery worker, scheduler, Postgres and Redis.
 # Put real values in a .env file next to this one (see backend/.env.example), then:
 #   docker compose up -d --build
 #   docker compose exec web python manage.py seed            # first time only
@@ -8,12 +8,12 @@ services:
     build: .
     env_file: .env
     environment:
-      DATABASE_URL: postgres://ingage:${POSTGRES_PASSWORD}@db:5432/ingage
+      DATABASE_URL: postgres://growthpilot:${POSTGRES_PASSWORD}@db:5432/growthpilot
       REDIS_URL: redis://redis:6379/0
     ports:
       - "${WEB_PORT:-8000}:8000"
     volumes:
-      - media:/app/backend/media   # lesson pictures uploaded in the admin
+      - media:/app/backend/media   # uploads: logos, product photos, ad pictures
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_started }
@@ -23,9 +23,26 @@ services:
     build: .
     env_file: .env
     environment:
-      DATABASE_URL: postgres://ingage:${POSTGRES_PASSWORD}@db:5432/ingage
+      DATABASE_URL: postgres://growthpilot:${POSTGRES_PASSWORD}@db:5432/growthpilot
       REDIS_URL: redis://redis:6379/0
     command: celery -A config worker --loglevel=info --concurrency=2
+    volumes:
+      - media:/app/backend/media   # AI backgrounds made here are served by web
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_started }
+    restart: unless-stopped
+
+  # Timed jobs: reminders every 15 min, Meta results hourly, the AI ad check each morning (run only one).
+  scheduler:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://growthpilot:${POSTGRES_PASSWORD}@db:5432/growthpilot
+      REDIS_URL: redis://redis:6379/0
+    command: python manage.py run_schedule
+    volumes:
+      - media:/app/backend/media   # ad pictures are sent to Meta from here
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_started }
@@ -34,13 +51,13 @@ services:
   db:
     image: postgres:17-alpine
     environment:
-      POSTGRES_DB: ingage
-      POSTGRES_USER: ingage
+      POSTGRES_DB: growthpilot
+      POSTGRES_USER: growthpilot
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ingage"]
+      test: ["CMD-SHELL", "pg_isready -U growthpilot"]
       interval: 5s
       retries: 10
     restart: unless-stopped

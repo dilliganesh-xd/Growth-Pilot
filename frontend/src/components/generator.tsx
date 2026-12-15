@@ -11,6 +11,7 @@ import { cn, copyText, shareOnWhatsApp } from '@/lib/utils'
 import { PhotoTip, PostMaker } from './post-maker'
 import { Button } from './ui/button'
 import { Badge, Field, Input, Skeleton } from './ui/primitives'
+import { OutOfAllowance } from '@/components/allowance'
 
 export function useErrorText() {
   const { t } = useT()
@@ -23,7 +24,7 @@ export function useErrorText() {
   }
 }
 
-const WRITE_KEY = 'ingage.writeIn'
+const WRITE_KEY = 'gp.writeIn'
 const WRITE_LANGS: { code: Lang; label: string }[] = [{ code: 'en', label: 'English' }, { code: 'ta', label: 'தமிழ்' }, { code: 'hi', label: 'हिन्दी' }]
 
 /** The language AI should write in, remembered on this phone. Owners often learn in Tamil but post in English. */
@@ -140,6 +141,7 @@ export function Generator({ kind, label, placeholder, buttonLabel, source, optio
       setSaved(false)
       onGenerated?.(data.items)
       queryClient.invalidateQueries({ queryKey: ['quota'] })
+      queryClient.invalidateQueries({ queryKey: ['usage'] })
     },
   })
 
@@ -181,7 +183,7 @@ export function Generator({ kind, label, placeholder, buttonLabel, source, optio
         </div>
       </form>
 
-      {gen.isError && (
+      {gen.isError && gen.error instanceof ApiError && gen.error.code === 'allowance_used' ? <OutOfAllowance kind="creative" /> : gen.isError && (
         <div className="rounded-2xl border border-warning-soft bg-warning-soft p-4 text-sm text-warning" role="alert">
           {errText(gen.error)}{' '}
           {limitHit && <Link to="/plans" className="font-bold underline">{t('coach.upgrade')}</Link>}

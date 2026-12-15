@@ -10,6 +10,17 @@ SEGMENTS = [
     ("salon", {"en": "Salon & beauty", "ta": "சலூன் & அழகு", "hi": "सैलून और ब्यूटी"}, False),
     ("home_insta", {"en": "Home & Instagram business", "ta": "வீட்டு & Instagram வணிகம்", "hi": "होम और Instagram बिज़नेस"}, False),
     ("retail", {"en": "General retail", "ta": "பொது சில்லறை கடை", "hi": "जनरल रिटेल"}, False),
+    ("restaurant", {"en": "Restaurant & food", "ta": "உணவகம் & உணவு", "hi": "रेस्टोरेंट और खाना"}, False),
+    ("jewellery", {"en": "Jewellery", "ta": "நகைகள்", "hi": "ज्वेलरी"}, False),
+    ("electronics", {"en": "Mobile & electronics", "ta": "மொபைல் & எலக்ட்ரானிக்ஸ்", "hi": "मोबाइल और इलेक्ट्रॉनिक्स"}, False),
+    ("furniture", {"en": "Furniture & home décor", "ta": "ஃபர்னிச்சர் & வீட்டு அலங்காரம்", "hi": "फ़र्नीचर और होम डेकोर"}, False),
+    ("grocery", {"en": "Grocery & supermarket", "ta": "மளிகை & சூப்பர் மார்க்கெட்", "hi": "किराना और सुपरमार्केट"}, False),
+    ("fitness", {"en": "Gym & fitness", "ta": "ஜிம் & உடற்பயிற்சி", "hi": "जिम और फ़िटनेस"}, False),
+    ("classes", {"en": "Classes & tuition", "ta": "வகுப்புகள் & டியூஷன்", "hi": "क्लासेस और ट्यूशन"}, False),
+    ("events", {"en": "Photos, events & decor", "ta": "புகைப்படம், நிகழ்ச்சிகள் & அலங்காரம்", "hi": "फ़ोटो, इवेंट्स और डेकोर"}, False),
+    ("auto", {"en": "Bike & car service", "ta": "பைக் & கார் சர்வீஸ்", "hi": "बाइक और कार सर्विस"}, False),
+    ("travel", {"en": "Travel & tours", "ta": "பயணம் & சுற்றுலா", "hi": "ट्रैवल और टूर"}, False),
+    ("other", {"en": "Other", "ta": "மற்றவை", "hi": "अन्य"}, False),
 ]
 
 # (key, kind, scored, checkin, allow_other, text{}, options[(value, label{}, points{}, reaction{} or None)])

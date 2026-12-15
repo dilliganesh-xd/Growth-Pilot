@@ -162,3 +162,22 @@ class ImageCredit(models.Model):
     order = models.OneToOneField(Order, null=True, blank=True, on_delete=models.SET_NULL, related_name="image_credit")
     images = models.PositiveSmallIntegerField()
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class CreativeUse(models.Model):
+    """One AI ad or one AI creative an owner made, counted against the plan's monthly allowance
+    (apps/billing/allowance.py) or, when that is used up, paid from bought credits."""
+    KINDS = [("ad", "AI ad"), ("creative", "AI creative")]
+    PAID = [("allowance", "Monthly allowance"), ("credit", "Bought credits")]
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="creative_uses")
+    kind = models.CharField(max_length=10, choices=KINDS)
+    paid_with = models.CharField(max_length=10, choices=PAID, default="allowance")
+    units = models.PositiveSmallIntegerField(default=1, help_text="Credits used when paid with credits")
+    feature = models.CharField(max_length=30, blank=True, help_text="ad, posts, posters, pack, photo, background...")
+    ref = models.CharField(max_length=40, blank=True, help_text="e.g. image:12, to give it back if the job fails")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["user", "kind", "created_at"])]

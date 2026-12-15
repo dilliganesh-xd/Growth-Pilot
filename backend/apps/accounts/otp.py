@@ -5,7 +5,7 @@ import urllib.request
 
 from django.conf import settings
 
-log = logging.getLogger("ingage")
+log = logging.getLogger("growthpilot")
 
 
 def send_otp(phone, code):

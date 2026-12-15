@@ -18,6 +18,7 @@ def me_payload(user):
         "challenge_unlocked": challenge_unlocked(user),
         "has_plan": has_plan(user),
         "member": is_member(user),
+        "is_staff": bool(user.is_staff),
         "trial": trial_state(user),
         "support": {"whatsapp": cfg.support_whatsapp, "email": cfg.support_email},
         "beta": {"invited": bool(ent and ent.invite_id), "ends_at": ent.ends_at if ent and ent.invite_id else None},

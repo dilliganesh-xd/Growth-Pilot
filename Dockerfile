@@ -1,4 +1,4 @@
-# InGage AI: one image serves the API, the admin and the built React app.
+# Growth Pilot: one image serves the API, the admin and the built React app.
 
 # 1. Build the frontend
 FROM node:22-alpine AS frontend

@@ -1,5 +1,7 @@
+import { MetaLogo as PMeta, Storefront as PStorefront } from '@phosphor-icons/react'
+import { ProductPhotos } from '@/components/product-photos'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ChevronRight, LifeBuoy, Pencil, Trash2, TrendingUp } from 'lucide-react'
+import { ChevronRight, LifeBuoy, Pencil, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -8,13 +10,12 @@ import { useErrorText } from '@/components/generator'
 import { BrandCard, GoalCard } from '@/components/brand-card'
 import { ReminderCard } from '@/components/reminder'
 import { ErrorState, PageHeader } from '@/components/layout'
-import { AreaBars, ScoreLabel, ScoreRing, Sparkline } from '@/components/score'
-import { ShareScoreButton } from '@/components/share-score'
 import { Button, ButtonLink } from '@/components/ui/button'
 import { Badge, Card, Field, Input, Skeleton, Textarea, IconTile } from '@/components/ui/primitives'
 import { Sheet } from '@/components/ui/sheet'
 import { LANGS, useT } from '@/i18n'
 import { api } from '@/lib/api'
+import { AllowanceBar } from '@/components/allowance'
 import { useBilling, useBusiness, useMe } from '@/lib/queries'
 import { cn } from '@/lib/utils'
 import {
@@ -160,7 +161,7 @@ function PlanCard() {
             </p>
           ) : data.current && <p className="text-sm text-muted">{t('me.endsOn', { date: fmt(data.current.ends_at) })}</p>}
         </div>
-        {data.tier === 'free' || data.tier === 'sprint'
+        {data.tier === 'free' || data.tier === 'sprint' || data.tier === 'trial'
           ? <ButtonLink to="/plans" size="sm">{t('me.upgrade')}</ButtonLink>
           : sub && !data.scheduled && <ButtonLink to="/plans" size="sm" variant="secondary">{t('me.changePlan')}</ButtonLink>}
       </div>
@@ -169,6 +170,7 @@ function PlanCard() {
           {t('me.switching', { plan: pick(data.scheduled.plan), date: fmt(data.scheduled.starts_at) })}
         </p>
       )}
+      <AllowanceBar className="mt-4 shadow-none" />
       {sub && !sub.cancel_at_period_end && <CancelSubscription />}
       {data.orders.length > 0 && (
         <>
@@ -236,41 +238,35 @@ export default function MyBusiness() {
 
   if (isLoading) return <div className="space-y-3"><Skeleton className="h-10 w-1/2" /><Skeleton className="h-72" /></div>
   if (isError || !biz) return <ErrorState onRetry={() => refetch()} />
-  const score = biz.score
 
   return (
     <div className="space-y-5">
       <PageHeader title={t('me.title')} sub={t('me.titleSub')} />
 
-      {score && (
-        <Card className="p-5 sm:p-6">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-            <ScoreRing value={score.overall} size={128} stroke={12} label={t('results.outOf')} className="mx-auto sm:mx-0" />
-            <div className="flex-1">
-              <h2 className="text-lg font-bold">{t('me.scoreTitle')}</h2>
-              <div className="mt-1 flex flex-wrap items-center gap-2">
-                <ScoreLabel label={score.label} />
-                {score.previous && score.overall !== score.previous.overall && (
-                  <Badge tone={score.overall > score.previous.overall ? 'leaf' : 'rose'}>
-                    <TrendingUp className="h-3 w-3" /> {score.overall > score.previous.overall ? '+' : ''}{score.overall - score.previous.overall}
-                  </Badge>
-                )}
-              </div>
-              {score.history.length > 1 && (
-                <div className="mt-3">
-                  <p className="text-xs font-semibold text-muted">{t('me.history')}</p>
-                  <Sparkline points={score.history.map((h) => h.overall)} />
-                </div>
-              )}
-              <div className="mt-3 flex flex-wrap gap-2">
-                <ButtonLink to="/results#r-revenue" size="sm">{t('opp.title')}</ButtonLink>
-                <ShareScoreButton score={score} name={me?.first_name ?? ''} />
-              </div>
-            </div>
-          </div>
-          <AreaBars areas={score.areas} previous={score.previous?.areas} className="mt-6" />
-        </Card>
-      )}
+      {/* v2: Meta ads (Instagram & Facebook, on the owner's own ad account) and the product photos used in ads. */}
+      <Link to="/app/meta" className="group flex cursor-pointer items-center gap-3 rounded-2xl border border-line bg-surface p-4 transition-colors hover:border-primary/40 hover:bg-primary-soft/40">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[11px] bg-[#0866FF] text-white"><PMeta weight="bold" className="h-6 w-6" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-bold text-fg">{t('meta.title')}</span>
+          <span className="block text-sm text-muted">{t('meta.cardSub')}</span>
+        </span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted" />
+      </Link>
+      <Card className="p-5">
+        <h2 className="text-lg font-bold text-fg">{t('photos.title')}</h2>
+        <p className="mb-3 text-sm text-muted">{t('photos.sub')}</p>
+        <ProductPhotos />
+      </Card>
+
+      {/* v2: the business's public page and WhatsApp links (no Growth Score). */}
+      <Link to="/app/page" className="group flex cursor-pointer items-center gap-3 rounded-2xl border border-line bg-surface p-4 transition-colors hover:border-primary/40 hover:bg-primary-soft/40">
+        <IconTile icon={PStorefront} tone="leaf" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-bold text-fg">{t('v2.page.title')}</span>
+          <span className="block text-sm text-muted">{t('v2.page.sub')}</span>
+        </span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted" />
+      </Link>
 
       <MemoryCard />
       <GoalCard />

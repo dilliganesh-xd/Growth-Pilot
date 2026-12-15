@@ -1,11 +1,16 @@
 /**
  * The owner's main product photo from the brand kit. It stays on the phone (like every photo in the app):
  * resized to 1200 px and kept as a JPEG in local storage, then used by every poster and the style previews.
+ * Without one, the first product photo the owner uploaded (at sign-up or in My Business) is used instead.
  */
+import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
+import { api } from '@/lib/api'
+import { useMe } from '@/lib/queries'
+import type { ProductPhotoData } from '@/lib/types'
 
-const KEY = 'ingage.productPhoto'
-const EVENT = 'ingage-product-photo'
+const KEY = 'gp.productPhoto'
+const EVENT = 'gp-product-photo'
 const MAX = 1200
 
 function read(): string | null {
@@ -66,7 +71,12 @@ export function clearProductPhoto() {
 
 /** The saved product photo as an image ready for the poster renderer (null until one is added). */
 export function useProductPhoto() {
-  const [src, setSrc] = useState<string | null>(() => read() ?? memory)
+  const [local, setSrc] = useState<string | null>(() => read() ?? memory)
+  const { data: me } = useMe()
+  const { data: uploaded } = useQuery({
+    queryKey: ['photos'], queryFn: () => api.get<{ photos: ProductPhotoData[] }>('photos'), enabled: !local && !!me,
+  })
+  const src = local ?? uploaded?.photos[0]?.url ?? null
   const [img, setImg] = useState<HTMLImageElement | null>(null)
   useEffect(() => {
     const sync = () => setSrc(read() ?? memory)

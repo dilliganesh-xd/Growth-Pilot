@@ -10,7 +10,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ApiError } from '@/lib/api'
 import raw from './content.json'
+import { AD_ANY_PRODUCT, AD_CATEGORY, AD_CATEGORY_PRODUCT, AD_DEFAULT_BUDGET, AD_DEFAULT_DAYS, AD_INTERESTS, AD_WORDS } from './ad-words'
 import { ANY_PRODUCT, FESTIVAL_DAYS, LAYOUT, READY_WORDS, REWRITES, THEME_NAME, WEEK } from './ready-words'
+import { CAL_SLIDES } from './calendar-words'
 
 type Tr = Record<string, string>
 type Tier = 'free' | 'trial' | 'sprint' | 'growth' | 'pro'
@@ -23,7 +25,7 @@ const TIER_RANK: Record<Tier, number> = { free: 0, trial: 1, sprint: 1, growth: 
 const DEFAULT_AREA_SCORE = 30
 const ACTIVE_EVENTS = ['interview_completed', 'challenge_day_completed', 'lesson_completed', 'content_saved', 'coach_message', 'ai_generate', 'checkin_completed', 'plan_task_completed', 'campaign_task_done']
 const DAY = 86_400_000
-const KEY = 'ingage.demo.v1'
+const KEY = 'gp.demo.v1'
 
 // --- State --------------------------------------------------------------------
 
@@ -66,6 +68,20 @@ interface State {
   reminder?: { enabled: boolean; time: string; evening: boolean } | null
   weekPlans?: Record<string, { tier: string; items: any[] }>
   ready?: Record<string, ReadyPackS>
+  // v2 marketing
+  ads?: any[]
+  leads?: any[]
+  links?: any[]
+  page?: any
+  meta?: { connected: boolean; ad_account?: string; page?: string; limit?: number; mode?: 'each' | 'auto'; agreed_at?: string; agreed_text?: string }
+  adActions?: { id: number; at: string; actor: string; action: string; ad: { id: number; headline: string } | null; amount: number | null; ok: boolean; text: string }[]
+  adDays?: Record<number, Record<string, [number, number]>>
+  uses?: { kind: 'ad' | 'creative'; paid: 'allowance' | 'credit'; units: number; at: string }[]
+  calPlans?: Record<string, number>
+  // demo guide: the sample week and the pages already seen
+  demoSim?: { at: string; days: number }
+  demoSeen?: Record<string, boolean>
+  calItems?: any[]
 }
 
 interface ReadyPackS { language: Lang; theme: string; product: string; festival: number | null; words: Record<string, string>; shared: string[]; rewrites: number }
@@ -1382,6 +1398,8 @@ function useGenerate() {
   requirePlan()
   const q = quota('generate')
   if (q.left <= 0) err(429, 'limit_reached', "You have used today's AI drafts. They reset at midnight.", { quota: q })
+  allowCheck('creative')
+  allowSpend('creative')
   S.usage.push({ feature: 'generate', at: iso() })
   track('ai_generate')
 }
@@ -1411,12 +1429,14 @@ on('ai/pack', (_m, b) => {
 // One product photo -> a week of marketing. The demo cannot see the photo: it uses the template answers.
 on('ai/photo', (_m, b) => {
   requirePlan()
+  allowCheck('creative')
   if (!/^data:image\/(jpeg|png|webp);base64,/.test(String(b.image ?? ''))) err(400, 'bad_photo', 'Please choose a JPG, PNG or WEBP photo.')
   const q = quota('generate')
   if (q.left <= 0) err(429, 'limit_reached', "You have used today's AI drafts. They reset at midnight.", { quota: q })
   const items = generateItems('photo', String(b.note ?? '').trim().slice(0, 120), b.language || lang())
   S.usage.push({ feature: 'generate', at: iso() })
   track('ai_generate')
+  allowSpend('creative')
   return { items, quota: quota('generate') }
 })
 
@@ -1550,6 +1570,862 @@ on('ready/shared', (_m, b) => {
   return readyPayload(day, p)
 })
 
+// --- v2: from one line to a WhatsApp lead (apps/marketing/views.py) ------------------------------------
+// The static demo keeps ads, leads, links and the page in the browser. Short links go straight to wa.me
+// (there is no server to count them), and the public page lives at #/p/<slug>.
+const demoUrl = (path: string) => `${location.origin}${location.pathname}#${path}`
+const ownerWa = () => (S.brand.phone || S.user?.phone || '').replace(/\D/g, '').slice(-10)
+const waUrl = (text = '') => `https://wa.me/91${ownerWa()}${text ? `?text=${encodeURIComponent(text)}` : ''}`
+const cleanPhone = (raw: unknown, required = false) => {
+  let d = String(raw ?? '').replace(/\D/g, '')
+  if (d.length === 12 && d.startsWith('91')) d = d.slice(2)
+  if (!d && !required) return ''
+  if (!/^[6-9]\d{9}$/.test(d)) err(400, 'invalid_phone', 'Enter a valid 10-digit mobile number.')
+  return d
+}
+const inSentence = (p: string, lang: string) => (lang === 'en' && /^[A-Z][^A-Z]*$/.test(p) ? p[0].toLowerCase() + p.slice(1) : p)
+const firstProduct = () => [S.biz.fields.best_sellers, S.biz.fields.products, S.biz.fields.slow_movers]
+  .flatMap((x) => String(x ?? '').split(',')).map((x) => x.trim()).find(Boolean) ?? ''
+
+function templateAd(product: string, offer: string, lang: Lang) {
+  const t = (AD_WORDS as any)[lang] ?? AD_WORDS.en
+  const p = product || (AD_CATEGORY_PRODUCT as any)[S.biz.segment ?? 'retail']?.[lang] || (AD_ANY_PRODUCT as any)[lang]
+  const shop = S.biz.fields.shop_name ?? ''
+  const city = S.biz.fields.city ?? ''
+  const cap = (v: string) => v.slice(0, 1).toUpperCase() + v.slice(1)
+  const where = shop && city ? t.where.replace('{shop}', cap(shop)).replace('{city}', cap(city)) : ''
+  const cat = (AD_CATEGORY as any)[S.biz.segment ?? 'retail'] ?? AD_CATEGORY.retail
+  let text = t.text.replace('{p}', inSentence(p, lang)).replace('{where}', where)
+  if (offer) text = `${offer}. ${text}`
+  return {
+    headline: ((h: string) => h.charAt(0).toUpperCase() + h.slice(1))(t.headline.replace('{p}', p)).slice(0, 80), primary_text: text, poster_headline: ((h: string) => h.charAt(0).toUpperCase() + h.slice(1))(product || shop || p).slice(0, 40),
+    poster_cta: t.poster_cta, whatsapp_text: t.whatsapp.replace('{p}', inSentence(p, lang)).slice(0, 200),
+    interests: [...cat.interests], age_min: cat.age_min, age_max: cat.age_max, gender: cat.gender,
+  }
+}
+
+function adPayload(a: any) {
+  const link = (S.links ?? []).find((l: any) => l.ad === a.id)
+  return {
+    reach: null, impressions: null, meta_status: '', review_note: '', synced_at: null, on_meta: false, ...a,
+    total_budget: a.daily_budget * a.days, leads: (S.leads ?? []).filter((l: any) => l.ad === a.id).length,
+    link: link ? { code: link.code, clicks: link.clicks } : null, creatives: demoCreatives[a.id] ?? [],
+  }
+}
+/** The words a guest already saw before signing up (ads POST "words"), kept as they were. */
+function keptWords(w: any) {
+  if (!w || typeof w !== 'object') return {}
+  const out: Record<string, unknown> = {}
+  for (const k of ['headline', 'primary_text', 'poster_headline', 'poster_cta', 'whatsapp_text']) if (w[k]) out[k] = String(w[k])
+  if (Array.isArray(w.interests)) out.interests = w.interests.filter((i: string) => AD_INTERESTS.includes(i))
+  if (w.age_min >= 18 && w.age_max <= 65 && w.age_min < w.age_max) Object.assign(out, { age_min: w.age_min, age_max: w.age_max })
+  if (['all', 'women', 'men'].includes(w.gender)) out.gender = w.gender
+  return out
+}
+const findAd = (idS: string) => (S.ads ?? []).find((a: any) => a.id === Number(idS)) ?? err(404, 'not_found', 'Not found.')
+
+on('describe', (_m, b) => {
+  requireUser()
+  const line = String(b.line ?? '').trim().slice(0, 300)
+  if (line.length < 8) err(400, 'line_required', 'Tell us in one line what you sell, for example: I sell silk sarees in Karur.')
+  if (!C.segments[b.category]) err(400, 'category_required', 'Pick your business type.')
+  if (b.category === 'other' && String(b.business_type ?? '').trim().length < 3) err(400, 'business_type_required', 'Type what kind of business it is, for example: Pet shop.')
+  S.biz.segment = b.category
+  const f = S.biz.fields
+  f.notes = line
+  for (const [k, n] of [['shop_name', 120], ['products', 200], ['city', 80], ['customers', 200]] as const) {
+    const v = String(b[k] ?? '').trim().slice(0, n)
+    if (v) f[k] = v
+  }
+  S.brand.phone = cleanPhone(b.whatsapp) || S.brand.phone || S.user!.phone
+  const insta = String(b.instagram ?? '').trim().replace(/^@/, '')
+  if (insta) S.brand.instagram = insta.slice(0, 30)
+  S.biz.completed_at ??= iso()
+  if (['en', 'ta', 'hi'].includes(b.language)) S.user!.language = b.language
+  track('described')
+  save()
+  return { me: mePayload() }
+})
+
+// No login: a guest's first ad (apps/marketing/views.ad_preview). Nothing is saved until sign-up.
+on('ads/preview', (_m, b) => {
+  const line = String(b.line ?? '').trim().slice(0, 300)
+  if (line.length < 8) err(400, 'line_required', 'Tell us in one line what you sell, for example: I sell silk sarees in Karur.')
+  if (!C.segments[b.category]) err(400, 'category_required', 'Pick your business type.')
+  if (b.category === 'other' && String(b.business_type ?? '').trim().length < 3) err(400, 'business_type_required', 'Type what kind of business it is, for example: Pet shop.')
+  const lang: Lang = ['en', 'ta', 'hi'].includes(b.language) ? b.language : 'en'
+  const product = String(b.product ?? '').trim() || String(b.products ?? '').split(',').map((x) => x.trim()).find(Boolean) || ''
+  const offer = String(b.offer ?? '').trim().slice(0, 60)
+  const keep = { segment: S.biz.segment, shop: S.biz.fields.shop_name, city: S.biz.fields.city }
+  // templateAd reads the business from the demo state: lend it what the guest typed, then put it back.
+  S.biz.segment = b.category
+  S.biz.fields.shop_name = String(b.shop_name ?? '').trim()
+  S.biz.fields.city = String(b.city ?? '').trim()
+  const words = templateAd(product, offer, lang)
+  S.biz.segment = keep.segment
+  S.biz.fields.shop_name = keep.shop
+  S.biz.fields.city = keep.city
+  return {
+    ...words, line, product, offer, location: String(b.city ?? '').trim(), radius_km: 10, daily_budget: AD_DEFAULT_BUDGET, days: AD_DEFAULT_DAYS,
+    total_budget: AD_DEFAULT_BUDGET * AD_DEFAULT_DAYS, platforms: ['facebook', 'instagram'], language: lang,
+  }
+})
+
+on('ads', (m, b) => {
+  if (m === 'GET') {
+    requireMember()
+    return { ads: (S.ads ?? []).slice().reverse().map(adPayload), interests: AD_INTERESTS }
+  }
+  requireInterview()
+  if (!hasPlan() && ((S.ads ?? []).length || S.ents.length)) err(402, 'plan_required', 'Choose a plan to make more ads.')
+  allowCheck('ad')
+  const lang: Lang = ['en', 'ta', 'hi'].includes(b.language) ? b.language : S.user!.language
+  const product = String(b.product ?? '').trim().slice(0, 120) || firstProduct()
+  const offer = String(b.offer ?? '').trim().slice(0, 60)
+  const tomorrow = localDate(new Date(now().getTime() + DAY))
+  const ad = {
+    id: id(), line: String(b.line ?? '').trim().slice(0, 300) || S.biz.fields.notes || '', product, offer, objective: 'messages', language: lang,
+    ...templateAd(product, offer, lang), ...keptWords(b.words), location: S.biz.fields.city ?? '', radius_km: 10, platforms: ['facebook', 'instagram'],
+    daily_budget: AD_DEFAULT_BUDGET, days: AD_DEFAULT_DAYS, start_date: tomorrow, status: 'draft', launch_mode: 'guided',
+    launched_at: null, spent: null, messages: null, created_at: iso(),
+  }
+  S.ads = [...(S.ads ?? []), ad]
+  allowSpend('ad')
+  track('ad_built')
+  save()
+  return adPayload(ad)
+})
+
+on('ads/(\\d+)', (m, b, _q, [idS]) => {
+  requireMember()
+  const ad = findAd(idS)
+  if (m === 'DELETE') {
+    S.ads = S.ads!.filter((a: any) => a !== ad)
+    save()
+    return { deleted: true }
+  }
+  if (m === 'PATCH') {
+    for (const k of ['headline', 'primary_text', 'poster_headline', 'poster_cta', 'offer', 'whatsapp_text', 'location']) {
+      if (k in b) {
+        const v = String(b[k] ?? '').trim()
+        if (!v && ['headline', 'primary_text', 'poster_headline', 'whatsapp_text'].includes(k)) err(400, 'text_required', 'This cannot be empty.')
+        ad[k] = v
+      }
+    }
+    if ('gender' in b && ['all', 'women', 'men'].includes(b.gender)) ad.gender = b.gender
+    if ('interests' in b) ad.interests = (b.interests ?? []).filter((i: string) => AD_INTERESTS.includes(i)).slice(0, 6)
+    if ('platforms' in b) {
+      const p = (b.platforms ?? []).filter((x: string) => ['facebook', 'instagram'].includes(x))
+      if (!p.length) err(400, 'platform_required', 'Pick Facebook, Instagram or both.')
+      ad.platforms = p
+    }
+    const lo = 'age_min' in b ? Number(b.age_min) : ad.age_min
+    const hi = 'age_max' in b ? Number(b.age_max) : ad.age_max
+    if (!(lo >= 18 && hi <= 65 && lo < hi)) err(400, 'bad_age', 'The youngest age must be below the oldest.')
+    Object.assign(ad, { age_min: lo, age_max: hi })
+    if ('radius_km' in b) ad.radius_km = Math.min(80, Math.max(1, Number(b.radius_km) || ad.radius_km))
+    if ('daily_budget' in b) {
+      const v = Number(b.daily_budget)
+      if (!(v >= 100 && v <= 100000)) err(400, 'bad_budget', 'Pick a daily budget from ₹100.')
+      ad.daily_budget = v
+    }
+    if ('days' in b) {
+      const v = Number(b.days)
+      if (!(v >= 1 && v <= 60)) err(400, 'bad_days', 'Pick 1 to 60 days.')
+      ad.days = v
+    }
+    if ('start_date' in b) ad.start_date = b.start_date || null
+    save()
+  }
+  return adPayload(ad)
+})
+
+on('ads/(\\d+)/launch', (_m, _b, _q, [idS]) => {
+  requirePlan()
+  const ad = findAd(idS)
+  let link = (S.links ?? []).find((l: any) => l.ad === ad.id)
+  if (!link) {
+    link = { id: id(), code: Math.random().toString(36).slice(2, 9), label: ad.headline.slice(0, 80), channel: 'ad', text: ad.whatsapp_text, ad: ad.id, clicks: 0, created_at: iso() }
+    S.links = [...(S.links ?? []), link]
+    save()
+  }
+  return { mode: 'guided', open_url: 'https://adsmanager.facebook.com/adsmanager/manage/campaigns', ad: adPayload(ad), whatsapp_number: ownerWa(), link_url: waUrl(link.text) }
+})
+
+on('ads/(\\d+)/status', (_m, b, _q, [idS]) => {
+  requireMember()
+  const ad = findAd(idS)
+  if (b.status != null) {
+    if (!['draft', 'launched', 'ended'].includes(b.status)) err(400, 'bad_status', 'Unknown status.')
+    if (b.status === 'launched' && ad.status !== 'launched') ad.launched_at = iso()
+    ad.status = b.status
+  }
+  if ('spent' in b) ad.spent = b.spent === '' || b.spent == null ? null : Number(String(b.spent).replace(/,/g, ''))
+  if ('messages' in b) ad.messages = b.messages === '' || b.messages == null ? null : Number(b.messages)
+  if ('spent' in b || 'messages' in b) recordAdDay(ad)
+  save()
+  return adPayload(ad)
+})
+
+const LEAD_STATUS = ['new', 'contacted', 'followup', 'converted', 'closed']
+const LEAD_SOURCES = ['whatsapp', 'instagram', 'facebook', 'ad', 'page', 'walkin', 'phone', 'other']
+function leadFields(l: any, b: any, creating = false) {
+  if (creating || 'name' in b) {
+    const n = String(b.name ?? '').trim().slice(0, 80)
+    if (!n) err(400, 'name_required', "Type the customer's name.")
+    l.name = n
+  }
+  if ('phone' in b) l.phone = cleanPhone(b.phone)
+  if ('need' in b) l.need = String(b.need ?? '').trim().slice(0, 300)
+  if ('note' in b) l.note = String(b.note ?? '').trim().slice(0, 2000)
+  if ('source' in b) {
+    if (!LEAD_SOURCES.includes(b.source)) err(400, 'bad_source', 'Pick where the customer came from.')
+    l.source = b.source
+  }
+  if ('status' in b) {
+    if (!LEAD_STATUS.includes(b.status)) err(400, 'bad_status', 'Unknown status.')
+    if (b.status !== l.status || creating) l.converted_at = b.status === 'converted' ? iso() : null
+    l.status = b.status
+  }
+  if ('follow_up_on' in b) l.follow_up_on = b.follow_up_on || null
+  if ('value' in b) l.value = b.value === '' || b.value == null ? null : Number(b.value)
+  l.updated_at = iso()
+}
+function leadCounts() {
+  const all = S.leads ?? []
+  const today = localDate(now())
+  const by = Object.fromEntries(LEAD_STATUS.map((s) => [s, all.filter((l: any) => l.status === s).length]))
+  return { total: all.length, by_status: by, due: all.filter((l: any) => l.follow_up_on && l.follow_up_on <= today && ['new', 'contacted', 'followup'].includes(l.status)).length }
+}
+
+on('leads', (m, b, q) => {
+  requireMember()
+  if (m === 'POST') {
+    const l: any = { id: id(), name: '', phone: '', need: '', source: 'whatsapp', status: 'new', follow_up_on: null, value: null, note: '', ad: null, created_at: iso() }
+    leadFields(l, b, true)
+    if (['new', 'contacted'].includes(l.status) && !l.follow_up_on) l.follow_up_on = localDate(new Date(now().getTime() + DAY))
+    S.leads = [l, ...(S.leads ?? [])]
+    track('lead_added')
+    save()
+    return l
+  }
+  const today = localDate(now())
+  const st = q.get('status')
+  const src = q.get('source')
+  const s = (q.get('q') ?? '').trim().toLowerCase()
+  let rows = (S.leads ?? []) as any[]
+  if (st === 'due') rows = rows.filter((l) => l.follow_up_on && l.follow_up_on <= today && ['new', 'contacted', 'followup'].includes(l.status))
+  else if (st && LEAD_STATUS.includes(st)) rows = rows.filter((l) => l.status === st)
+  if (src && LEAD_SOURCES.includes(src)) rows = rows.filter((l) => l.source === src)
+  if (s) rows = rows.filter((l) => `${l.name} ${l.phone} ${l.need}`.toLowerCase().includes(s))
+  return { leads: rows, counts: leadCounts() }
+})
+
+on('leads/(\\d+)', (m, b, _q, [idS]) => {
+  requireMember()
+  const l = (S.leads ?? []).find((x: any) => x.id === Number(idS)) ?? err(404, 'not_found', 'Not found.')
+  if (m === 'DELETE') {
+    S.leads = S.leads!.filter((x: any) => x !== l)
+    save()
+    return { deleted: true }
+  }
+  leadFields(l, b)
+  if (['converted', 'closed'].includes(l.status) && !('follow_up_on' in b)) l.follow_up_on = null
+  save()
+  return l
+})
+
+on('links', (m, b) => {
+  requireMember()
+  const out = (l: any) => ({ ...l, url: waUrl(l.text) })
+  if (m === 'POST') {
+    const label = String(b.label ?? '').trim().slice(0, 80)
+    if (!label) err(400, 'label_required', 'Give the link a name, for example: Instagram bio.')
+    const l = { id: id(), code: Math.random().toString(36).slice(2, 9), label, channel: b.channel || 'other', text: String(b.text ?? '').trim().slice(0, 200), ad: null, clicks: 0, created_at: iso() }
+    S.links = [l, ...(S.links ?? [])]
+    save()
+    return out(l)
+  }
+  return { links: (S.links ?? []).map(out) }
+})
+
+function demoPage() {
+  if (!S.page) {
+    const base = String(S.biz.fields.shop_name ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'shop'
+    S.page = { slug: base, enabled: true, headline: '', about: '', offer: '', views: 0 }
+    save()
+  }
+  return S.page
+}
+const pageOut = (p: any) => ({ ...p, url: demoUrl(`/p/${p.slug}`), leads: (S.leads ?? []).filter((l: any) => l.source === 'page').length })
+
+on('page', (m, b) => {
+  requireMember()
+  const p = demoPage()
+  if (m === 'PATCH') {
+    for (const [k, n] of [['headline', 80], ['about', 400], ['offer', 80]] as const) if (k in b) p[k] = String(b[k] ?? '').trim().slice(0, n)
+    if ('enabled' in b) p.enabled = !!b.enabled
+    if ('slug' in b) {
+      const s = String(b.slug ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40)
+      if (s.length < 3) err(400, 'bad_slug', 'Use at least 3 letters or numbers.')
+      p.slug = s
+    }
+    save()
+  }
+  return pageOut(p)
+})
+
+on('p/([a-z0-9-]+)', (_m, _b, _q, [slug]) => {
+  const p = S.page
+  if (!p || p.slug !== slug || !p.enabled) err(404, 'not_found', 'This page is not available.')
+  p.views += 1
+  save()
+  const f = S.biz.fields
+  const shop = f.shop_name || S.user?.name || ''
+  return {
+    slug, shop, headline: p.headline, about: p.about || f.notes || '', offer: p.offer, city: f.city ?? '',
+    products: String(f.products ?? '').split(',').map((x) => x.trim()).filter(Boolean).slice(0, 8),
+    category: S.biz.segment ? C.segments[S.biz.segment] : null, logo: S.brand.logo || '', tagline: S.brand.tagline || '',
+    colors: { primary: S.brand.primary || '', secondary: S.brand.secondary || '' }, instagram: S.brand.instagram || '',
+    whatsapp_url: waUrl(`Hi ${shop}! I saw your page.`), language: S.user?.language ?? 'en',
+  }
+})
+
+on('p/([a-z0-9-]+)/enquiry', (_m, b, _q, [slug]) => {
+  const p = S.page
+  if (!p || p.slug !== slug || !p.enabled) err(404, 'not_found', 'This page is not available.')
+  if (b.website) return { ok: true }
+  const name = String(b.name ?? '').trim().slice(0, 80)
+  if (name.length < 2) err(400, 'name_required', 'Please tell us your name.')
+  const phone = cleanPhone(b.phone, true)
+  const l = { id: id(), name, phone, need: String(b.need ?? '').trim().slice(0, 300), source: 'page', status: 'new', follow_up_on: localDate(now()), value: null, note: '', ad: null, created_at: iso(), updated_at: iso() }
+  S.leads = [l, ...(S.leads ?? [])]
+  save()
+  return { ok: true, id: l.id }
+})
+
+on('dashboard', () => {
+  requireMember()
+  const monthStart = localDate(now()).slice(0, 8) + '01'
+  const weekAgo = new Date(now().getTime() - 7 * DAY).toISOString()
+  const bought = (S.leads ?? []).filter((l: any) => l.status === 'converted' && (l.updated_at ?? l.created_at).slice(0, 10) >= monthStart)
+  return {
+    leads: leadCounts(), leads_week: (S.leads ?? []).filter((l: any) => l.created_at >= weekAgo).length,
+    bought_month: bought.length, bought_value_month: bought.reduce((n: number, l: any) => n + (l.value || 0), 0),
+    clicks_week: 0, ads_running: (S.ads ?? []).filter((a: any) => a.status === 'launched').length, ads_total: (S.ads ?? []).length,
+    page: S.page ? { slug: S.page.slug, views: S.page.views } : null,
+  }
+})
+
+// --- v2: AI ads and creatives a month, and credits (apps/billing/allowance.py) -------------------------------
+const ALLOWANCE: Record<string, [number, number]> = { trial: [3, 15], sprint: [8, 40], growth: [8, 40], pro: [25, 100] }
+const VIDEOS: Record<string, number> = { sprint: 4, growth: 4, pro: 6 }
+const AD_CREDITS = 5
+function allowPeriod(): [number, string | null] {
+  const t = tier()
+  if (t === 'trial') return [Date.parse(trialEnt()!.starts_at), null]
+  if (t === 'free') return [0, null]
+  const start = new Date(now().getFullYear(), now().getMonth(), 1)
+  return [start.getTime(), localDate(new Date(now().getFullYear(), now().getMonth() + 1, 1))]
+}
+function allowLimits(): [number, number] {
+  const t = tier()
+  if (t === 'free') return [S.ents.length ? 0 : 1, 0]
+  return ALLOWANCE[t] ?? [0, 0]
+}
+function usageOut() {
+  const [start, resets] = allowPeriod()
+  const [adsLimit, crLimit] = allowLimits()
+  const uses = S.uses ?? []
+  const rows = uses.filter((u) => u.paid === 'allowance' && Date.parse(u.at) >= start)
+  const usedAds = rows.filter((u) => u.kind === 'ad').length
+  const usedCr = rows.filter((u) => u.kind === 'creative').length
+  const credits = Math.max(0, S.credits - uses.filter((u) => u.paid === 'credit').reduce((n, u) => n + u.units, 0))
+  const paid = tier() !== 'free'
+  return {
+    tier: tier(), resets_on: resets, credits, ad_credits: AD_CREDITS,
+    ads: { limit: adsLimit, used: usedAds, left: Math.max(0, adsLimit - usedAds) + (paid ? Math.floor(credits / AD_CREDITS) : 0) },
+    creatives: { limit: crLimit, used: usedCr, left: Math.max(0, crLimit - usedCr) + (paid ? credits : 0) },
+  }
+}
+function allowSource(kind: 'ad' | 'creative'): 'allowance' | 'credit' | null {
+  const u = usageOut()
+  const part = kind === 'ad' ? u.ads : u.creatives
+  if (part.used < part.limit) return 'allowance'
+  return u.tier !== 'free' && u.credits >= (kind === 'ad' ? AD_CREDITS : 1) ? 'credit' : null
+}
+function allowCheck(kind: 'ad' | 'creative') {
+  if (allowSource(kind) === null) {
+    const msg = kind === 'ad' ? 'You have made all the AI ads in your plan this month.' : 'You have used all the AI creatives in your plan this month.'
+    err(409, 'allowance_used', `${msg} Get more credits or move to a bigger plan.`, { kind, usage: usageOut() })
+  }
+}
+function allowSpend(kind: 'ad' | 'creative') {
+  const paid = allowSource(kind) ?? 'allowance'
+  S.uses = [...(S.uses ?? []), { kind, paid, units: paid === 'credit' && kind === 'ad' ? AD_CREDITS : 1, at: iso() }]
+  return paid
+}
+on('usage', () => {
+  requireUser()
+  return { ...usageOut(), has_plan: hasPlan(), member: isMember() }
+})
+
+// --- v2: marketing calendar (apps/marketing/calendar_plan.py) ------------------------------------------------
+// Same rules as the server: posting days by how often the owner posts, each day's theme, product and festival from
+// the ready post, the format from the theme, festival greetings, and suggested ads (made only when the owner taps).
+const CAL_DAYS: Record<number, number[]> = { 3: [0, 2, 4], 4: [0, 2, 4, 6], 5: [0, 1, 3, 4, 6], 7: [0, 1, 2, 3, 4, 5, 6] }
+const CAL_KIND: Record<string, string> = { new: 'reel', behind: 'reel', tip: 'carousel', love: 'carousel', best: 'poster', weekend: 'poster', thanks: 'poster' }
+const monthOf = (day: string) => `${day.slice(0, 7)}-01`
+const nextMonthOf = (first: string) => { const d = dateOf(first); d.setMonth(d.getMonth() + 1, 1); return localDate(d) }
+function calWords(kind: string, theme: string, product: string, fest: any, lang: Lang) {
+  const w = readyWords(theme, product, fest, lang)
+  const out: any = { headline: w.headline, cta: w.cta, caption: w.caption, tip: w.tip }
+  if (kind === 'carousel') {
+    const p = lang === 'en' && /^[A-Z][^A-Z]*$/.test(product) ? product[0].toLowerCase() + product.slice(1) : product
+    const f = fest ? (fest.name[lang] || fest.name.en) : ''
+    out.slides = [w.headline, ...CAL_SLIDES[lang][theme].map((s) => s.replaceAll('{p}', p).replaceAll('{f}', f)), w.cta]
+  }
+  return out
+}
+function calItemOut(c: any) {
+  const lang = readyLang()
+  const fest = c.festival ? C.festivals.find((f: any) => f.id === c.festival) : null
+  const title = (THEME_NAME as any)[c.theme][lang].replace('{f}', fest ? (fest.name[lang] || fest.name.en) : '').trim()
+  const ad = c.ad ? (S.ads ?? []).find((a: any) => a.id === c.ad) : null
+  return { ...c, title, festival: fest ? (fest.name[lang] || fest.name.en) : '', total_budget: c.kind === 'ad' ? c.daily_budget * c.days : null,
+    ad: ad ? { id: ad.id, status: ad.status } : null }
+}
+on('calendar/month', (_m, _b, q) => {
+  requireMember()
+  const today = localDate(now())
+  const first = monthOf(q.get('month') || today)
+  const end = nextMonthOf(first)
+  const items = ((S.calItems ?? []) as any[]).filter((c) => c.date >= first && c.date < end).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
+  const counts: Record<string, number> = { poster: 0, carousel: 0, reel: 0, ad: 0 }
+  for (const c of items) if (c.status !== 'skipped') counts[c.kind]++
+  const lang = readyLang()
+  return {
+    month: first, today, planned: first in (S.calPlans ?? {}), per_week: S.calPlans?.[first] ?? 4, can_plan: end > today,
+    has_prev: first > monthOf(S.user!.date_joined.slice(0, 10)), counts, items: items.map(calItemOut),
+    festivals: C.festivals.filter((f: any) => f.date >= first && f.date < end).map((f: any) => ({ date: f.date, name: f.name[lang] || f.name.en })),
+  }
+})
+on('calendar/plan', (_m, b) => {
+  requirePlan()
+  const perWeek = Number(b.per_week || 4)
+  if (!CAL_DAYS[perWeek]) err(400, 'bad_per_week', 'Pick how often you want to post.')
+  const today = localDate(now())
+  const first = monthOf(String(b.month || today))
+  const end = nextMonthOf(first)
+  if (end <= today) err(400, 'past_month', 'That month is over. Plan this month or the next.')
+  const start = first > today ? first : today
+  const lang = readyLang()
+  S.calPlans = { ...(S.calPlans ?? {}), [first]: perWeek }
+  S.calItems = ((S.calItems ?? []) as any[]).filter((c) => !(c.date >= start && c.date < end && c.status === 'planned' && !c.ad))
+  const taken = new Set((S.calItems as any[]).filter((c) => c.date >= start && c.date < end).map((c) => `${c.date}|${c.kind}`))
+  let added = 0
+  const add = (day: string, kind: string, theme: string, product: string, fest: any, extra: any = {}) => {
+    if (taken.has(`${day}|${kind}`)) return
+    taken.add(`${day}|${kind}`)
+    S.calItems!.push({ id: id(), date: day, kind, theme, product, festival: fest?.id ?? null, status: 'planned', words: calWords(kind, theme, product, fest, lang),
+      daily_budget: null, days: null, ad: null, ...extra })
+    added++
+  }
+  let turn = 0
+  for (let day = start; day < end; day = addDays(day, 1)) {
+    if (!CAL_DAYS[perWeek].includes((dateOf(day).getDay() + 6) % 7)) continue
+    const p = readyPlan(day)
+    const kind = p.theme === 'festival' ? ['poster', 'reel'][turn++ % 2] : CAL_KIND[p.theme]
+    add(day, kind, p.theme, p.product, p.fest)
+  }
+  const fests = C.festivals.filter((f: any) => f.date >= start && f.date < end)
+  const best = readyPool('best')[0] ?? ANY_PRODUCT[lang]
+  for (const f of fests) add(f.date, 'poster', 'festival', best, f)
+  const ads: [string, string, any, number][] = []
+  let monday = start
+  while ((dateOf(monday).getDay() + 6) % 7 !== 0) monday = addDays(monday, 1)
+  if (monday < end) ads.push([monday, 'best', null, 7])
+  for (const f of fests) {
+    const begin = addDays(f.date, -7) > start ? addDays(f.date, -7) : start
+    const len = Math.round((dateOf(f.date).getTime() - dateOf(begin).getTime()) / DAY)
+    if (len >= 3) ads.push([begin, 'festival', f, len])
+  }
+  const limit = S.meta?.limit
+  const daily = limit && ads.length ? Math.max(100, Math.min(300, Math.floor(limit / (ads.length * 7) / 10) * 10)) : 300
+  for (const [when, theme, fest, len] of ads) add(when, 'ad', theme, best, fest, { daily_budget: daily, days: len })
+  save()
+  return { added }
+})
+const calItem = (idS: string) => ((S.calItems ?? []) as any[]).find((c) => c.id === Number(idS)) ?? err(404, 'not_found', 'Not found.')
+on('calendar/items/(\\d+)', (m, b, _q, [idS]) => {
+  requireMember()
+  const c = calItem(idS)
+  if (m === 'DELETE') {
+    S.calItems = S.calItems!.filter((x: any) => x !== c)
+    save()
+    return { deleted: true }
+  }
+  if ('date' in b) {
+    if (!b.date || String(b.date) < localDate(now())) err(400, 'bad_date', 'Pick today or a later day.')
+    c.date = validDay(b.date)
+  }
+  if ('status' in b) {
+    if (!['planned', 'made', 'posted', 'skipped'].includes(b.status)) err(400, 'bad_status', 'Unknown status.')
+    c.status = b.status
+  }
+  save()
+  return calItemOut(c)
+})
+on('calendar/items/(\\d+)/write', (_m, _b, _q, [idS]) => {
+  requirePlan()
+  const c = calItem(idS)
+  if (c.kind === 'ad') err(400, 'bad_kind', 'Ads are written when you make them.')
+  allowCheck('creative')
+  allowSpend('creative')
+  save()
+  return calItemOut(c) // the demo has no AI: the words stay the template words
+})
+on('calendar/items/(\\d+)/ad', (_m, _b, _q, [idS]) => {
+  requirePlan()
+  const c = calItem(idS)
+  if (c.kind !== 'ad') err(400, 'bad_kind', 'This is not an ad.')
+  if (c.ad) return { item: calItemOut(c), ad: adPayload(findAd(String(c.ad))) }
+  allowCheck('ad')
+  const lang = readyLang()
+  const ad: any = {
+    id: id(), line: `${calItemOut(c).title}: ${c.product}`, product: c.product, offer: '', objective: 'messages', language: lang,
+    ...templateAd(c.product, '', lang), location: S.biz.fields.city ?? '', radius_km: 10, platforms: ['instagram', 'facebook'],
+    daily_budget: c.daily_budget, days: c.days, start_date: c.date > localDate(now()) ? c.date : addDays(localDate(now()), 1), status: 'draft',
+    launch_mode: 'guided', launched_at: null, spent: null, messages: null, created_at: iso(),
+  }
+  S.ads = [...(S.ads ?? []), ad]
+  allowSpend('ad')
+  Object.assign(c, { ad: ad.id, status: 'made' })
+  save()
+  return { item: calItemOut(c), ad: adPayload(ad) }
+})
+
+// --- v2: weekly results (apps/marketing/results.py) ---------------------------------------------------------
+// Same rules as the server: an ad's totals are kept per day, the week is the end total minus the total before it.
+function recordAdDay(ad: any) {
+  S.adDays ??= {}
+  ;(S.adDays[ad.id] ??= {})[localDate(now())] = [ad.spent || 0, ad.messages || 0]
+}
+const mondayOf = (d: Date) => {
+  const x = new Date(d)
+  x.setHours(0, 0, 0, 0)
+  x.setDate(x.getDate() - ((x.getDay() + 6) % 7))
+  return x
+}
+const plusDays = (day: string, n: number) => {
+  const d = new Date(`${day}T00:00:00`)
+  d.setDate(d.getDate() + n)
+  return localDate(d)
+}
+const inWeek = (at: string | null | undefined, start: string, end: string) => !!at && localDate(new Date(at)) >= start && localDate(new Date(at)) <= end
+const per = (a: number, b: number) => (a && b ? Math.round(a / b) : null)
+function adWeeks(start: string, end: string) {
+  const out: Record<number, [number, number]> = {}
+  for (const [idS, days] of Object.entries(S.adDays ?? {})) {
+    let before: [number, number] = [0, 0]
+    let last: [number, number] = [0, 0]
+    for (const day of Object.keys(days).sort()) {
+      if (day > end) break
+      if (day < start) before = days[day]
+      last = days[day]
+    }
+    out[Number(idS)] = [Math.max(0, last[0] - before[0]), Math.max(0, last[1] - before[1])]
+  }
+  return out
+}
+function weekNumbers(start: string) {
+  const end = plusDays(start, 6)
+  const ads = adWeeks(start, end)
+  const spent = Object.values(ads).reduce((n, v) => n + v[0], 0)
+  const chats = Object.values(ads).reduce((n, v) => n + v[1], 0)
+  const leads = (S.leads ?? []).filter((l: any) => inWeek(l.created_at, start, end))
+  const bought = (S.leads ?? []).filter((l: any) => l.status === 'converted' && inWeek(l.converted_at, start, end))
+  const sales = bought.reduce((n: number, l: any) => n + (l.value || 0), 0)
+  const posts = Object.entries(S.ready ?? {}).filter(([d, p]) => d >= start && d <= end && p.shared.length).length
+  return {
+    spent, chats, cost_per_chat: per(spent, chats), reach: 0, enquiries: leads.length, bought: bought.length, sales,
+    value_missing: bought.filter((l: any) => l.value == null).length, cost_per_customer: per(spent, bought.length),
+    return_per_rupee: sales && spent ? Math.round((sales / spent) * 10) / 10 : null, clicks: 0, posts_days: posts, ads,
+  }
+}
+on('results/week', (_m, _b, q) => {
+  requireMember()
+  const today = localDate(now())
+  const thisMonday = localDate(mondayOf(now()))
+  const first = localDate(mondayOf(new Date(S.user!.date_joined)))
+  const asked = q.get('start')
+  if (asked && !/^\d{4}-\d{2}-\d{2}/.test(asked)) err(400, 'bad_date', 'Pick a valid date.')
+  let start = asked ? localDate(mondayOf(new Date(`${asked.slice(0, 10)}T00:00:00`))) : thisMonday
+  if (start > thisMonday) start = thisMonday
+  if (start < first) start = first
+  const end = plusDays(start, 6)
+  const isCurrent = start === thisMonday
+  const n = weekNumbers(start)
+  const p = weekNumbers(plusDays(start, -7))
+  const allAds = (S.ads ?? []) as any[]
+  const rows = allAds.filter((a) => a.status !== 'draft').map((a) => {
+    const [spent, chats] = n.ads[a.id] ?? [0, 0]
+    const lw = (S.leads ?? []).filter((l: any) => l.ad === a.id && inWeek(l.created_at, start, end))
+    const bw = (S.leads ?? []).filter((l: any) => l.ad === a.id && l.status === 'converted' && inWeek(l.converted_at, start, end))
+    const ran = a.launched_at && localDate(new Date(a.launched_at)) <= end && (['launched', 'paused'].includes(a.status) || spent || chats)
+    if (!(spent || chats || lw.length || bw.length || ran)) return null
+    return {
+      id: a.id, headline: a.headline, status: a.status, meta_status: a.meta_status ?? '', launch_mode: a.launch_mode,
+      needs_numbers: a.launch_mode !== 'meta' && a.spent == null, spent, chats, cost_per_chat: per(spent, chats),
+      enquiries: lw.length, bought: bw.length, sales: bw.reduce((s: number, l: any) => s + (l.value || 0), 0),
+    }
+  }).filter(Boolean).sort((x: any, y: any) => y.chats - x.chats || y.spent - x.spent) as any[]
+  const open = ['new', 'contacted', 'followup']
+  const due = (S.leads ?? []).filter((l: any) => open.includes(l.status) && l.follow_up_on && l.follow_up_on <= today).length
+  const steps: any[] = []
+  const add = (code: string, to: string, params: Record<string, unknown> = {}) => {
+    if (steps.length < 3 && !steps.some((s) => s.code === code)) steps.push({ code, to, params })
+  }
+  for (const a of allAds) if (['DISAPPROVED', 'WITH_ISSUES'].includes(a.meta_status) && a.status !== 'ended') add('fix_ad', `/app/ads/${a.id}`, { ad: a.headline })
+  if (due) add('follow_up', '/app/leads?status=due', { n: due })
+  for (const a of allAds) if (['launched', 'ended'].includes(a.status) && a.launch_mode !== 'meta' && a.spent == null) add('add_numbers', `/app/ads/${a.id}`, { ad: a.headline })
+  if ((n.chats || n.enquiries) && !n.bought) add('mark_bought', '/app/leads')
+  if (n.value_missing) add('add_value', '/app/leads?status=converted', { n: n.value_missing })
+  for (const r of rows) {
+    if (r.status !== 'launched') continue
+    if (r.spent >= 500 && !r.chats) add('new_picture', `/app/ads/${r.id}`, { ad: r.headline, spent: r.spent })
+    else if (r.cost_per_chat && p.cost_per_chat && r.cost_per_chat >= p.cost_per_chat * 1.4) add('cost_rising', `/app/ads/${r.id}`, { ad: r.headline, now: r.cost_per_chat, before: p.cost_per_chat })
+    else if (r.chats) add('keep_running', `/app/ads/${r.id}`, { ad: r.headline, chats: r.chats })
+  }
+  if (!allAds.length) add('first_ad', '/app/ads/new')
+  else if (!allAds.some((a) => a.status === 'launched')) {
+    const best = [...rows].sort((x, y) => y.chats - x.chats)[0]
+    if (best?.chats) add('run_again', '/app/ads/new', { ad: best.headline, chats: best.chats })
+    else add('new_ad', '/app/ads/new')
+  }
+  const days = isCurrent ? Math.round((new Date(`${today}T00:00:00`).getTime() - new Date(`${start}T00:00:00`).getTime()) / DAY) + 1 : 7
+  if (n.posts_days < Math.min(4, days)) add('share_posts', '/app', { n: n.posts_days, days: Math.min(7, days) })
+  if (!n.enquiries && !n.clicks) add('share_page', '/app/page')
+  const sources: Record<string, number> = {}
+  for (const l of (S.leads ?? []) as any[]) if (inWeek(l.created_at, start, end)) sources[l.source] = (sources[l.source] ?? 0) + 1
+  const clean = ({ ads: _a, ...rest }: ReturnType<typeof weekNumbers>) => rest
+  return {
+    week_start: start, week_end: end, is_current: isCurrent, today, has_prev: start > first, has_next: !isCurrent,
+    numbers: clean(n), previous: clean(p), sources: Object.fromEntries(Object.entries(sources).sort((x, y) => y[1] - x[1])), ads: rows,
+    open_leads: { new: (S.leads ?? []).filter((l: any) => l.status === 'new').length, due }, next_steps: steps,
+    empty: !(n.spent || n.chats || n.enquiries || n.bought || n.clicks || n.posts_days),
+  }
+})
+
+// --- v2: Facebook connection, photos and ad pictures (apps/marketing/meta_views.py) ----------------------
+// The demo shows the whole flow without Facebook: "Connect" comes straight back connected to a sample Page,
+// and Launch marks the ad as sent for review. Results stay empty until the demo guide's "fast-forward a week"
+// adds a clearly marked sample week (demo/simulate). Photos and pictures live in this tab only (object URLs).
+const demoPhotos: { id: number; url: string; label: string }[] = []
+const demoCreatives: Record<number, { id: number; kind: 'image' | 'video'; url: string; chosen: boolean }[]> = {}
+const fileUrl = (f: unknown) => (f instanceof Blob ? URL.createObjectURL(f) : '')
+const DEMO_CHOICES = {
+  ad_accounts: [{ id: '1000001', name: 'My Business Ads', currency: 'INR', active: true }],
+  pages: [{ id: '2000001', name: 'My Business Page', whatsapp: '+91 98765 43210' }],
+}
+// The pretend Page and ad account carry the shop's own name and WhatsApp number when they are known.
+function demoChoices() {
+  const shop = S.biz.fields.shop_name?.trim()
+  const wa = ownerWa()
+  return {
+    ad_accounts: DEMO_CHOICES.ad_accounts.map((a) => ({ ...a, name: shop ? `${shop} Ads` : a.name })),
+    pages: DEMO_CHOICES.pages.map((p) => ({ ...p, name: shop || p.name, whatsapp: wa ? `+91 ${wa.slice(0, 5)} ${wa.slice(5)}` : p.whatsapp })),
+  }
+}
+// The connection is kept with the demo data (it survives a reload); photos and pictures are not.
+const demoMeta = () => (S.meta ??= { connected: false })
+function metaOut(withChoices = false) {
+  const dm = demoMeta()
+  const choices = demoChoices()
+  const acc = choices.ad_accounts.find((a) => a.id === dm.ad_account)
+  const page = choices.pages.find((p) => p.id === dm.page)
+  const ready = !!(dm.connected && acc && page)
+  // The demo's pretend account passes every check (apps/marketing/connector.py does the real ones).
+  const checks = ready ? (['account_active', 'payment_method', 'currency_inr', 'whatsapp_linked'] as const).map((key) => ({ key, ok: true, fix_url: '' })) : []
+  const onMeta = (S.ads ?? []).filter((a: any) => a.on_meta) as any[]
+  const spent = onMeta.reduce((n, a) => n + (a.spent || 0), 0)
+  const booked = onMeta.filter((a) => a.status === 'launched').reduce((n, a) => n + Math.max(0, a.daily_budget * a.days - (a.spent || 0)), 0)
+  const money = dm.limit ? { limit: dm.limit, spent, booked, left: Math.max(0, dm.limit - spent - booked) } : null
+  return {
+    configured: true, test_mode: true, connected: dm.connected, ready, name: S.user?.name ?? '',
+    ad_account: acc ? { id: acc.id, name: acc.name, currency: acc.currency } : null, page: page ? { id: page.id, name: page.name } : null,
+    whatsapp: page?.whatsapp ?? '', expires_at: null, ...(withChoices && dm.connected ? { choices } : {}),
+    connector: dm.connected ? {
+      checks, checks_ok: ready, checked_at: ready ? iso() : null, limit: dm.limit ?? null, approval_mode: dm.mode ?? 'each',
+      agreed_at: dm.agreed_at ?? null, agreed_text: dm.agreed_text ?? '', can_run: ready && !!dm.agreed_at && !!dm.limit, money,
+      token_kind: 'system', waiting: 0, emergency: false, autopilot: false,
+    } : null,
+  }
+}
+function adAct(actor: string, action: string, ad: any = null, amount: number | null = null, text = '') {
+  S.adActions = [{ id: id(), at: iso(), actor, action, ad: ad ? { id: ad.id, headline: ad.headline } : null, amount, ok: true, text }, ...(S.adActions ?? [])].slice(0, 60)
+}
+function stopAllAds(actor: string) {
+  let n = 0
+  for (const a of (S.ads ?? []) as any[]) if (a.status === 'launched' && a.on_meta) { a.status = 'paused'; n++ }
+  adAct(actor, 'stop_all')
+  return n
+}
+on('meta', (m, _b, q) => {
+  requireMember()
+  if (m === 'DELETE') {
+    if (q.get('stop') === '1') stopAllAds('owner')
+    adAct('owner', 'disconnect')
+    S.meta = { connected: false }
+    save()
+  }
+  return metaOut(q.get('choices') === '1')
+})
+on('meta/connect', () => {
+  requirePlan()
+  S.meta = { connected: true }
+  return { url: `${location.pathname}${location.search}#/app/meta?connected=1` }
+})
+on('meta/select', (_m, b) => {
+  requirePlan()
+  if (!DEMO_CHOICES.ad_accounts.some((a) => a.id === String(b.ad_account_id))) err(400, 'bad_ad_account', 'Pick one of your ad accounts.')
+  if (!DEMO_CHOICES.pages.some((p) => p.id === String(b.page_id))) err(400, 'bad_page', 'Pick one of your Facebook Pages.')
+  S.meta = { ...demoMeta(), connected: true, ad_account: String(b.ad_account_id), page: String(b.page_id) }
+  save()
+  return metaOut()
+})
+on('meta/check', () => {
+  requireMember()
+  return metaOut()
+})
+on('meta/consent', (_m, b) => {
+  requirePlan()
+  if (b.agree !== true) err(400, 'agree_required', 'Tick the box to allow Growth Pilot to run your ads.')
+  const limit = Number(String(b.monthly_limit ?? '').replace(/,/g, ''))
+  if (!Number.isInteger(limit) || limit < 500 || limit > 1_000_000) err(400, 'bad_limit', 'Set a monthly limit between ₹500 and ₹10,00,000.')
+  const mode = 'each' as const  // autopilot is off (META_AUTOPILOT)
+  Object.assign(demoMeta(), { limit, mode, agreed_at: iso(), agreed_text: String(b.shown_text ?? '') })
+  adAct('owner', 'consent', null, limit)
+  save()
+  return metaOut()
+})
+on('meta/activity', () => {
+  requireMember()
+  return { activity: S.adActions ?? [] }
+})
+// Every ad on the pretend Meta ad account (apps/marketing/meta_views.py meta_ads); the demo only has its own ads.
+on('meta/ads', () => {
+  requireMember()
+  if (!metaOut().ready) err(409, 'meta_not_connected', 'Connect Facebook first.')
+  const ads = ((S.ads ?? []) as any[]).filter((a) => a.on_meta)
+  const row = (a: any) => ({ spent: a.spent || 0, reach: a.reach || 0, impressions: a.impressions || 0, clicks: 0, chats: a.messages || 0 })
+  const sum = (k: 'spent' | 'reach' | 'impressions' | 'clicks' | 'chats') => ads.reduce((n, a) => n + row(a)[k], 0)
+  const status = (a: any) => (a.status === 'launched' ? a.meta_status || 'IN_PROCESS' : a.status === 'paused' ? 'PAUSED' : 'ARCHIVED')
+  return {
+    month: { spent: sum('spent'), reach: sum('reach'), impressions: sum('impressions'), clicks: sum('clicks'), chats: sum('chats') },
+    account: { status: 1, disable_reason: null, currency: 'INR', payment: 'UPI (demo)', spend_cap: null },
+    campaigns: ads.map((a) => ({ id: `demo-${a.id}`, name: a.headline, objective: 'OUTCOME_ENGAGEMENT', status: status(a), daily_budget: a.daily_budget,
+      lifetime_budget: null, start: a.launched_at, end: null, ad: a.id, headline: a.headline, ads_manager_url: '', ...row(a) })),
+    ads_manager_url: '', synced_at: iso(),
+  }
+})
+on('meta/campaigns/([^/]+)/pause', (_m, _b, _q, [cid]) => {
+  requireMember()
+  const ad = ((S.ads ?? []) as any[]).find((a) => `demo-${a.id}` === cid)
+  if (!ad) err(404, 'not_found', 'This campaign is not on your ad account.')
+  if (ad.status === 'launched') { ad.status = 'paused'; adAct('owner', 'pause', ad) }
+  save()
+  return { ok: true, ad: adPayload(ad) }
+})
+on('meta/stop-all', () => {
+  requireMember()
+  const paused = stopAllAds('owner')
+  save()
+  return { paused, ...metaOut() }
+})
+// Requests come from the AI ad manager or the team; the demo has neither, so there are none.
+on('approvals', () => {
+  requireMember()
+  return { approvals: [] }
+})
+on('approvals/(\\d+)', () => err(404, 'not_found', 'Not found.'))
+on('ops/ads', () => err(403, 'staff_only', 'This page is for the Growth Pilot team.'))
+on('photos', (m, b) => {
+  requireInterview() // photos come with describing the business, before any plan (as on the server)
+  if (m === 'POST') {
+    if (demoPhotos.length >= 12) err(400, 'too_many_photos', 'You can keep 12 photos. Delete one first.')
+    const p = { id: id(), url: fileUrl(b.image), label: '' }
+    demoPhotos.push(p)
+    return p
+  }
+  return { photos: demoPhotos }
+})
+on('photos/(\\d+)', (_m, _b, _q, [idS]) => {
+  requirePlan()
+  const i = demoPhotos.findIndex((p) => p.id === Number(idS))
+  if (i >= 0) demoPhotos.splice(i, 1)
+  return { deleted: true }
+})
+on('ads/(\\d+)/creatives', (_m, b, _q, [idS]) => {
+  requirePlan()
+  const ad = findAd(idS)
+  const list = (demoCreatives[ad.id] ??= [])
+  const c = { id: id(), kind: (b.kind === 'video' ? 'video' : 'image') as 'image' | 'video', url: fileUrl(b.file), chosen: false }
+  if (String(b.chosen) === '1' || !list.some((x) => x.chosen)) {
+    list.forEach((x) => (x.chosen = false))
+    c.chosen = true
+  }
+  list.push(c)
+  return c
+})
+on('ads/(\\d+)/creatives/(\\d+)', (m, _b, _q, [idS, cidS]) => {
+  requirePlan()
+  const list = demoCreatives[Number(idS)] ?? []
+  const c = list.find((x) => x.id === Number(cidS)) ?? err(404, 'not_found', 'Not found.')
+  if (m === 'DELETE') {
+    list.splice(list.indexOf(c), 1)
+    if (c.chosen && list[0]) list[0].chosen = true
+    return { deleted: true }
+  }
+  list.forEach((x) => (x.chosen = x === c))
+  return { chosen: c.id }
+})
+on('ads/(\\d+)/meta', (_m, b, _q, [idS]) => {
+  const action = String(b.action)
+  // After the trial the owner can still pause, stop and check ads; launching and resuming need a plan.
+  if (['launch', 'resume'].includes(action)) requirePlan()
+  else requireMember()
+  const ad = findAd(idS)
+  if (action === 'launch') {
+    if (ad.on_meta) err(400, 'already_live', 'This ad is already on Facebook.')
+    if (b.confirm !== true) err(400, 'confirm_required', 'Check the ad and the amount, then tap Launch.')
+    const mo = metaOut()
+    if (!mo.ready) err(409, 'meta_not_connected', 'Connect Facebook first.')
+    if (!mo.connector?.can_run) err(409, 'no_limit', 'Allow Growth Pilot to run ads and set a monthly limit first.')
+    if (mo.connector.money && ad.daily_budget * ad.days > mo.connector.money.left) err(409, 'over_limit', 'This is more than what is left of your monthly ad limit.')
+    if (!(demoCreatives[ad.id] ?? []).length) err(400, 'creative_required', 'Make the ad pictures first.')
+    if (!String(ad.location ?? '').trim()) err(400, 'place_required', 'Add the city or area where your customers are, then launch.')
+    Object.assign(ad, { on_meta: true, launch_mode: 'meta', status: 'launched', launched_at: iso(), meta_status: 'IN_PROCESS' })
+    adAct('owner', 'launch', ad, ad.daily_budget * ad.days)
+  } else if (['pause', 'resume', 'stop'].includes(action)) {
+    ad.status = { pause: 'paused', resume: 'launched', stop: 'ended' }[action as 'pause']
+    adAct('owner', action, ad)
+  } else if (action === 'budget') {
+    const daily = Number(b.daily_budget), days = Number(b.days ?? ad.days)
+    if (!Number.isInteger(daily) || daily < 100) err(400, 'bad_budget', 'Set at least ₹100 a day.')
+    if (!Number.isInteger(days) || days < 1 || days > 90) err(400, 'bad_days', 'Pick between 1 and 90 days.')
+    const extra = daily * days - ad.daily_budget * ad.days
+    const money = metaOut().connector?.money
+    if (extra > 0 && money && extra > money.left) err(409, 'over_limit', 'This is more than what is left of your monthly ad limit.')
+    Object.assign(ad, { daily_budget: daily, days, total_budget: daily * days })
+    adAct('owner', 'budget', ad, daily)
+  } else if (action === 'sync') {
+    ad.synced_at = iso()
+  } else err(400, 'bad_action', 'Unknown action.')
+  save()
+  return adPayload(ad)
+})
+
 // Content calendar: one week with plan tasks, scheduled posts and festivals (apps/learning/calendar.py).
 on('calendar', (_m, _b, q) => {
   requirePlan()
@@ -1623,6 +2499,7 @@ on('plans', () => {
     lessons: C.lessons.filter((l: any) => TIER_RANK[l.min_tier as Tier] <= TIER_RANK[t]).length, lessons_total: C.lessons.length,
     challenge: true, weekly_tasks: TIER_RANK[t] >= TIER_RANK.growth ? C.days.filter((d: any) => d.week >= 2).length : 0,
     coach_per_day: C.limits.coach[t], helpers_per_day: C.limits.generate[t], images_per_month: C.images.allowance[t] ?? 0,
+    ads_per_month: ALLOWANCE[t]?.[0] ?? 0, creatives_per_month: ALLOWANCE[t]?.[1] ?? 0, videos_per_month: VIDEOS[t] ?? 0,
     packs_included: t === 'pro' ? all.length : all.filter((p: any) => p.included_in && TIER_RANK[p.included_in as Tier] <= TIER_RANK[t]).length,
   })
   track('paywall_viewed')
@@ -2414,12 +3291,10 @@ on('daily/(\\d+)/tasks/(\\d+)/posted', (_m, _b, _q, [n, t]) => {
 // --- AI poster backgrounds (apps/coach/images.py, mock provider: a drawn pattern) ---
 
 function imageQuota() {
-  const allowance = C.images.allowance[tier()] ?? 0
-  const month = new Date(now().getFullYear(), now().getMonth(), 1).getTime()
-  const used = S.imageJobs.filter((j) => j.paid_with === 'allowance' && new Date(j.at).getTime() >= month).length
-  const credits = Math.max(0, S.credits - S.imageJobs.filter((j) => j.paid_with === 'credit').length)
-  const left = Math.max(0, allowance - used) + credits
-  return { allowance, used, credits, left, warn: !!allowance && used >= allowance * 0.8 && left > 0 }
+  // AI backgrounds come out of the plan's AI creatives (apps/billing/allowance.py).
+  const u = usageOut()
+  const c = u.creatives
+  return { allowance: c.limit, used: c.used, credits: u.credits, left: c.left, warn: !!c.limit && c.used >= c.limit * 0.8 && c.left > 0 }
 }
 
 function mockSvg(style: string, variant: number) {
@@ -2440,7 +3315,7 @@ on('ai/backgrounds', (m, b) => {
   const q = imageQuota()
   if (q.left <= 0) err(429, 'images_used', "You have used this month's AI backgrounds. Colour layouts are always free.", { quota: q })
   const variant = (S.imageJobs.filter((j) => j.style === b.style).length % C.images.variants) + 1
-  const job = { id: id(), style: b.style, variant, paid_with: (q.allowance - q.used > 0 ? 'allowance' : 'credit') as 'allowance' | 'credit', at: iso() }
+  const job = { id: id(), style: b.style, variant, paid_with: allowSpend('creative'), at: iso() }
   S.imageJobs.push(job)
   track('ai_background')
   return jobRow(job)
@@ -2476,7 +3351,9 @@ on('ai/generate', (_m, b) => {
   if (!KINDS.includes(b.kind)) err(400, 'bad_kind', 'Unknown tool.')
   const q = quota('generate')
   if (q.left <= 0) err(429, 'limit_reached', "You have used today's AI drafts. They reset at midnight.", { quota: q })
+  allowCheck('creative')
   const items = generateItems(b.kind, String(b.topic ?? '').trim().slice(0, 200), b.language || lang())
+  allowSpend('creative')
   S.usage.push({ feature: 'generate', at: iso() })
   track('ai_generate')
   return { items, quota: quota('generate') }
@@ -2485,6 +3362,143 @@ on('ai/generate', (_m, b) => {
 on('ai/quota', () => {
   requirePlan()
   return { coach: quota('coach'), generate: quota('generate') }
+})
+
+// --- Demo guide (demo build only): where the visitor is in the flow, and a sample week ---------------------
+on('demo/guide', () => {
+  const ads = (S.ads ?? []) as any[]
+  const dm = S.meta
+  let guest = false
+  try {
+    guest = !!localStorage.getItem('gp.guestDescribe')
+  } catch {
+    // storage blocked
+  }
+  const live = ads.find((a) => a.on_meta)
+  return {
+    described: guest || !!S.biz.completed_at,
+    signed_up: !!(S.loggedIn && S.user),
+    meta_ready: !!(dm?.connected && dm.ad_account && dm.page && dm.agreed_at && dm.limit),
+    launched: !!live,
+    simulated: !!S.demoSim,
+    marked_bought: !!S.demoSim && (S.leads ?? []).some((l: any) => l.status === 'converted' && l.converted_at > S.demoSim!.at),
+    seen: S.demoSeen ?? {},
+    planned: Object.keys(S.calPlans ?? {}).length > 0,
+    first_ad: ads[0]?.id ?? null,
+    live_ad: live?.id ?? null,
+  }
+})
+on('demo/seen', (_m, b) => {
+  S.demoSeen = { ...(S.demoSeen ?? {}), [String(b.page)]: true }
+  return { ok: true }
+})
+
+const SAMPLE_NAMES = ['Priya R', 'Karthik S', 'Divya M', 'Arun K', 'Lakshmi V', 'Suresh P', 'Anitha J', 'Vignesh R', 'Revathi S', 'Rahul N', 'Kavya T',
+  'Senthil M', 'Deepa K', 'Manoj A', 'Swetha G', 'Prakash L', 'Nithya B', 'Ganesh R', 'Janani S', 'Ravi C', 'Meera P', 'Hari V', 'Sangeetha D', 'Ashwin K',
+  'Keerthana M', 'Bala S', 'Pooja N', 'Dinesh R', 'Sowmya J', 'Vijay A', 'Harini K', 'Sanjay M', 'Gayathri R', 'Naveen P', 'Shalini V', 'Ramesh T',
+  'Aishwarya S', 'Kumar B', 'Bhavani L', 'Siddharth G']
+// What each sample customer asked, written the way owners note it in Leads ("Red silk saree for a wedding").
+const SAMPLE_ASKS: ((p: string) => string)[] = [
+  (p) => `${p} for this Saturday`,
+  (p) => `Price of ${p}`,
+  () => 'Home delivery',
+  (p) => `${p} for a birthday, with a name on it`,
+  () => 'Eggless option',
+  (p) => `${p} for 10 people`,
+  () => 'Order for 20 people next week',
+  (p) => `Pick up ${p} tomorrow evening`,
+  () => 'Bulk order for an office party',
+  (p) => `Offer on ${p} this week`,
+]
+const SAMPLE_VALUES = [650, 900, 1200, 1450, 1800, 2400]
+
+/**
+ * "Fast-forward a week": the live ad gets a week of sample results (spend, WhatsApp chats, people reached), each chat
+ * becomes a lead, a few were followed up and one bought, and the AI ad manager left its morning notes. Everything is
+ * sample data for the demo and the guide says so; the real app only shows what Meta and the owner report.
+ */
+on('demo/simulate', () => {
+  requireMember()
+  if (S.demoSim) err(409, 'already_simulated', 'The sample week is already in. Restart the demo to run it again.')
+  const ads = ((S.ads ?? []) as any[]).filter((a) => a.on_meta)
+  if (!ads.length) err(409, 'launch_first', 'Launch your ad on Meta first, then fast-forward.')
+  const rand = (() => {
+    let seed = 7
+    return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
+  })()
+  const days = Math.max(2, Math.min(7, ...ads.map((a) => a.days || 7)))
+  const today = new Date(now())
+  today.setHours(0, 0, 0, 0)
+  const dayAt = (d: number, h: number, m = 0) => {
+    const x = new Date(today)
+    x.setDate(x.getDate() - (days - 1) + d)
+    x.setHours(h, m, 0, 0)
+    return x > now() ? new Date(now().getTime() - (days - d) * 60_000) : x
+  }
+  const start = dayAt(0, 8)
+  if (S.user && new Date(S.user.date_joined) > start) S.user.date_joined = iso(start)
+  const todayS = localDate(now())
+  const notes: any[] = []
+  let n = 0
+  for (const ad of ads) {
+    const products = [ad.product, ...String(S.biz.fields.products ?? '').split(',')].map((x) => String(x ?? '').trim()).filter(Boolean)
+      .filter((x, i, all) => all.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i).map((x) => inSentence(x, 'en'))
+    if (!products.length) products.push(inSentence(firstProduct() || 'your product', 'en'))
+    ad.launched_at = iso(dayAt(0, 9))
+    if (new Date(ad.created_at) > dayAt(0, 9)) ad.created_at = iso(dayAt(0, 8, 30))
+    S.adDays ??= {}
+    const book: Record<string, [number, number]> = (S.adDays[ad.id] = {})
+    let spent = 0
+    let chats = 0
+    for (let d = 0; d < days; d++) {
+      const spend = Math.round(ad.daily_budget * (0.86 + rand() * 0.12))
+      const got = Math.max(1, Math.round(spend / (46 + rand() * 26)))  // ₹46-72 a chat: a fair week, not a best case
+      spent += spend
+      chats += got
+      book[localDate(dayAt(d, 12))] = [spent, chats]
+      for (let i = 0; i < got; i++) {
+        const at = dayAt(d, 10 + Math.floor(rand() * 11), Math.floor(rand() * 60))
+        const age = days - 1 - d
+        const roll = rand()
+        const status = age >= 2 && roll < 0.13 ? 'converted' : age >= 2 && roll < 0.22 ? 'closed' : age >= 1 && roll < 0.62 ? 'contacted' : 'new'
+        const name = SAMPLE_NAMES[n++ % SAMPLE_NAMES.length]
+        const converted = status === 'converted' ? new Date(Math.min(now().getTime(), at.getTime() + DAY)) : null
+        S.leads = [{
+          id: id(), name, phone: `90000${String(10000 + Math.floor(rand() * 89999))}`, need: ((x: string) => x[0].toUpperCase() + x.slice(1))(SAMPLE_ASKS[Math.floor(rand() * SAMPLE_ASKS.length)](products[n % products.length])),
+          source: 'ad', status, ad: ad.id, note: '', sample: true,
+          value: converted ? SAMPLE_VALUES[Math.floor(rand() * SAMPLE_VALUES.length)] : null,
+          follow_up_on: status === 'new' ? todayS : status === 'contacted' ? plusDays(todayS, 1) : null,
+          created_at: iso(at), updated_at: iso(converted ?? at), converted_at: converted ? iso(converted) : null,
+        }, ...(S.leads ?? [])]
+      }
+      if (d === 0) notes.push({ at: iso(dayAt(0, 11)), actor: 'system', action: 'note:approved', ad, text: `Meta approved “${ad.headline}”. It is running on Instagram and Facebook.` })
+      if (d === Math.min(2, days - 1) || d === days - 1) {
+        notes.push({ at: iso(dayAt(d, 8, 30)), actor: 'ai', action: 'note:morning', ad,
+          text: `Morning check: ${chats} WhatsApp chats so far at ₹${Math.round(spent / chats)} each. The ad is doing well, so it keeps running.` })
+      }
+    }
+    Object.assign(ad, { spent, messages: chats, reach: Math.round(spent * (5.5 + rand() * 1.5)), meta_status: 'ACTIVE', synced_at: iso(), status: 'launched' })
+    ad.impressions = Math.round(ad.reach * 1.7)
+  }
+  // Keep at least one buyer, so the results have a sale to show.
+  if (!(S.leads ?? []).some((l: any) => l.sample && l.status === 'converted')) {
+    const l = (S.leads ?? []).filter((x: any) => x.sample).at(-1)
+    if (l) Object.assign(l, { status: 'converted', value: 1200, follow_up_on: null, converted_at: iso(new Date(Math.min(now().getTime(), new Date(l.created_at).getTime() + DAY))) })
+  }
+  S.leads = (S.leads ?? []).sort((x: any, y: any) => y.created_at.localeCompare(x.created_at))
+  // The owner's consent and launch move back to the start of the sample week, so the log reads in order.
+  const liveIds = new Set(ads.map((a) => a.id))
+  for (const x of S.adActions ?? []) {
+    if (x.action === 'launch' && x.ad && liveIds.has(x.ad.id)) x.at = iso(dayAt(0, 9))
+    if (x.action === 'consent' && x.at > iso(dayAt(0, 9))) x.at = iso(dayAt(0, 8, 45))
+  }
+  if (S.meta?.agreed_at && S.meta.agreed_at > iso(dayAt(0, 9))) S.meta.agreed_at = iso(dayAt(0, 8, 45))
+  S.adActions = [...notes.map((x) => ({ id: id(), at: x.at, actor: x.actor, action: x.action, ad: { id: x.ad.id, headline: x.ad.headline }, amount: null, ok: true, text: x.text })), ...(S.adActions ?? [])]
+    .sort((x, y) => y.at.localeCompare(x.at)).slice(0, 60)
+  S.demoSim = { at: iso(), days }
+  save()
+  const leads = (S.leads ?? []).filter((l: any) => l.sample).length
+  return { days, leads, spent: ads.reduce((s, a) => s + a.spent, 0) }
 })
 
 // --- Entry points used by lib/api.ts ---------------------------------------------------
